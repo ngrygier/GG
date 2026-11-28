@@ -33,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Testy produkcyjnego łańcucha filtrów bez skonfigurowanego klucza RSA (stan obecny).
  */
 @WebMvcTest(controllers = SecurityTestController.class)
-@Import(SecurityTestConfig.class)
+@Import({SecurityTestConfig.class, SecurityTestController.class})
 class SecurityConfigTest {
 
     private static final JwtAuthoritiesConverter AUTHORITIES =
