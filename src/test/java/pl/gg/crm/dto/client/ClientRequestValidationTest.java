@@ -50,6 +50,13 @@ class ClientRequestValidationTest {
     }
 
     @Test
+    void emailIsTrimmedBeforeValidation() {
+        ClientCreateRequest request = create("Jan", "Kowalski", null, "  jan@example.com ", "600123456", null);
+        assertThat(request.email()).isEqualTo("jan@example.com");
+        assertThat(violations(request)).isEmpty();
+    }
+
+    @Test
     void phoneNeedsAtLeastSixDigits() {
         assertThat(paths(create("Jan", "Kowalski", null, "jan@example.com", "12-34", null)))
                 .containsExactly("phoneNumber");

@@ -18,6 +18,11 @@ public record ClientUpdateRequest(
         @NotBlank @PhoneNumber @Size(max = 20) String phoneNumber
 ) {
 
+    /** Email jest przycinany przed walidacją - {@code @Email} odrzuciłby spacje skopiowane razem z adresem. */
+    public ClientUpdateRequest {
+        email = email == null ? null : email.trim();
+    }
+
     @AssertTrue(message = "companyName or both firstName and lastName are required")
     public boolean isNameProvided() {
         return ClientNameRule.isSatisfied(firstName, lastName, companyName);

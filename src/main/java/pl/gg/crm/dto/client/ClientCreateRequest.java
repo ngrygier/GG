@@ -22,6 +22,11 @@ public record ClientCreateRequest(
         @Size(max = 10) List<@NotNull @Valid ClientAddressRequest> addresses
 ) {
 
+    /** Email jest przycinany przed walidacją - {@code @Email} odrzuciłby spacje skopiowane razem z adresem. */
+    public ClientCreateRequest {
+        email = email == null ? null : email.trim();
+    }
+
     @AssertTrue(message = "companyName or both firstName and lastName are required")
     public boolean isNameProvided() {
         return ClientNameRule.isSatisfied(firstName, lastName, companyName);
