@@ -75,7 +75,8 @@ class ClientControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(header().string(HttpHeaders.LOCATION, endsWith("/api/clients/1")))
                 .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.type").value("INDIVIDUAL"));
+                .andExpect(jsonPath("$.type").value("INDIVIDUAL"))
+                .andExpect(jsonPath("$.active").value(true));
     }
 
     @Test
@@ -158,9 +159,18 @@ class ClientControllerTest {
         given(clientService.update(eq(1), any())).willReturn(response(1));
 
         mvc.perform(put("/api/clients/1").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"companyName\":\"ACME\",\"email\":\"a@acme.pl\",\"phoneNumber\":\"600123456\"}"))
+                        .content("{\"companyName\":\"ACME\",\"email\":\"a@acme.pl\",\"phoneNumber\":\"600123456\",\"active\":false}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1));
+    }
+
+    @Test
+    void updateWithoutActiveReturns400() throws Exception {
+        mvc.perform(put("/api/clients/1").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"companyName\":\"ACME\",\"email\":\"a@acme.pl\",\"phoneNumber\":\"600123456\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("active"));
+        verifyNoInteractions(clientService);
     }
 
     @Test
@@ -190,14 +200,14 @@ class ClientControllerTest {
         given(clientService.find(any(), any())).willReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
 
         mvc.perform(get("/api/clients")
-                        .param("name", "kow").param("type", "COMPANY").param("email", "acme")
+                        .param("name", "kow").param("type", "COMPANY").param("active", "false").param("email", "acme")
                         .param("phone", "600-123").param("city", "Krak").param("street", "Dług")
                         .param("postalCode", "30-").param("createdFrom", "2026-01-01").param("createdTo", "2026-12-31"))
                 .andExpect(status().isOk());
 
         ArgumentCaptor<ClientFilter> captor = ArgumentCaptor.forClass(ClientFilter.class);
         verify(clientService).find(captor.capture(), any());
-        assertThat(captor.getValue()).isEqualTo(new ClientFilter("kow", ClientType.COMPANY, "acme", "600-123",
+        assertThat(captor.getValue()).isEqualTo(new ClientFilter("kow", ClientType.COMPANY, false, "acme", "600-123",
                 "Krak", "Dług", "30-", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), null));
     }
 
@@ -262,6 +272,6 @@ class ClientControllerTest {
 
     private static ClientResponse response(int id) {
         return new ClientResponse(id, ClientType.INDIVIDUAL, "Jan", "Kowalski", null, "Jan Kowalski",
-                "jan@example.com", "600123456", Instant.parse("2026-11-28T10:00:00Z"), List.of());
+                "jan@example.com", "600123456", true, Instant.parse("2026-11-28T10:00:00Z"), List.of());
     }
 }

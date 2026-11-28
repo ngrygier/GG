@@ -30,6 +30,7 @@ public class ClientMapper {
         Client client = new Client();
         applyClientFields(client, request.firstName(), request.lastName(), request.companyName(),
                 request.email(), request.phoneNumber());
+        client.setIsActive(request.active() == null || request.active());
         if (request.addresses() != null) {
             request.addresses().forEach(address -> client.addAddress(toAddressEntity(address)));
         }
@@ -39,6 +40,7 @@ public class ClientMapper {
     public void applyUpdate(Client client, ClientUpdateRequest request) {
         applyClientFields(client, request.firstName(), request.lastName(), request.companyName(),
                 request.email(), request.phoneNumber());
+        client.setIsActive(request.active());
     }
 
     public ClientAddress toAddressEntity(ClientAddressRequest request) {
@@ -65,6 +67,7 @@ public class ClientMapper {
                 displayName(client),
                 client.getEmail(),
                 client.getPhoneNumber(),
+                client.getIsActive(),
                 client.getCreatedAt(),
                 addresses.stream().map(this::toAddressResponse).toList());
     }

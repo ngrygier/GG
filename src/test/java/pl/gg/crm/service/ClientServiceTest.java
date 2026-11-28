@@ -55,7 +55,7 @@ class ClientServiceTest {
 
         ClientResponse response = service().create(new ClientCreateRequest("Jan", "Kowalski", null,
                 "jan@example.com", "600123456",
-                List.of(new ClientAddressRequest("Długa", "5", null, "00-001", "Kraków"))));
+                List.of(new ClientAddressRequest("Długa", "5", null, "00-001", "Kraków")), null));
 
         ArgumentCaptor<Client> saved = ArgumentCaptor.forClass(Client.class);
         verify(clientRepository).save(saved.capture());
@@ -80,7 +80,7 @@ class ClientServiceTest {
         given(clientRepository.findWithAddressesById(1)).willReturn(Optional.of(client));
 
         ClientResponse response = service().update(1,
-                new ClientUpdateRequest(null, null, "ACME", "biuro@acme.pl", "700 000 000"));
+                new ClientUpdateRequest(null, null, "ACME", "biuro@acme.pl", "700 000 000", true));
 
         assertThat(response.companyName()).isEqualTo("ACME");
         assertThat(client.getPhoneNumber()).isEqualTo("700000000");

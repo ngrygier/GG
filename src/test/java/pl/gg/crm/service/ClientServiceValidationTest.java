@@ -55,7 +55,7 @@ class ClientServiceValidationTest {
     @Test
     void invalidClientDataIsRejectedBeforeTouchingTheDatabase() {
         assertThatThrownBy(() -> clientService.update(1,
-                new ClientUpdateRequest(null, null, "ACME", "", "600123456")))
+                new ClientUpdateRequest(null, null, "ACME", "", "600123456", true)))
                 .isInstanceOf(ConstraintViolationException.class);
         assertThatThrownBy(() -> clientService.create(null)).isInstanceOf(ConstraintViolationException.class);
         verifyNoInteractions(clientRepository, clientAddressRepository);

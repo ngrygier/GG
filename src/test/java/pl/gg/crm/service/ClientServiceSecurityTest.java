@@ -91,6 +91,6 @@ class ClientServiceSecurityTest {
     }
 
     private static ClientUpdateRequest update() {
-        return new ClientUpdateRequest(null, null, "ACME", "a@acme.pl", "600123456");
+        return new ClientUpdateRequest(null, null, "ACME", "a@acme.pl", "600123456", true);
     }
 }

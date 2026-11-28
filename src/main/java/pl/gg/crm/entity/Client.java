@@ -56,6 +56,15 @@ public class Client {
     private Instant createdAt;
 
     /**
+     * Czy firma aktualnie realizuje dla klienta zlecenie. Informacja dla pracowników - nie ogranicza żadnych operacji.
+     * Konwencja jak {@code User.isActive}; DEFAULT w kolumnie uzupełnia istniejące wiersze przy dodaniu kolumny.
+     */
+    @NotNull
+    @ColumnDefault("true")
+    @Column(name = "is_active", nullable = false)
+    private Boolean isActive = true;
+
+    /**
      * Strona odwrotna relacji {@link ClientAddress#getClient()} - bez zmian w schemacie (kolumna {@code client_id}
      * jest po stronie adresu). Adresy zmieniamy wyłącznie przez {@link #addAddress} / {@link #removeAddress},
      * dzięki czemu obie strony relacji są spójne, a usunięty z listy adres jest kasowany (orphanRemoval).
