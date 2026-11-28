@@ -8,9 +8,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import pl.gg.crm.dto.PageResponse;
 import pl.gg.crm.dto.client.ClientAddressRequest;
 import pl.gg.crm.dto.client.ClientCreateRequest;
+import pl.gg.crm.dto.client.ClientFilter;
 import pl.gg.crm.dto.client.ClientResponse;
 import pl.gg.crm.dto.client.ClientUpdateRequest;
 import pl.gg.crm.entity.Client;
@@ -27,6 +29,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -85,15 +88,15 @@ class ClientServiceTest {
     }
 
     @Test
-    void findAllLoadsAddressesOfWholePageInOneQuery() {
+    void findLoadsAddressesOfWholePageInOneQuery() {
         Client first = client(1, "Jan", "Kowalski");
         Client second = client(2, "Anna", "Nowak");
         ClientAddress address = address(10, first);
         Pageable pageable = PageRequest.of(0, 20);
-        given(clientRepository.findAll(pageable)).willReturn(new PageImpl<>(List.of(first, second), pageable, 2));
+        given(clientRepository.findAll(anySpecification(), eq(pageable))).willReturn(new PageImpl<>(List.of(first, second), pageable, 2));
         given(clientAddressRepository.findByClientIdInOrderByIdAsc(List.of(1, 2))).willReturn(List.of(address));
 
-        PageResponse<ClientResponse> page = service().findAll(pageable);
+        PageResponse<ClientResponse> page = service().find(ClientFilter.empty(), pageable);
 
         assertThat(page.totalElements()).isEqualTo(2);
         assertThat(page.content().get(0).addresses()).hasSize(1);
@@ -102,11 +105,11 @@ class ClientServiceTest {
     }
 
     @Test
-    void findAllOnEmptyPageSkipsAddressQuery() {
+    void findOnEmptyPageSkipsAddressQuery() {
         Pageable pageable = PageRequest.of(3, 20);
-        given(clientRepository.findAll(pageable)).willReturn(new PageImpl<>(List.of(), pageable, 0));
+        given(clientRepository.findAll(anySpecification(), eq(pageable))).willReturn(new PageImpl<>(List.of(), pageable, 0));
 
-        assertThat(service().findAll(pageable).content()).isEmpty();
+        assertThat(service().find(ClientFilter.empty(), pageable).content()).isEmpty();
         verifyNoInteractions(clientAddressRepository);
     }
 
@@ -141,6 +144,11 @@ class ClientServiceTest {
 
         assertThatThrownBy(() -> service().delete(1)).isInstanceOf(ResourceNotFoundException.class);
         verify(clientRepository, never()).hasOffers(any(Integer.class));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Specification<Client> anySpecification() {
+        return any(Specification.class);
     }
 
     private static Client client(int id, String firstName, String lastName) {

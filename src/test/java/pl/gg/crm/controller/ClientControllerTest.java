@@ -14,6 +14,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pl.gg.crm.dto.PageResponse;
+import pl.gg.crm.dto.client.ClientFilter;
 import pl.gg.crm.dto.client.ClientResponse;
 import pl.gg.crm.enums.ClientType;
 import pl.gg.crm.exception.ResourceConflictException;
@@ -22,6 +23,7 @@ import pl.gg.crm.security.support.SecurityTestConfig;
 import pl.gg.crm.service.ClientService;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -112,7 +114,7 @@ class ClientControllerTest {
 
     @Test
     void listUsesDefaultSortWithIdTieBreaker() throws Exception {
-        given(clientService.findAll(any())).willReturn(new PageResponse<>(List.of(response(1)), 0, 20, 1, 1));
+        given(clientService.find(any(), any())).willReturn(new PageResponse<>(List.of(response(1)), 0, 20, 1, 1));
 
         mvc.perform(get("/api/clients"))
                 .andExpect(status().isOk())
@@ -126,7 +128,7 @@ class ClientControllerTest {
 
     @Test
     void listClampsPageSize() throws Exception {
-        given(clientService.findAll(any())).willReturn(new PageResponse<>(List.of(), 0, 100, 0, 0));
+        given(clientService.find(any(), any())).willReturn(new PageResponse<>(List.of(), 0, 100, 0, 0));
 
         mvc.perform(get("/api/clients").param("size", "500").param("sort", "lastName,asc"))
                 .andExpect(status().isOk());
@@ -183,9 +185,78 @@ class ClientControllerTest {
         verifyNoInteractions(clientService);
     }
 
+    @Test
+    void listBindsAllFilters() throws Exception {
+        given(clientService.find(any(), any())).willReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
+
+        mvc.perform(get("/api/clients")
+                        .param("name", "kow").param("type", "COMPANY").param("email", "acme")
+                        .param("phone", "600-123").param("city", "Krak").param("street", "Dług")
+                        .param("postalCode", "30-").param("createdFrom", "2026-01-01").param("createdTo", "2026-12-31"))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<ClientFilter> captor = ArgumentCaptor.forClass(ClientFilter.class);
+        verify(clientService).find(captor.capture(), any());
+        assertThat(captor.getValue()).isEqualTo(new ClientFilter("kow", ClientType.COMPANY, "acme", "600-123",
+                "Krak", "Dług", "30-", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), null));
+    }
+
+    @Test
+    void listRejectsInvalidFilters() throws Exception {
+        mvc.perform(get("/api/clients").param("createdFrom", "2026-12-31").param("createdTo", "2026-01-01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("dateRangeValid"));
+        mvc.perform(get("/api/clients").param("type", "ALIEN"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/clients").param("createdFrom", "yesterday"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(clientService);
+    }
+
+    @Test
+    void listRejectsOutOfRangeFilterValuesWith400() throws Exception {
+        mvc.perform(get("/api/clients").param("createdTo", "+999999999-12-31"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("dateRangeSupported"));
+        mvc.perform(get("/api/clients").param("createdFrom", "1800-01-01"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/clients").param("phone", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("phone"));
+        verifyNoInteractions(clientService);
+    }
+
+    @Test
+    void searchPassesQueryTogetherWithFilters() throws Exception {
+        given(clientService.find(any(), any())).willReturn(new PageResponse<>(List.of(response(1)), 0, 20, 1, 1));
+
+        mvc.perform(get("/api/clients/search").param("q", "kowalski kraków").param("type", "INDIVIDUAL"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(1));
+
+        ArgumentCaptor<ClientFilter> captor = ArgumentCaptor.forClass(ClientFilter.class);
+        verify(clientService).find(captor.capture(), any());
+        assertThat(captor.getValue().q()).isEqualTo("kowalski kraków");
+        assertThat(captor.getValue().type()).isEqualTo(ClientType.INDIVIDUAL);
+    }
+
+    @Test
+    void searchRequiresQueryOfAtLeastTwoCharacters() throws Exception {
+        mvc.perform(get("/api/clients/search")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/clients/search").param("q", "k"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("q"));
+        mvc.perform(get("/api/clients/search").param("q", "a "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("q"));
+        mvc.perform(get("/api/clients/search").param("q", "   "))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(clientService);
+    }
+
     private Pageable capturePageable() {
         ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
-        verify(clientService).findAll(captor.capture());
+        verify(clientService).find(any(), captor.capture());
         return captor.getValue();
     }
 
