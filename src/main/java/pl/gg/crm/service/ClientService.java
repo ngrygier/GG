@@ -13,6 +13,7 @@ import pl.gg.crm.dto.PageResponse;
 import pl.gg.crm.dto.client.ClientCreateRequest;
 import pl.gg.crm.dto.client.ClientFilter;
 import pl.gg.crm.dto.client.ClientResponse;
+import pl.gg.crm.dto.client.ClientStatusRequest;
 import pl.gg.crm.dto.client.ClientUpdateRequest;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.ClientAddress;
@@ -76,6 +77,15 @@ public class ClientService {
     public ClientResponse update(Integer id, @NotNull @Valid ClientUpdateRequest request) {
         Client client = getWithAddresses(id);
         clientMapper.applyUpdate(client, request);
+        return clientMapper.toResponse(client, client.getAddresses());
+    }
+
+    /** Zmienia tylko status; pozostałe dane klienta zostają bez zmian. */
+    @PreAuthorize("hasAuthority('CLIENT_UPDATE')")
+    @Transactional
+    public ClientResponse updateStatus(Integer id, @NotNull @Valid ClientStatusRequest request) {
+        Client client = getWithAddresses(id);
+        client.setIsActive(request.active());
         return clientMapper.toResponse(client, client.getAddresses());
     }
 

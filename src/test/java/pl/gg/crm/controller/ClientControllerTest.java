@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import pl.gg.crm.dto.PageResponse;
 import pl.gg.crm.dto.client.ClientFilter;
 import pl.gg.crm.dto.client.ClientResponse;
+import pl.gg.crm.dto.client.ClientStatusRequest;
 import pl.gg.crm.enums.ClientType;
 import pl.gg.crm.exception.ResourceConflictException;
 import pl.gg.crm.exception.ResourceNotFoundException;
@@ -37,6 +38,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -171,6 +173,35 @@ class ClientControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("active"));
         verifyNoInteractions(clientService);
+    }
+
+    @Test
+    void patchStatusReturnsUpdatedClient() throws Exception {
+        given(clientService.updateStatus(eq(1), any())).willReturn(response(1));
+
+        mvc.perform(patch("/api/clients/1/status").contentType(MediaType.APPLICATION_JSON).content("{\"active\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1));
+
+        ArgumentCaptor<ClientStatusRequest> captor = ArgumentCaptor.forClass(ClientStatusRequest.class);
+        verify(clientService).updateStatus(eq(1), captor.capture());
+        assertThat(captor.getValue().active()).isFalse();
+    }
+
+    @Test
+    void patchStatusWithoutActiveReturns400() throws Exception {
+        mvc.perform(patch("/api/clients/1/status").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("active"));
+        verifyNoInteractions(clientService);
+    }
+
+    @Test
+    void patchStatusOfMissingClientReturns404() throws Exception {
+        given(clientService.updateStatus(eq(9), any())).willThrow(new ResourceNotFoundException("Client", 9));
+
+        mvc.perform(patch("/api/clients/9/status").contentType(MediaType.APPLICATION_JSON).content("{\"active\":true}"))
+                .andExpect(status().isNotFound());
     }
 
     @Test

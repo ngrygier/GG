@@ -14,6 +14,7 @@ import pl.gg.crm.dto.client.ClientAddressRequest;
 import pl.gg.crm.dto.client.ClientCreateRequest;
 import pl.gg.crm.dto.client.ClientFilter;
 import pl.gg.crm.dto.client.ClientResponse;
+import pl.gg.crm.dto.client.ClientStatusRequest;
 import pl.gg.crm.dto.client.ClientUpdateRequest;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.ClientAddress;
@@ -85,6 +86,27 @@ class ClientServiceTest {
         assertThat(response.companyName()).isEqualTo("ACME");
         assertThat(client.getPhoneNumber()).isEqualTo("700000000");
         assertThat(client.getCreatedAt()).isEqualTo(createdAt);
+    }
+
+    @Test
+    void updateStatusChangesOnlyActiveFlag() {
+        Client client = client(1, "Jan", "Kowalski");
+        given(clientRepository.findWithAddressesById(1)).willReturn(Optional.of(client));
+
+        ClientResponse response = service().updateStatus(1, new ClientStatusRequest(false));
+
+        assertThat(response.active()).isFalse();
+        assertThat(client.getIsActive()).isFalse();
+        assertThat(client.getFirstName()).isEqualTo("Jan");
+        assertThat(client.getEmail()).isEqualTo("jan@example.com");
+    }
+
+    @Test
+    void updateStatusOfMissingClientThrowsNotFound() {
+        given(clientRepository.findWithAddressesById(5)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service().updateStatus(5, new ClientStatusRequest(true)))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
