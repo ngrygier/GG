@@ -14,6 +14,8 @@ public interface ClientAddressRepository extends JpaRepository<ClientAddress, In
 
     List<ClientAddress> findByClientIdOrderByIdAsc(Integer clientId);
 
+    long countByClientId(Integer clientId);
+
     /** Adres tylko w obrębie wskazanego klienta - adres innego klienta jest traktowany jak nieistniejący. */
     Optional<ClientAddress> findByIdAndClientId(Integer id, Integer clientId);
 }

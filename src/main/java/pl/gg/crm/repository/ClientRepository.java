@@ -1,8 +1,10 @@
 package pl.gg.crm.repository;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import pl.gg.crm.entity.Client;
@@ -14,6 +16,14 @@ public interface ClientRepository extends JpaRepository<Client, Integer>, JpaSpe
     /** Klient razem z adresami w jednym zapytaniu (JOIN FETCH). */
     @EntityGraph(attributePaths = "addresses")
     Optional<Client> findWithAddressesById(Integer id);
+
+    /**
+     * Klient z blokadą wiersza ({@code SELECT ... FOR UPDATE}) do końca transakcji. Serializuje równoległe
+     * dodawanie adresów, żeby limit adresów nie dał się przekroczyć.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Client c where c.id = :id")
+    Optional<Client> findByIdForUpdate(@Param("id") Integer id);
 
     // Sprawdzenia przed usunięciem klienta. Zapytania są tutaj, żeby nie tworzyć repozytoriów modułów ofert/projektów.
 
