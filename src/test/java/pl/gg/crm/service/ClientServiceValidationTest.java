@@ -10,6 +10,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import org.springframework.validation.beanvalidation.MethodValidationPostProcessor;
+import pl.gg.crm.dto.client.ClientAddressRequest;
 import pl.gg.crm.dto.client.ClientUpdateRequest;
 import pl.gg.crm.mapper.ClientMapper;
 import pl.gg.crm.repository.ClientAddressRepository;
@@ -25,7 +26,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 class ClientServiceValidationTest {
 
     @Configuration
-    @Import({ClientService.class, ClientMapper.class})
+    @Import({ClientService.class, ClientAddressService.class, ClientMapper.class})
     static class Config {
 
         @Bean
@@ -42,6 +43,9 @@ class ClientServiceValidationTest {
     @Autowired
     private ClientService clientService;
 
+    @Autowired
+    private ClientAddressService clientAddressService;
+
     @MockitoBean
     private ClientRepository clientRepository;
 
@@ -54,6 +58,13 @@ class ClientServiceValidationTest {
                 new ClientUpdateRequest(null, null, "ACME", "", "600123456")))
                 .isInstanceOf(ConstraintViolationException.class);
         assertThatThrownBy(() -> clientService.create(null)).isInstanceOf(ConstraintViolationException.class);
+        verifyNoInteractions(clientRepository, clientAddressRepository);
+    }
+
+    @Test
+    void invalidAddressIsRejected() {
+        assertThatThrownBy(() -> clientAddressService.add(1, new ClientAddressRequest("", "1", null, "00-001", "X")))
+                .isInstanceOf(ConstraintViolationException.class);
         verifyNoInteractions(clientRepository, clientAddressRepository);
     }
 }

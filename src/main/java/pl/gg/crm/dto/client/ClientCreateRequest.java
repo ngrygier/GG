@@ -19,8 +19,11 @@ public record ClientCreateRequest(
         @Size(max = 150) String companyName,
         @NotBlank @Email @Size(max = 100) String email,
         @NotBlank @PhoneNumber @Size(max = 20) String phoneNumber,
-        @Size(max = 10) List<@NotNull @Valid ClientAddressRequest> addresses
+        @Size(max = ClientCreateRequest.MAX_ADDRESSES) List<@NotNull @Valid ClientAddressRequest> addresses
 ) {
+
+    /** Maksymalna liczba adresów klienta - także przy dodawaniu przez {@code /api/clients/{id}/addresses}. */
+    public static final int MAX_ADDRESSES = 10;
 
     /** Email jest przycinany przed walidacją - {@code @Email} odrzuciłby spacje skopiowane razem z adresem. */
     public ClientCreateRequest {
