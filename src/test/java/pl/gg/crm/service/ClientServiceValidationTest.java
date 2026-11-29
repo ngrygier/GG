@@ -1,0 +1,59 @@
+package pl.gg.crm.service;
+
+import jakarta.validation.ConstraintViolationException;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
+import org.springframework.validation.beanvalidation.MethodValidationPostProcessor;
+import pl.gg.crm.dto.client.ClientUpdateRequest;
+import pl.gg.crm.mapper.ClientMapper;
+import pl.gg.crm.repository.ClientAddressRepository;
+import pl.gg.crm.repository.ClientRepository;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verifyNoInteractions;
+
+/**
+ * Serwisy walidują argumenty także wtedy, gdy wywołuje je inny moduł, a nie kontroler z {@code @Valid}.
+ */
+@SpringJUnitConfig(ClientServiceValidationTest.Config.class)
+class ClientServiceValidationTest {
+
+    @Configuration
+    @Import({ClientService.class, ClientMapper.class})
+    static class Config {
+
+        @Bean
+        static LocalValidatorFactoryBean validator() {
+            return new LocalValidatorFactoryBean();
+        }
+
+        @Bean
+        static MethodValidationPostProcessor methodValidationPostProcessor() {
+            return new MethodValidationPostProcessor();
+        }
+    }
+
+    @Autowired
+    private ClientService clientService;
+
+    @MockitoBean
+    private ClientRepository clientRepository;
+
+    @MockitoBean
+    private ClientAddressRepository clientAddressRepository;
+
+    @Test
+    void invalidClientDataIsRejectedBeforeTouchingTheDatabase() {
+        assertThatThrownBy(() -> clientService.update(1,
+                new ClientUpdateRequest(null, null, "ACME", "", "600123456")))
+                .isInstanceOf(ConstraintViolationException.class);
+        assertThatThrownBy(() -> clientService.create(null)).isInstanceOf(ConstraintViolationException.class);
+        verifyNoInteractions(clientRepository, clientAddressRepository);
+    }
+}

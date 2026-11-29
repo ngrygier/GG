@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * mapowanie claims na authorities -> {@code @PreAuthorize}. Tokeny są podpisywane efemerycznym kluczem RSA.
  */
 @WebMvcTest(controllers = SecurityTestController.class)
-@Import(SecurityTestConfig.class)
+@Import({SecurityTestConfig.class, SecurityTestController.class})
 class JwtResourceServerTest {
 
     private static final String KID = "test-key";
