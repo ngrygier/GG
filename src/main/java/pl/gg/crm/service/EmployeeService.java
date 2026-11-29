@@ -75,6 +75,10 @@ public class EmployeeService {
         User user = userRepository.findById(dto.userId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
+        if(!user.getIsActive()){
+            throw new BusinessRuleViolationException("User is set as inactive");
+        }
+
         if (employeeRepository.existsByUser_Id(user.getId())) {
             throw new BusinessRuleViolationException("Employee already exists for this user");
         }
