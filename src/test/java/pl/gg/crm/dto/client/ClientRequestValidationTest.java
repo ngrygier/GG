@@ -85,14 +85,21 @@ class ClientRequestValidationTest {
 
     @Test
     void updateRequestUsesTheSameNameRule() {
-        ClientUpdateRequest request = new ClientUpdateRequest(null, "Kowalski", null, "jan@example.com", "600123456");
+        ClientUpdateRequest request = new ClientUpdateRequest(null, "Kowalski", null, "jan@example.com", "600123456", true);
         assertThat(VALIDATOR.validate(request)).extracting(v -> v.getPropertyPath().toString())
                 .containsExactly("nameProvided");
     }
 
+    @Test
+    void updateRequiresActive() {
+        ClientUpdateRequest request = new ClientUpdateRequest(null, null, "ACME", "a@acme.pl", "600123456", null);
+        assertThat(VALIDATOR.validate(request)).extracting(v -> v.getPropertyPath().toString())
+                .containsExactly("active");
+    }
+
     private static ClientCreateRequest create(String firstName, String lastName, String companyName,
                                               String email, String phone, List<ClientAddressRequest> addresses) {
-        return new ClientCreateRequest(firstName, lastName, companyName, email, phone, addresses);
+        return new ClientCreateRequest(firstName, lastName, companyName, email, phone, addresses, null);
     }
 
     private static Set<ConstraintViolation<ClientCreateRequest>> violations(ClientCreateRequest request) {

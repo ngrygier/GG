@@ -19,6 +19,7 @@ public record ClientResponse(
         String displayName,
         String email,
         String phoneNumber,
+        Boolean active,
         Instant createdAt,
         List<ClientAddressResponse> addresses
 ) {

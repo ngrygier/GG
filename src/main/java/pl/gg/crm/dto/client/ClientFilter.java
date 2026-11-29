@@ -13,6 +13,7 @@ import java.time.LocalDate;
  * Pola tekstowe dopasowują fragment bez rozróżniania wielkości liter, {@code postalCode} - prefiks.
  * Kryteria adresowe ({@code city}, {@code street}, {@code postalCode}) muszą być spełnione przez ten sam adres.
  *
+ * @param active      {@code true}/{@code false}; pominięte = wszyscy klienci
  * @param phone       porównywane po samych cyfrach (np. {@code 600-123} pasuje do {@code +48600123456})
  * @param createdFrom data utworzenia od (włącznie, strefa Europe/Warsaw)
  * @param createdTo   data utworzenia do (włącznie, strefa Europe/Warsaw)
@@ -21,6 +22,7 @@ import java.time.LocalDate;
 public record ClientFilter(
         @Size(max = 100) String name,
         ClientType type,
+        Boolean active,
         @Size(max = 100) String email,
         @Size(max = 20) @Pattern(regexp = ".*\\d.*", message = "must contain at least one digit") String phone,
         @Size(max = 100) String city,
@@ -36,7 +38,7 @@ public record ClientFilter(
     static final LocalDate MAX_DATE = LocalDate.of(9999, 12, 31);
 
     public static ClientFilter empty() {
-        return new ClientFilter(null, null, null, null, null, null, null, null, null, null);
+        return new ClientFilter(null, null, null, null, null, null, null, null, null, null, null);
     }
 
     @AssertTrue(message = "createdFrom must not be after createdTo")

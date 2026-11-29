@@ -11,6 +11,7 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import org.springframework.validation.beanvalidation.MethodValidationPostProcessor;
 import pl.gg.crm.dto.client.ClientAddressRequest;
+import pl.gg.crm.dto.client.ClientStatusRequest;
 import pl.gg.crm.dto.client.ClientUpdateRequest;
 import pl.gg.crm.mapper.ClientMapper;
 import pl.gg.crm.repository.ClientAddressRepository;
@@ -53,18 +54,20 @@ class ClientServiceValidationTest {
     private ClientAddressRepository clientAddressRepository;
 
     @Test
-    void invalidClientDataIsRejectedBeforeTouchingTheDatabase() {
-        assertThatThrownBy(() -> clientService.update(1,
-                new ClientUpdateRequest(null, null, "ACME", "", "600123456")))
+    void nullActiveIsRejectedBeforeTouchingTheDatabase() {
+        assertThatThrownBy(() -> clientService.updateStatus(1, new ClientStatusRequest(null)))
                 .isInstanceOf(ConstraintViolationException.class);
-        assertThatThrownBy(() -> clientService.create(null)).isInstanceOf(ConstraintViolationException.class);
-        verifyNoInteractions(clientRepository, clientAddressRepository);
+        assertThatThrownBy(() -> clientService.update(1,
+                new ClientUpdateRequest(null, null, "ACME", "a@acme.pl", "600123456", null)))
+                .isInstanceOf(ConstraintViolationException.class);
+        verifyNoInteractions(clientRepository);
     }
 
     @Test
     void invalidAddressIsRejected() {
         assertThatThrownBy(() -> clientAddressService.add(1, new ClientAddressRequest("", "1", null, "00-001", "X")))
                 .isInstanceOf(ConstraintViolationException.class);
+        assertThatThrownBy(() -> clientService.create(null)).isInstanceOf(ConstraintViolationException.class);
         verifyNoInteractions(clientRepository, clientAddressRepository);
     }
 }

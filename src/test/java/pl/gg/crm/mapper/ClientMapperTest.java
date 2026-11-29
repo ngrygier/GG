@@ -20,7 +20,7 @@ class ClientMapperTest {
     void toEntityNormalizesInputAndLinksAddresses() {
         ClientCreateRequest request = new ClientCreateRequest(" Jan ", " Kowalski ", "  ", " Jan@Example.COM ",
                 "+48 600-123-456",
-                List.of(new ClientAddressRequest(" Długa ", " 5 ", " ", " 00-001 ", " Kraków ")));
+                List.of(new ClientAddressRequest(" Długa ", " 5 ", " ", " 00-001 ", " Kraków ")), null);
 
         Client client = mapper.toEntity(request);
 
@@ -39,13 +39,13 @@ class ClientMapperTest {
 
     @Test
     void toEntityWithoutAddressesGivesEmptyList() {
-        Client client = mapper.toEntity(new ClientCreateRequest(null, null, "ACME", "a@acme.pl", "600123456", null));
+        Client client = mapper.toEntity(new ClientCreateRequest(null, null, "ACME", "a@acme.pl", "600123456", null, null));
         assertThat(client.getAddresses()).isEmpty();
     }
 
     @Test
     void blankCompanyNameFromDatabaseMeansIndividual() {
-        Client client = mapper.toEntity(new ClientCreateRequest("Jan", "Kowalski", null, "j@x.pl", "600123456", null));
+        Client client = mapper.toEntity(new ClientCreateRequest("Jan", "Kowalski", null, "j@x.pl", "600123456", null, null));
         client.setCompanyName("  ");
 
         ClientResponse response = mapper.toResponse(client, client.getAddresses());
@@ -55,20 +55,31 @@ class ClientMapperTest {
     }
 
     @Test
-    void applyUpdateReplacesAllClientFields() {
-        Client client = mapper.toEntity(new ClientCreateRequest("Jan", "Kowalski", "ACME", "a@acme.pl", "600123456", null));
+    void newClientIsActiveUnlessStatedOtherwise() {
+        Client defaulted = mapper.toEntity(new ClientCreateRequest(null, null, "ACME", "a@acme.pl", "600123456", null, null));
+        Client inactive = mapper.toEntity(new ClientCreateRequest(null, null, "ACME", "a@acme.pl", "600123456", null, false));
 
-        mapper.applyUpdate(client, new ClientUpdateRequest("Anna", "Nowak", null, "anna@example.com", "700 000 000"));
+        assertThat(defaulted.getIsActive()).isTrue();
+        assertThat(inactive.getIsActive()).isFalse();
+        assertThat(mapper.toResponse(inactive, inactive.getAddresses()).active()).isFalse();
+    }
+
+    @Test
+    void applyUpdateReplacesAllClientFields() {
+        Client client = mapper.toEntity(new ClientCreateRequest("Jan", "Kowalski", "ACME", "a@acme.pl", "600123456", null, null));
+
+        mapper.applyUpdate(client, new ClientUpdateRequest("Anna", "Nowak", null, "anna@example.com", "700 000 000", false));
 
         assertThat(client.getFirstName()).isEqualTo("Anna");
         assertThat(client.getCompanyName()).isNull();
         assertThat(client.getPhoneNumber()).isEqualTo("700000000");
+        assertThat(client.getIsActive()).isFalse();
     }
 
     @Test
     void responseHasDerivedTypeAndDisplayName() {
-        Client person = mapper.toEntity(new ClientCreateRequest("Jan", "Kowalski", null, "j@x.pl", "600123456", null));
-        Client company = mapper.toEntity(new ClientCreateRequest("Jan", "Kowalski", "ACME", "j@x.pl", "600123456", null));
+        Client person = mapper.toEntity(new ClientCreateRequest("Jan", "Kowalski", null, "j@x.pl", "600123456", null, null));
+        Client company = mapper.toEntity(new ClientCreateRequest("Jan", "Kowalski", "ACME", "j@x.pl", "600123456", null, null));
 
         ClientResponse personResponse = mapper.toResponse(person, person.getAddresses());
         ClientResponse companyResponse = mapper.toResponse(company, company.getAddresses());

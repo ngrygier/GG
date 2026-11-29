@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -23,6 +24,7 @@ import pl.gg.crm.dto.PageResponse;
 import pl.gg.crm.dto.client.ClientCreateRequest;
 import pl.gg.crm.dto.client.ClientFilter;
 import pl.gg.crm.dto.client.ClientResponse;
+import pl.gg.crm.dto.client.ClientStatusRequest;
 import pl.gg.crm.dto.client.ClientUpdateRequest;
 import pl.gg.crm.service.ClientService;
 
@@ -82,6 +84,12 @@ public class ClientController {
     @PutMapping("/{id}")
     public ClientResponse update(@PathVariable Integer id, @Valid @RequestBody ClientUpdateRequest request) {
         return clientService.update(id, request);
+    }
+
+    /** Przełączenie statusu bez wysyłania pełnych danych klienta, body: {@code {"active": false}}. */
+    @PatchMapping("/{id}/status")
+    public ClientResponse updateStatus(@PathVariable Integer id, @Valid @RequestBody ClientStatusRequest request) {
+        return clientService.updateStatus(id, request);
     }
 
     @DeleteMapping("/{id}")

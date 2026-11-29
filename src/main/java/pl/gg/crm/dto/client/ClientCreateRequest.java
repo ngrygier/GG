@@ -12,6 +12,8 @@ import java.util.List;
 
 /**
  * Nowy klient, opcjonalnie od razu z adresami (zapisywanymi w tej samej transakcji).
+ *
+ * @param active czy klient jest aktywny; pominięte = {@code true}
  */
 public record ClientCreateRequest(
         @Size(max = 50) String firstName,
@@ -19,7 +21,8 @@ public record ClientCreateRequest(
         @Size(max = 150) String companyName,
         @NotBlank @Email @Size(max = 100) String email,
         @NotBlank @PhoneNumber @Size(max = 20) String phoneNumber,
-        @Size(max = ClientCreateRequest.MAX_ADDRESSES) List<@NotNull @Valid ClientAddressRequest> addresses
+        @Size(max = ClientCreateRequest.MAX_ADDRESSES) List<@NotNull @Valid ClientAddressRequest> addresses,
+        Boolean active
 ) {
 
     /** Maksymalna liczba adresów klienta - także przy dodawaniu przez {@code /api/clients/{id}/addresses}. */

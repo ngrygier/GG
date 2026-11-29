@@ -52,6 +52,9 @@ public final class ClientSpecifications {
         if (filter.type() != null) {
             specs.add(hasType(filter.type()));
         }
+        if (filter.active() != null) {
+            specs.add((root, query, cb) -> cb.equal(root.get("isActive"), filter.active()));
+        }
         if (hasText(filter.email())) {
             specs.add((root, query, cb) -> contains(cb, root.get("email"), filter.email()));
         }
