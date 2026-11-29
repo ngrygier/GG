@@ -1,0 +1,340 @@
+package pl.gg.crm.controller;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import pl.gg.crm.dto.employee.EmployeeCreateRequestDTO;
+import pl.gg.crm.dto.employee.EmployeeResponseDTO;
+import pl.gg.crm.dto.employee.EmployeeUpdateRequestDTO;
+import pl.gg.crm.enums.EmployeeRole;
+import pl.gg.crm.exception.BusinessRuleViolationException;
+import pl.gg.crm.exception.GlobalExceptionHandler;
+import pl.gg.crm.exception.ResourceNotFoundException;
+import pl.gg.crm.security.support.SecurityTestConfig;
+import pl.gg.crm.service.EmployeeService;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(controllers = EmployeeController.class)
+@Import({SecurityTestConfig.class, GlobalExceptionHandler.class})
+class EmployeeControllerTest {
+
+    private static final String VALID_CREATE_BODY = """
+            {"userId": 7, "firstName": "Ada", "lastName": "Lovelace",
+             "phoneNumber": "111", "hireDate": "2020-01-01", "position": "OFFICE_WORKER"}
+            """;
+
+    private static final String VALID_UPDATE_BODY = """
+            {"firstName": "Grace", "lastName": "Hopper",
+             "phoneNumber": "222", "hireDate": "2020-02-02", "position": "PRODUCTION_WORKER"}
+            """;
+
+    @Autowired
+    private MockMvc mvc;
+
+    @MockitoBean
+    private EmployeeService employeeService;
+
+
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_READ")
+    void listsAllEmployeesWhenNoFiltersGiven() throws Exception {
+        when(employeeService.filterEmployees(null, null, null)).thenReturn(List.of(employee(11)));
+
+        mvc.perform(get("/api/employees"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(11))
+                .andExpect(jsonPath("$[0].userId").value(7))
+                .andExpect(jsonPath("$[0].firstName").value("Ada"))
+                .andExpect(jsonPath("$[0].hireDate").value("2020-01-01"))
+                .andExpect(jsonPath("$[0].position").value("OFFICE_WORKER"))
+                .andExpect(jsonPath("$[0].passwordHash").doesNotExist())
+                .andExpect(jsonPath("$[0].user").doesNotExist());
+    }
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_READ")
+    void passesCombinedFiltersToService() throws Exception {
+        when(employeeService.filterEmployees("ad", "love", EmployeeRole.OFFICE_WORKER))
+                .thenReturn(List.of(employee(11)));
+
+        mvc.perform(get("/api/employees")
+                        .param("firstName", "ad")
+                        .param("lastName", "love")
+                        .param("position", "OFFICE_WORKER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+
+        verify(employeeService).filterEmployees("ad", "love", EmployeeRole.OFFICE_WORKER);
+    }
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_READ")
+    void searchesByLastNameOnly() throws Exception {
+        when(employeeService.filterEmployees(null, "LOVE", null)).thenReturn(List.of(employee(11)));
+
+        mvc.perform(get("/api/employees").param("lastName", "LOVE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(11));
+    }
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_READ")
+    void rejectsUnknownPosition() throws Exception {
+        mvc.perform(get("/api/employees").param("position", "CEO"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(employeeService);
+    }
+
+
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_READ")
+    void returnsEmployeeById() throws Exception {
+        when(employeeService.getEmployeeById(11)).thenReturn(employee(11));
+
+        mvc.perform(get("/api/employees/11"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(11));
+    }
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_READ")
+    void returns404ForMissingEmployee() throws Exception {
+        when(employeeService.getEmployeeById(99)).thenThrow(new ResourceNotFoundException("Employee not found"));
+
+        mvc.perform(get("/api/employees/99"))
+                .andExpect(status().isNotFound())
+                .andExpect(header().string(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_PROBLEM_JSON_VALUE))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.detail").value("Employee not found"));
+    }
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_READ")
+    void returns400ForNonNumericId() throws Exception {
+        mvc.perform(get("/api/employees/abc"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(employeeService);
+    }
+
+    // ---------- POST /api/employees ----------
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_CREATE")
+    void createsEmployee() throws Exception {
+        when(employeeService.createEmployee(any(EmployeeCreateRequestDTO.class))).thenReturn(employee(11));
+
+        mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON).content(VALID_CREATE_BODY))
+                .andExpect(status().isCreated())
+                .andExpect(header().string(HttpHeaders.LOCATION, "http://localhost/api/employees/11"))
+                .andExpect(jsonPath("$.id").value(11));
+
+        verify(employeeService).createEmployee(new EmployeeCreateRequestDTO(
+                7, "Ada", "Lovelace", "111", LocalDate.of(2020, 1, 1), EmployeeRole.OFFICE_WORKER));
+    }
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_CREATE")
+    void rejectsInvalidCreateRequest() throws Exception {
+        String body = """
+                {"userId": null, "firstName": "  ", "lastName": "Lovelace",
+                 "phoneNumber": "111", "position": "OFFICE_WORKER"}
+                """;
+
+        mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.userId").exists())
+                .andExpect(jsonPath("$.errors.firstName").exists())
+                .andExpect(jsonPath("$.errors.hireDate").exists());
+        verifyNoInteractions(employeeService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_CREATE")
+    void rejectsTooLongFields() throws Exception {
+        String body = VALID_CREATE_BODY.replace("\"111\"", "\"" + "1".repeat(21) + "\"");
+
+        mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.phoneNumber").exists());
+        verifyNoInteractions(employeeService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_CREATE")
+    void rejectsMalformedJsonAndUnknownRole() throws Exception {
+        mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON).content("{"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_CREATE_BODY.replace("OFFICE_WORKER", "CEO")))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(employeeService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_CREATE")
+    void returns409WhenUserAlreadyHasEmployee() throws Exception {
+        when(employeeService.createEmployee(any(EmployeeCreateRequestDTO.class)))
+                .thenThrow(new BusinessRuleViolationException("Employee already exists for this user"));
+
+        mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON).content(VALID_CREATE_BODY))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Employee already exists for this user"));
+    }
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_CREATE")
+    void returns404WhenUserDoesNotExist() throws Exception {
+        when(employeeService.createEmployee(any(EmployeeCreateRequestDTO.class)))
+                .thenThrow(new ResourceNotFoundException("User not found"));
+
+        mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON).content(VALID_CREATE_BODY))
+                .andExpect(status().isNotFound());
+    }
+
+    // ---------- PUT /api/employees/{id} ----------
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_UPDATE")
+    void updatesEmployee() throws Exception {
+        when(employeeService.updateEmployee(eq(11), any(EmployeeUpdateRequestDTO.class))).thenReturn(employee(11));
+
+        mvc.perform(put("/api/employees/11").contentType(MediaType.APPLICATION_JSON).content(VALID_UPDATE_BODY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(11));
+
+        verify(employeeService).updateEmployee(11, new EmployeeUpdateRequestDTO(
+                "Grace", "Hopper", "222", LocalDate.of(2020, 2, 2), EmployeeRole.PRODUCTION_WORKER));
+    }
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_UPDATE")
+    void rejectsInvalidUpdateRequest() throws Exception {
+        mvc.perform(put("/api/employees/11").contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_UPDATE_BODY.replace("\"Grace\"", "\"\"")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.firstName").exists());
+        verifyNoInteractions(employeeService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_UPDATE")
+    void returns404WhenUpdatingMissingEmployee() throws Exception {
+        when(employeeService.updateEmployee(eq(99), any(EmployeeUpdateRequestDTO.class)))
+                .thenThrow(new ResourceNotFoundException("Employee not found"));
+
+        mvc.perform(put("/api/employees/99").contentType(MediaType.APPLICATION_JSON).content(VALID_UPDATE_BODY))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_UPDATE")
+    void returns409WhenDemotingLastOwner() throws Exception {
+        when(employeeService.updateEmployee(eq(1), any(EmployeeUpdateRequestDTO.class)))
+                .thenThrow(new BusinessRuleViolationException("Cannot demote the last owner"));
+
+        mvc.perform(put("/api/employees/1").contentType(MediaType.APPLICATION_JSON).content(VALID_UPDATE_BODY))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Cannot demote the last owner"));
+    }
+
+    // ---------- DELETE /api/employees/{id} ----------
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_DELETE")
+    void deletesEmployee() throws Exception {
+        mvc.perform(delete("/api/employees/11"))
+                .andExpect(status().isNoContent());
+        verify(employeeService).deleteEmployee(11);
+    }
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_DELETE")
+    void returns404WhenDeletingMissingEmployee() throws Exception {
+        doThrow(new ResourceNotFoundException("Employee not found")).when(employeeService).deleteEmployee(99);
+
+        mvc.perform(delete("/api/employees/99"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_DELETE")
+    void returns409WhenDeletingOwner() throws Exception {
+        doThrow(new BusinessRuleViolationException("Owners cannot be deleted")).when(employeeService).deleteEmployee(1);
+
+        mvc.perform(delete("/api/employees/1"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Owners cannot be deleted"));
+    }
+
+    // ---------- Security ----------
+
+    @Test
+    void requiresAuthentication() throws Exception {
+        mvc.perform(get("/api/employees")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/employees/11")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON).content(VALID_CREATE_BODY))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/employees/11").contentType(MediaType.APPLICATION_JSON).content(VALID_UPDATE_BODY))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(delete("/api/employees/11")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(employeeService);
+    }
+
+    @Test
+    @WithMockUser
+    void readRequiresEmployeeReadPermission() throws Exception {
+        mvc.perform(get("/api/employees")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/employees/11")).andExpect(status().isForbidden());
+        verifyNoInteractions(employeeService);
+    }
+
+    /** OFFICE_WORKER has only EMPLOYEE_READ for this module. */
+    @Test
+    @WithMockUser(authorities = {"ROLE_OFFICE_WORKER", "EMPLOYEE_READ"})
+    void readOnlyUserCannotModifyEmployees() throws Exception {
+        mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON).content(VALID_CREATE_BODY))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/employees/11").contentType(MediaType.APPLICATION_JSON).content(VALID_UPDATE_BODY))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/employees/11")).andExpect(status().isForbidden());
+        verifyNoInteractions(employeeService);
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER")
+    void roleAloneWithoutPermissionIsNotEnough() throws Exception {
+        mvc.perform(delete("/api/employees/11")).andExpect(status().isForbidden());
+        verifyNoInteractions(employeeService);
+    }
+
+    // ---------- Fixtures ----------
+
+    private static EmployeeResponseDTO employee(Integer id) {
+        return new EmployeeResponseDTO(id, 7, "Ada", "Lovelace", "111",
+                LocalDate.of(2020, 1, 1), EmployeeRole.OFFICE_WORKER);
+    }
+}
