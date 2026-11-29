@@ -6,11 +6,13 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import pl.gg.crm.dto.client.ClientFilter;
 import pl.gg.crm.dto.client.ClientUpdateRequest;
 import pl.gg.crm.mapper.ClientMapper;
 import pl.gg.crm.repository.ClientAddressRepository;
@@ -48,9 +50,9 @@ class ClientServiceSecurityTest {
     @Test
     @WithMockUser(authorities = "CLIENT_READ")
     void readPermissionAllowsReadingOnly() {
-        given(clientRepository.findAll(any(Pageable.class))).willReturn(new PageImpl<>(List.of()));
+        given(clientRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(new PageImpl<>(List.of()));
 
-        assertThatCode(() -> clientService.findAll(Pageable.unpaged())).doesNotThrowAnyException();
+        assertThatCode(() -> clientService.find(ClientFilter.empty(), Pageable.unpaged())).doesNotThrowAnyException();
         assertThatThrownBy(() -> clientService.delete(1)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> clientService.create(null)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> clientService.update(1, update())).isInstanceOf(AccessDeniedException.class);
@@ -60,7 +62,7 @@ class ClientServiceSecurityTest {
     @WithMockUser(authorities = {"TASK_READ", "PROJECT_READ", "TASK_UPDATE"})
     void productionWorkerPermissionsDoNotGrantClientAccess() {
         assertThatThrownBy(() -> clientService.getById(1)).isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> clientService.findAll(Pageable.unpaged())).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> clientService.find(ClientFilter.empty(), Pageable.unpaged())).isInstanceOf(AccessDeniedException.class);
     }
 
     @Test

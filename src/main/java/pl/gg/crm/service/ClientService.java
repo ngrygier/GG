@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 import pl.gg.crm.dto.PageResponse;
 import pl.gg.crm.dto.client.ClientCreateRequest;
+import pl.gg.crm.dto.client.ClientFilter;
 import pl.gg.crm.dto.client.ClientResponse;
 import pl.gg.crm.dto.client.ClientUpdateRequest;
 import pl.gg.crm.entity.Client;
@@ -20,6 +21,7 @@ import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.mapper.ClientMapper;
 import pl.gg.crm.repository.ClientAddressRepository;
 import pl.gg.crm.repository.ClientRepository;
+import pl.gg.crm.repository.specification.ClientSpecifications;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -60,9 +62,13 @@ public class ClientService {
         return clientMapper.toResponse(client, client.getAddresses());
     }
 
+    /**
+     * Lista, filtrowanie i wyszukiwanie w jednym miejscu: filtry i {@code q} są łączone AND w jednej
+     * specyfikacji, a paginacja i sortowanie dotyczą wyniku końcowego.
+     */
     @PreAuthorize("hasAuthority('CLIENT_READ')")
-    public PageResponse<ClientResponse> findAll(Pageable pageable) {
-        return toPageResponse(clientRepository.findAll(pageable));
+    public PageResponse<ClientResponse> find(@NotNull @Valid ClientFilter filter, Pageable pageable) {
+        return toPageResponse(clientRepository.findAll(ClientSpecifications.fromFilter(filter), pageable));
     }
 
     @PreAuthorize("hasAuthority('CLIENT_UPDATE')")

@@ -1,6 +1,8 @@
 package pl.gg.crm.controller;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -8,15 +10,18 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import pl.gg.crm.dto.PageResponse;
 import pl.gg.crm.dto.client.ClientCreateRequest;
+import pl.gg.crm.dto.client.ClientFilter;
 import pl.gg.crm.dto.client.ClientResponse;
 import pl.gg.crm.dto.client.ClientUpdateRequest;
 import pl.gg.crm.service.ClientService;
@@ -32,6 +37,9 @@ public class ClientController {
     static final int MAX_PAGE_SIZE = 100;
     static final Set<String> SORTABLE_PROPERTIES =
             Set.of("id", "firstName", "lastName", "companyName", "email", "createdAt");
+
+    /** Min. 2 znaki po przycięciu spacji - samo {@code @Size(min = 2)} przepuściłoby np. {@code "a "}. */
+    static final String MIN_TWO_CHARACTERS = "(?s)\\s*\\S.*\\S\\s*";
 
     private final ClientService clientService;
 
@@ -50,10 +58,25 @@ public class ClientController {
         return clientService.getById(id);
     }
 
+    /** Lista z opcjonalnymi filtrami (AND), np. {@code ?name=kow&city=krak&type=INDIVIDUAL&page=0&size=20}. */
     @GetMapping
     public PageResponse<ClientResponse> list(
+            @Valid @ModelAttribute ClientFilter filter,
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        return clientService.findAll(sanitize(pageable));
+        return clientService.find(filter, sanitize(pageable));
+    }
+
+    /**
+     * Wyszukiwanie tekstowe po imieniu, nazwisku, firmie, emailu, telefonie i adresie. Przyjmuje też wszystkie
+     * filtry listy - działa jak lista z obowiązkowym {@code q}.
+     */
+    @GetMapping("/search")
+    public PageResponse<ClientResponse> search(
+            @RequestParam @Size(max = 100)
+            @Pattern(regexp = MIN_TWO_CHARACTERS, message = "must contain at least 2 non-whitespace characters") String q,
+            @Valid @ModelAttribute ClientFilter filter,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        return clientService.find(filter, sanitize(pageable));
     }
 
     @PutMapping("/{id}")
