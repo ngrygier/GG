@@ -1,35 +1,165 @@
-
 package pl.gg.crm.service;
 
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
-import pl.gg.crm.dto.EmployeeRequestDTO;
-import pl.gg.crm.dto.EmployeeResponseDTO;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import pl.gg.crm.dto.employee.EmployeeCreateRequestDTO;
+import pl.gg.crm.dto.employee.EmployeeResponseDTO;
+import pl.gg.crm.dto.employee.EmployeeUpdateRequestDTO;
 import pl.gg.crm.entity.Employee;
 import pl.gg.crm.entity.User;
 import pl.gg.crm.enums.EmployeeRole;
+import pl.gg.crm.exception.BusinessRuleViolationException;
+import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.repository.EmployeeRepository;
 import pl.gg.crm.repository.UserRepository;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class EmployeeService {
+
+    static final Sort DEFAULT_SORT = Sort.by("lastName", "firstName", "id");
+
+    private static final char LIKE_ESCAPE = '\\';
 
     private final EmployeeRepository employeeRepository;
     private final UserRepository userRepository;
 
-    public EmployeeService(
-            EmployeeRepository employeeRepository,
-            UserRepository userRepository
-    ) {
-        this.employeeRepository = employeeRepository;
-        this.userRepository = userRepository;
+
+    @Transactional(readOnly = true)
+    public List<EmployeeResponseDTO> getAllEmployees() {
+        return employeeRepository.findAll(DEFAULT_SORT)
+                .stream()
+                .map(this::toDTO)
+                .toList();
     }
 
-    // Convert Employee entity to EmployeeResponseDTO
+    @Transactional(readOnly = true)
+    public EmployeeResponseDTO getEmployeeById(Integer id) {
+        return toDTO(findEmployeeOrThrow(id));
+    }
+
+    @Transactional(readOnly = true)
+    public List<EmployeeResponseDTO> filterEmployees(
+            String firstName,
+            String lastName,
+            EmployeeRole position
+    ) {
+        Specification<Employee> spec = Specification.unrestricted();
+
+        if (hasText(firstName)) {
+            spec = spec.and(containsIgnoreCase("firstName", firstName));
+        }
+        if (hasText(lastName)) {
+            spec = spec.and(containsIgnoreCase("lastName", lastName));
+        }
+        if (position != null) {
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("position"), position));
+        }
+
+        return employeeRepository.findAll(spec, DEFAULT_SORT)
+                .stream()
+                .map(this::toDTO)
+                .toList();
+    }
+
+
+    public EmployeeResponseDTO createEmployee(EmployeeCreateRequestDTO dto) {
+        User user = userRepository.findById(dto.userId())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        if (employeeRepository.existsByUser_Id(user.getId())) {
+            throw new BusinessRuleViolationException("Employee already exists for this user");
+        }
+
+        Employee employee = new Employee();
+        employee.setUser(user);
+        applyDetails(employee, dto.firstName(), dto.lastName(), dto.phoneNumber(), dto.hireDate(), dto.position());
+
+        return toDTO(employeeRepository.save(employee));
+    }
+
+
+    public EmployeeResponseDTO updateEmployee(Integer id, EmployeeUpdateRequestDTO dto) {
+        Employee employee = findEmployeeOrThrow(id);
+
+        if (employee.getPosition() == EmployeeRole.OWNER && dto.position() != EmployeeRole.OWNER) {
+            ensureOwnersRemain();
+        }
+
+        applyDetails(employee, dto.firstName(), dto.lastName(), dto.phoneNumber(), dto.hireDate(), dto.position());
+
+        return toDTO(employee);
+    }
+
+
+    public void deleteEmployee(Integer id) {
+        Employee employee = employeeRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Employee not found"));
+
+        if (employee.getPosition() == EmployeeRole.OWNER) {
+            throw new BusinessRuleViolationException("Owners cannot be deleted");
+        }
+
+        User user = employee.getUser();
+
+        employeeRepository.delete(employee);
+        employeeRepository.flush();
+        userRepository.delete(user);
+    }
+
+
+    private Employee findEmployeeOrThrow(Integer id) {
+        return employeeRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Employee not found"));
+    }
+
+    private void ensureOwnersRemain() {
+        if (employeeRepository.findAllByPositionForUpdate(EmployeeRole.OWNER).size() <= 2) {
+            throw new BusinessRuleViolationException("Cannot demote the owner");
+        }
+    }
+
+    private static void applyDetails(
+            Employee employee,
+            String firstName,
+            String lastName,
+            String phoneNumber,
+            LocalDate hireDate,
+            EmployeeRole position
+    ) {
+        employee.setFirstName(firstName.trim());
+        employee.setLastName(lastName.trim());
+        employee.setPhoneNumber(phoneNumber.trim());
+        employee.setHireDate(hireDate);
+        employee.setPosition(position);
+    }
+
+    private static Specification<Employee> containsIgnoreCase(String field, String value) {
+        String pattern = toContainsPattern(value);
+        return (root, query, cb) -> cb.like(cb.lower(root.get(field)), pattern, LIKE_ESCAPE);
+    }
+
+    static String toContainsPattern(String value) {
+        String escaped = value.trim()
+                .toLowerCase(Locale.ROOT)
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+        return "%" + escaped + "%";
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+
     private EmployeeResponseDTO toDTO(Employee employee) {
         return new EmployeeResponseDTO(
                 employee.getId(),
@@ -40,153 +170,5 @@ public class EmployeeService {
                 employee.getHireDate(),
                 employee.getPosition()
         );
-    }
-
-    // Get all employees
-    public List<EmployeeResponseDTO> getAllEmployees() {
-        return employeeRepository.findAll()
-                .stream()
-                .map(this::toDTO)
-                .toList();
-    }
-
-    // Get employee by ID
-    public EmployeeResponseDTO getEmployeeById(Integer id) {
-        Employee employee = employeeRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Employee not found"));
-
-        return toDTO(employee);
-    }
-
-    // Find employees by first name
-    public List<EmployeeResponseDTO> getEmployeesByFirstName(String firstName) {
-        return employeeRepository.findByFirstName(firstName)
-                .stream()
-                .map(this::toDTO)
-                .toList();
-    }
-
-    // Find employees by last name
-    public List<EmployeeResponseDTO> getEmployeesByLastName(String lastName) {
-        return employeeRepository.findByLastName(lastName)
-                .stream()
-                .map(this::toDTO)
-                .toList();
-    }
-
-    // Search employees by first name
-    public List<EmployeeResponseDTO> searchByFirstName(String firstName) {
-        return employeeRepository.findByFirstNameContainingIgnoreCase(firstName)
-                .stream()
-                .map(this::toDTO)
-                .toList();
-    }
-
-    // Search employees by last name
-    public List<EmployeeResponseDTO> searchByLastName(String lastName) {
-        return employeeRepository.findByLastNameContainingIgnoreCase(lastName)
-                .stream()
-                .map(this::toDTO)
-                .toList();
-    }
-
-    // Find employees by role
-    public List<EmployeeResponseDTO> getEmployeesByRole(EmployeeRole position) {
-        return employeeRepository.findDistinctByPosition(position)
-                .stream()
-                .map(this::toDTO)
-                .toList();
-    }
-
-    // Check if employees with a given role exist
-    public boolean existsByRole(EmployeeRole position) {
-        return employeeRepository.existsByPosition(position);
-    }
-
-    // Create employee
-    public EmployeeResponseDTO createEmployee(EmployeeRequestDTO dto) {
-
-        User user = userRepository.findById(dto.userId())
-                .orElseThrow(() -> new RuntimeException("User not found"));
-
-        if (employeeRepository.existsByUser_Id(user.getId())) {
-            throw new IllegalStateException("Employee already exists for this user");
-        }
-
-        Employee employee = new Employee();
-
-        employee.setUser(user);
-        employee.setFirstName(dto.firstName());
-        employee.setLastName(dto.lastName());
-        employee.setPhoneNumber(dto.phoneNumber());
-        employee.setHireDate(dto.hireDate());
-        employee.setPosition(dto.position());
-
-        Employee savedEmployee = employeeRepository.save(employee);
-
-        return toDTO(savedEmployee);
-    }
-
-    // Update employee
-    public EmployeeResponseDTO updateEmployee(Integer id, EmployeeRequestDTO dto) {
-
-        Employee employee = employeeRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Employee not found"));
-
-        employee.setFirstName(dto.firstName());
-        employee.setLastName(dto.lastName());
-        employee.setPhoneNumber(dto.phoneNumber());
-        employee.setHireDate(dto.hireDate());
-        employee.setPosition(dto.position());
-
-        Employee updatedEmployee = employeeRepository.save(employee);
-
-        return toDTO(updatedEmployee);
-    }
-
-    // Delete employee
-    public void deleteEmployee(Integer id) {
-        if (!employeeRepository.existsById(id)) {
-            throw new RuntimeException("Employee not found");
-        }
-
-        employeeRepository.deleteById(id);
-    }
-
-    public List<EmployeeResponseDTO> filterEmployees(
-            String firstName,
-            String lastName,
-            EmployeeRole position
-    ) {
-        Specification<Employee> spec = Specification.where((Specification<Employee>) null);
-
-        if (firstName != null && !firstName.isBlank()) {
-            spec = spec.and((root, query, cb) ->
-                    cb.like(
-                            cb.lower(root.get("firstName")),
-                            "%" + firstName.toLowerCase() + "%"
-                    )
-            );
-        }
-
-        if (lastName != null && !lastName.isBlank()) {
-            spec = spec.and((root, query, cb) ->
-                    cb.like(
-                            cb.lower(root.get("lastName")),
-                            "%" + lastName.toLowerCase() + "%"
-                    )
-            );
-        }
-
-        if (position != null) {
-            spec = spec.and((root, query, cb) ->
-                    cb.equal(root.get("position"), position)
-            );
-        }
-
-        return employeeRepository.findAll(spec)
-                .stream()
-                .map(this::toDTO)
-                .toList();
     }
 }

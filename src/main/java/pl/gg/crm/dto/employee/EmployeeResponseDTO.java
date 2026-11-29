@@ -1,4 +1,4 @@
-package pl.gg.crm.dto;
+package pl.gg.crm.dto.employee;
 
 import pl.gg.crm.enums.EmployeeRole;
 

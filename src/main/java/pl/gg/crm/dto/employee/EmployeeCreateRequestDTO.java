@@ -1,5 +1,4 @@
-
-package pl.gg.crm.dto;
+package pl.gg.crm.dto.employee;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -8,7 +7,7 @@ import pl.gg.crm.enums.EmployeeRole;
 
 import java.time.LocalDate;
 
-public record EmployeeRequestDTO(
+public record EmployeeCreateRequestDTO(
 
         @NotNull
         Integer userId,
