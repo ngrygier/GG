@@ -9,7 +9,7 @@ import pl.gg.crm.dto.client.ClientAddressResponse;
 import pl.gg.crm.dto.client.ClientCreateRequest;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.ClientAddress;
-import pl.gg.crm.exception.ResourceConflictException;
+import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.mapper.ClientMapper;
 import pl.gg.crm.repository.ClientAddressRepository;
@@ -60,7 +60,7 @@ class ClientAddressServiceTest {
         given(clientAddressRepository.countByClientId(1)).willReturn((long) ClientCreateRequest.MAX_ADDRESSES);
 
         assertThatThrownBy(() -> service().add(1, REQUEST))
-                .isInstanceOf(ResourceConflictException.class)
+                .isInstanceOf(BusinessRuleViolationException.class)
                 .hasMessage("Client 1 already has the maximum of 10 addresses");
         verify(clientAddressRepository, never()).save(any());
     }

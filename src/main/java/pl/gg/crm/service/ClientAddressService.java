@@ -12,7 +12,7 @@ import pl.gg.crm.dto.client.ClientAddressResponse;
 import pl.gg.crm.dto.client.ClientCreateRequest;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.ClientAddress;
-import pl.gg.crm.exception.ResourceConflictException;
+import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.mapper.ClientMapper;
 import pl.gg.crm.repository.ClientAddressRepository;
@@ -52,7 +52,7 @@ public class ClientAddressService {
         Client client = clientRepository.findByIdForUpdate(clientId)
                 .orElseThrow(() -> new ResourceNotFoundException(ClientService.RESOURCE, clientId));
         if (clientAddressRepository.countByClientId(clientId) >= ClientCreateRequest.MAX_ADDRESSES) {
-            throw new ResourceConflictException(ClientService.RESOURCE + " " + clientId
+            throw new BusinessRuleViolationException(ClientService.RESOURCE + " " + clientId
                     + " already has the maximum of " + ClientCreateRequest.MAX_ADDRESSES + " addresses");
         }
         ClientAddress address = clientMapper.toAddressEntity(request);

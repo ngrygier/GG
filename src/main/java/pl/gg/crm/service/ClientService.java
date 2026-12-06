@@ -17,7 +17,7 @@ import pl.gg.crm.dto.client.ClientStatusRequest;
 import pl.gg.crm.dto.client.ClientUpdateRequest;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.ClientAddress;
-import pl.gg.crm.exception.ResourceConflictException;
+import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.mapper.ClientMapper;
 import pl.gg.crm.repository.ClientAddressRepository;
@@ -110,7 +110,7 @@ public class ClientService {
             blockers.add("designer commissions");
         }
         if (!blockers.isEmpty()) {
-            throw new ResourceConflictException(
+            throw new BusinessRuleViolationException(
                     RESOURCE + " " + id + " cannot be deleted because it has related " + String.join(", ", blockers));
         }
 

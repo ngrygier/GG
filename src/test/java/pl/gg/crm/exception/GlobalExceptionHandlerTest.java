@@ -98,7 +98,7 @@ class GlobalExceptionHandlerTest {
 
         @GetMapping("/test/conflict")
         void conflict() {
-            throw new ResourceConflictException("has offers");
+            throw new BusinessRuleViolationException("has offers");
         }
 
         @GetMapping("/test/invalid")

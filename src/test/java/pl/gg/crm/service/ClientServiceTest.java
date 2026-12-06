@@ -18,7 +18,7 @@ import pl.gg.crm.dto.client.ClientStatusRequest;
 import pl.gg.crm.dto.client.ClientUpdateRequest;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.ClientAddress;
-import pl.gg.crm.exception.ResourceConflictException;
+import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.mapper.ClientMapper;
 import pl.gg.crm.repository.ClientAddressRepository;
@@ -144,7 +144,7 @@ class ClientServiceTest {
         given(clientRepository.hasDesignerCommissions(1)).willReturn(true);
 
         assertThatThrownBy(() -> service().delete(1))
-                .isInstanceOf(ResourceConflictException.class)
+                .isInstanceOf(BusinessRuleViolationException.class)
                 .hasMessage("Client 1 cannot be deleted because it has related offers, designer commissions");
         verify(clientRepository, never()).delete(any(Client.class));
     }

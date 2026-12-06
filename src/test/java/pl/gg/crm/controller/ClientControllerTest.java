@@ -18,7 +18,7 @@ import pl.gg.crm.dto.client.ClientFilter;
 import pl.gg.crm.dto.client.ClientResponse;
 import pl.gg.crm.dto.client.ClientStatusRequest;
 import pl.gg.crm.enums.ClientType;
-import pl.gg.crm.exception.ResourceConflictException;
+import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.security.support.SecurityTestConfig;
 import pl.gg.crm.service.ClientService;
@@ -212,7 +212,7 @@ class ClientControllerTest {
 
     @Test
     void deleteWithRelatedDataReturns409() throws Exception {
-        willThrow(new ResourceConflictException("has offers")).given(clientService).delete(1);
+        willThrow(new BusinessRuleViolationException("has offers")).given(clientService).delete(1);
 
         mvc.perform(delete("/api/clients/1"))
                 .andExpect(status().isConflict())

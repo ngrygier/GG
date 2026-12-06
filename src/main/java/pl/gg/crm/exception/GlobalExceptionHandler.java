@@ -27,8 +27,7 @@ import java.util.Map;
  *
  * <ul>
  *     <li>{@link ResourceNotFoundException} -> 404,</li>
- *     <li>{@link BusinessRuleViolationException}, {@link ResourceConflictException},
- *         {@link DataIntegrityViolationException} -> 409,</li>
+ *     <li>{@link BusinessRuleViolationException}, {@link DataIntegrityViolationException} -> 409,</li>
  *     <li>{@link InvalidRequestException}, unknown sort property, failed validation of request bodies, request
  *         parameters and {@code @Validated} service arguments -> 400 with per-field messages in {@code errors}
  *         ({@code {"field": "message"}}),</li>
@@ -54,11 +53,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(BusinessRuleViolationException.class)
     public ProblemDetail handleBusinessRuleViolation(BusinessRuleViolationException ex) {
-        return problem(HttpStatus.CONFLICT, "Business rule violation", ex.getMessage());
-    }
-
-    @ExceptionHandler(ResourceConflictException.class)
-    public ProblemDetail handleConflict(ResourceConflictException ex) {
         return problem(HttpStatus.CONFLICT, "Business rule violation", ex.getMessage());
     }
 
