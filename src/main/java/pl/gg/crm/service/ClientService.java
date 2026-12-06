@@ -19,7 +19,6 @@ import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.mapper.ClientMapper;
-import pl.gg.crm.repository.ClientAddressRepository;
 import pl.gg.crm.repository.ClientRepository;
 import pl.gg.crm.repository.specification.ClientSpecifications;
 
@@ -47,7 +46,6 @@ public class ClientService {
     static final LocalDate MAX_DATE = LocalDate.of(9999, 12, 31);
 
     private final ClientRepository clientRepository;
-    private final ClientAddressRepository clientAddressRepository;
     private final ClientMapper clientMapper;
 
     @PreAuthorize("hasAuthority('CLIENT_CREATE')")

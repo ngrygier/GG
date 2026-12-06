@@ -43,6 +43,7 @@ import java.util.Map;
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     static final String ERRORS_PROPERTY = "errors";
+    static final String CROSS_PARAMETER_KEY = "parameters";
     private static final String VALIDATION_TITLE = "Validation failed";
     private static final String VALIDATION_DETAIL = "Request contains invalid fields";
 
@@ -97,7 +98,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return handleExceptionInternal(ex, validationProblem(errors), headers, status, request);
     }
 
-    /** Validation of method parameters ({@code @RequestParam}, {@code @ModelAttribute}, {@code @PathVariable}). */
+    /**
+     * Validation of method parameters ({@code @RequestParam}, {@code @ModelAttribute}, {@code @PathVariable}).
+     * Cross-parameter constraints (on the method, spanning several parameters) are listed under
+     * {@value #CROSS_PARAMETER_KEY}.
+     */
     @Override
     protected ResponseEntity<Object> handleHandlerMethodValidationException(HandlerMethodValidationException ex,
                                                                             HttpHeaders headers,
@@ -109,6 +114,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             result.getResolvableErrors()
                     .forEach(error -> errors.putIfAbsent(fieldName(error, parameterName), error.getDefaultMessage()));
         });
+        ex.getCrossParameterValidationResults()
+                .forEach(error -> errors.putIfAbsent(CROSS_PARAMETER_KEY, error.getDefaultMessage()));
         return handleExceptionInternal(ex, validationProblem(errors), headers, status, request);
     }
 

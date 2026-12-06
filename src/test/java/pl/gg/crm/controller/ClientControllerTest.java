@@ -225,6 +225,19 @@ class ClientControllerTest {
     }
 
     @Test
+    void emptyFiltersFromFormAreAccepted() throws Exception {
+        given(filterClients()).willReturn(List.of());
+
+        mvc.perform(get("/api/clients")
+                        .param("name", "kow").param("phone", "").param("city", "").param("type", "").param("createdFrom", ""))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/clients/search").param("q", "kow").param("phone", " "))
+                .andExpect(status().isOk());
+
+        verify(clientService).filterClients("kow", null, null, null, "", "", null, null, null, null, null);
+    }
+
+    @Test
     void invalidDateRangeFromServiceIsBadRequest() throws Exception {
         given(filterClients()).willThrow(new InvalidRequestException("createdFrom must not be after createdTo"));
 

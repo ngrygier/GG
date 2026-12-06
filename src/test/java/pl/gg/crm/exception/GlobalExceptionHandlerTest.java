@@ -1,6 +1,12 @@
 package pl.gg.crm.exception;
 
+import jakarta.validation.Constraint;
+import jakarta.validation.ConstraintValidator;
+import jakarta.validation.ConstraintValidatorContext;
+import jakarta.validation.Payload;
 import jakarta.validation.Valid;
+import jakarta.validation.constraintvalidation.SupportedValidationTarget;
+import jakarta.validation.constraintvalidation.ValidationTarget;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.junit.jupiter.api.Test;
@@ -15,6 +21,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+import java.util.Objects;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -72,6 +84,17 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void crossParameterValidationErrorsAreListed() throws Exception {
+        // Spring MVC zgłasza błąd tylko przy błędzie pojedynczego parametru - sam cross-parameter jest pomijany
+        // (MethodValidationResult.hasErrors), więc "a" jest też za długie.
+        String tooLong = "x".repeat(11);
+        mvc.perform(get("/test/cross").param("a", tooLong).param("b", tooLong))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.a").isNotEmpty())
+                .andExpect(jsonPath("$.errors.parameters").value("a and b must differ"));
+    }
+
+    @Test
     void malformedJsonIsBadRequestProblemDetail() throws Exception {
         mvc.perform(post("/test/body").contentType(MediaType.APPLICATION_JSON).content("{not json"))
                 .andExpect(status().isBadRequest())
@@ -86,6 +109,26 @@ class GlobalExceptionHandlerTest {
     }
 
     record Body(@NotBlank String name) {
+    }
+
+    /** Ograniczenie na kilka parametrów naraz (cross-parameter). */
+    @Constraint(validatedBy = DistinctParametersValidator.class)
+    @Target(ElementType.METHOD)
+    @Retention(RetentionPolicy.RUNTIME)
+    @interface DistinctParameters {
+        String message() default "a and b must differ";
+
+        Class<?>[] groups() default {};
+
+        Class<? extends Payload>[] payload() default {};
+    }
+
+    @SupportedValidationTarget(ValidationTarget.PARAMETERS)
+    public static class DistinctParametersValidator implements ConstraintValidator<DistinctParameters, Object[]> {
+        @Override
+        public boolean isValid(Object[] values, ConstraintValidatorContext context) {
+            return !Objects.equals(values[0], values[1]);
+        }
     }
 
     @RestController
@@ -116,6 +159,11 @@ class GlobalExceptionHandlerTest {
                 var violations = factory.getValidator().validate(new Body(""));
                 throw new jakarta.validation.ConstraintViolationException(violations);
             }
+        }
+
+        @DistinctParameters
+        @GetMapping("/test/cross")
+        void cross(@RequestParam @Size(max = 10) String a, @RequestParam String b) {
         }
 
         @GetMapping("/test/param")

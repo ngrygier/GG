@@ -14,7 +14,6 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import pl.gg.crm.dto.client.ClientStatusRequestDTO;
 import pl.gg.crm.dto.client.ClientUpdateRequestDTO;
 import pl.gg.crm.mapper.ClientMapper;
-import pl.gg.crm.repository.ClientAddressRepository;
 import pl.gg.crm.repository.ClientRepository;
 
 import java.util.List;
@@ -42,9 +41,6 @@ class ClientServiceSecurityTest {
 
     @MockitoBean
     private ClientRepository clientRepository;
-
-    @MockitoBean
-    private ClientAddressRepository clientAddressRepository;
 
     @Test
     @WithMockUser(authorities = "CLIENT_READ")

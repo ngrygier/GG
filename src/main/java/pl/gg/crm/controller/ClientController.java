@@ -36,6 +36,12 @@ public class ClientController {
     /** Min. 2 znaki po przycięciu spacji - samo {@code @Size(min = 2)} przepuściłoby np. {@code "a "}. */
     static final String MIN_TWO_CHARACTERS = "(?s)\\s*\\S.*\\S\\s*";
 
+    /**
+     * Filtr telefonu musi zawierać cyfrę, ale pusty parametr ({@code ?phone=}) jest pomijany jak pozostałe filtry -
+     * Spring przekazuje go jako {@code ""}, a nie {@code null}.
+     */
+    static final String CONTAINS_DIGIT_OR_BLANK = "\\s*|.*\\d.*";
+
     private final ClientService clientService;
 
     @PostMapping
@@ -65,7 +71,7 @@ public class ClientController {
             @RequestParam(required = false) Boolean active,
             @RequestParam(required = false) @Size(max = 100) String email,
             @RequestParam(required = false) @Size(max = 20)
-            @Pattern(regexp = ".*\\d.*", message = "must contain at least one digit") String phone,
+            @Pattern(regexp = CONTAINS_DIGIT_OR_BLANK, message = "must contain at least one digit") String phone,
             @RequestParam(required = false) @Size(max = 100) String city,
             @RequestParam(required = false) @Size(max = 100) String street,
             @RequestParam(required = false) @Size(max = 10) String postalCode,
@@ -89,7 +95,7 @@ public class ClientController {
             @RequestParam(required = false) Boolean active,
             @RequestParam(required = false) @Size(max = 100) String email,
             @RequestParam(required = false) @Size(max = 20)
-            @Pattern(regexp = ".*\\d.*", message = "must contain at least one digit") String phone,
+            @Pattern(regexp = CONTAINS_DIGIT_OR_BLANK, message = "must contain at least one digit") String phone,
             @RequestParam(required = false) @Size(max = 100) String city,
             @RequestParam(required = false) @Size(max = 100) String street,
             @RequestParam(required = false) @Size(max = 10) String postalCode,

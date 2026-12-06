@@ -17,7 +17,6 @@ import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.mapper.ClientMapper;
-import pl.gg.crm.repository.ClientAddressRepository;
 import pl.gg.crm.repository.ClientRepository;
 
 import java.time.LocalDate;
@@ -39,11 +38,8 @@ class ClientServiceTest {
     @Mock
     private ClientRepository clientRepository;
 
-    @Mock
-    private ClientAddressRepository clientAddressRepository;
-
     private ClientService service() {
-        return new ClientService(clientRepository, clientAddressRepository, new ClientMapper());
+        return new ClientService(clientRepository, new ClientMapper());
     }
 
     @Test
@@ -117,7 +113,6 @@ class ClientServiceTest {
         assertThat(clients).extracting(ClientResponseDTO::id).containsExactly(1, 2);
         assertThat(clients.get(0).addresses()).hasSize(1);
         assertThat(clients.get(1).addresses()).isEmpty();
-        verifyNoInteractions(clientAddressRepository);
     }
 
     @Test
