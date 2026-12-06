@@ -3,21 +3,20 @@ package pl.gg.crm.service;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
-import pl.gg.crm.dto.PageResponse;
 import pl.gg.crm.dto.client.ClientCreateRequestDTO;
-import pl.gg.crm.dto.client.ClientFilter;
 import pl.gg.crm.dto.client.ClientResponseDTO;
 import pl.gg.crm.dto.client.ClientStatusRequestDTO;
 import pl.gg.crm.dto.client.ClientUpdateRequestDTO;
 import pl.gg.crm.entity.Client;
-import pl.gg.crm.entity.ClientAddress;
+import pl.gg.crm.enums.ClientType;
 import pl.gg.crm.exception.BusinessRuleViolationException;
+import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.mapper.ClientMapper;
 import pl.gg.crm.repository.ClientAddressRepository;
@@ -25,11 +24,10 @@ import pl.gg.crm.repository.ClientRepository;
 import pl.gg.crm.repository.specification.ClientSpecifications;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * Logika modułu klientów. Uprawnienia i walidacja argumentów ({@code @Validated}) są sprawdzane tutaj
@@ -42,6 +40,11 @@ import java.util.stream.Collectors;
 public class ClientService {
 
     static final String RESOURCE = "Client";
+
+    /** Kolejność listy: najnowsi klienci pierwsi, {@code id} jako drugi klucz dla stabilnej kolejności. */
+    static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id"));
+    static final LocalDate MIN_DATE = LocalDate.of(1900, 1, 1);
+    static final LocalDate MAX_DATE = LocalDate.of(9999, 12, 31);
 
     private final ClientRepository clientRepository;
     private final ClientAddressRepository clientAddressRepository;
@@ -64,12 +67,55 @@ public class ClientService {
     }
 
     /**
-     * Lista, filtrowanie i wyszukiwanie w jednym miejscu: filtry i {@code q} są łączone AND w jednej
-     * specyfikacji, a paginacja i sortowanie dotyczą wyniku końcowego.
+     * Lista klientów z opcjonalnymi filtrami łączonymi AND (puste parametry są pomijane); {@code q} to wyszukiwanie
+     * tekstowe po wielu polach naraz. Zwraca wszystkich pasujących ({@link #DEFAULT_SORT}) razem z adresami.
      */
     @PreAuthorize("hasAuthority('CLIENT_READ')")
-    public PageResponse<ClientResponseDTO> find(@NotNull @Valid ClientFilter filter, Pageable pageable) {
-        return toPageResponse(clientRepository.findAll(ClientSpecifications.fromFilter(filter), pageable));
+    public List<ClientResponseDTO> filterClients(String name,
+                                                 ClientType type,
+                                                 Boolean active,
+                                                 String email,
+                                                 String phone,
+                                                 String city,
+                                                 String street,
+                                                 String postalCode,
+                                                 LocalDate createdFrom,
+                                                 LocalDate createdTo,
+                                                 String q) {
+        validateCreatedRange(createdFrom, createdTo);
+
+        Specification<Client> spec = Specification.unrestricted();
+        if (hasText(name)) {
+            spec = spec.and(ClientSpecifications.nameContains(name));
+        }
+        if (type != null) {
+            spec = spec.and(ClientSpecifications.hasType(type));
+        }
+        if (active != null) {
+            spec = spec.and(ClientSpecifications.isActive(active));
+        }
+        if (hasText(email)) {
+            spec = spec.and(ClientSpecifications.emailContains(email));
+        }
+        if (hasText(phone)) {
+            spec = spec.and(ClientSpecifications.phoneContains(phone));
+        }
+        if (hasText(city) || hasText(street) || hasText(postalCode)) {
+            spec = spec.and(ClientSpecifications.hasAddressMatching(city, street, postalCode));
+        }
+        if (createdFrom != null) {
+            spec = spec.and(ClientSpecifications.createdFrom(createdFrom));
+        }
+        if (createdTo != null) {
+            spec = spec.and(ClientSpecifications.createdTo(createdTo));
+        }
+        if (hasText(q)) {
+            spec = spec.and(ClientSpecifications.matchesQuery(q));
+        }
+
+        return clientRepository.findAll(spec, DEFAULT_SORT).stream()
+                .map(client -> clientMapper.toResponse(client, client.getAddresses()))
+                .toList();
     }
 
     @PreAuthorize("hasAuthority('CLIENT_UPDATE')")
@@ -124,14 +170,21 @@ public class ClientService {
                 .orElseThrow(() -> new ResourceNotFoundException(RESOURCE, id));
     }
 
-    /** Adresy całej strony jednym zapytaniem - bez N+1 i bez stronicowania w pamięci przy JOIN FETCH. */
-    private PageResponse<ClientResponseDTO> toPageResponse(Page<Client> page) {
-        List<Integer> ids = page.getContent().stream().map(Client::getId).toList();
-        Map<Integer, List<ClientAddress>> addressesByClient = ids.isEmpty()
-                ? Map.of()
-                : clientAddressRepository.findByClientIdInOrderByIdAsc(ids).stream()
-                .collect(Collectors.groupingBy(address -> address.getClient().getId()));
-        return PageResponse.from(page.map(client ->
-                clientMapper.toResponse(client, addressesByClient.getOrDefault(client.getId(), List.of()))));
+    private static void validateCreatedRange(LocalDate createdFrom, LocalDate createdTo) {
+        if (!isSupported(createdFrom) || !isSupported(createdTo)) {
+            throw new InvalidRequestException("createdFrom and createdTo must be between " + MIN_DATE + " and " + MAX_DATE);
+        }
+        if (createdFrom != null && createdTo != null && createdFrom.isAfter(createdTo)) {
+            throw new InvalidRequestException("createdFrom must not be after createdTo");
+        }
+    }
+
+    /** Zakres obsługiwany przez obliczenia na datach i typ timestamp w PostgreSQL. */
+    private static boolean isSupported(LocalDate date) {
+        return date == null || (!date.isBefore(MIN_DATE) && !date.isAfter(MAX_DATE));
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 }

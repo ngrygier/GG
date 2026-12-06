@@ -72,6 +72,7 @@ public class Client {
     @Setter(AccessLevel.NONE)
     @Getter(AccessLevel.NONE)
     @OneToMany(mappedBy = "client", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id")
     private List<ClientAddress> addresses = new ArrayList<>();
 
     public List<ClientAddress> getAddresses() {

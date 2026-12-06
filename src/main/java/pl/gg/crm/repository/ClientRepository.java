@@ -1,6 +1,8 @@
 package pl.gg.crm.repository;
 
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -9,9 +11,15 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import pl.gg.crm.entity.Client;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface ClientRepository extends JpaRepository<Client, Integer>, JpaSpecificationExecutor<Client> {
+
+    /** Lista z filtrami razem z adresami w jednym zapytaniu (JOIN FETCH) - bez N+1. */
+    @Override
+    @EntityGraph(attributePaths = "addresses")
+    List<Client> findAll(Specification<Client> spec, Sort sort);
 
     /** Klient razem z adresami w jednym zapytaniu (JOIN FETCH). */
     @EntityGraph(attributePaths = "addresses")

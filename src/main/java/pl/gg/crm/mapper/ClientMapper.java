@@ -20,8 +20,8 @@ import java.util.stream.Stream;
  * Mapowanie encji klienta i adresów na DTO i z powrotem, razem z normalizacją danych wejściowych
  * (trim, puste pola opcjonalne jako {@code null}, email małymi literami, telefon bez separatorów).
  *
- * <p>Nie dotyka leniwych kolekcji: adresy do odpowiedzi przekazuje wywołujący, bo dla list są ładowane
- * osobnym zapytaniem.
+ * <p>Adresy do odpowiedzi przekazuje wywołujący (serwis ładuje je razem z klientem), więc mapper sam nie
+ * dociąga leniwych kolekcji.
  */
 @Component
 public class ClientMapper {

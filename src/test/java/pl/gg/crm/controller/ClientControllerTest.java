@@ -5,20 +5,17 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import pl.gg.crm.dto.PageResponse;
-import pl.gg.crm.dto.client.ClientFilter;
 import pl.gg.crm.dto.client.ClientResponseDTO;
 import pl.gg.crm.dto.client.ClientStatusRequestDTO;
 import pl.gg.crm.enums.ClientType;
 import pl.gg.crm.exception.BusinessRuleViolationException;
+import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.security.support.SecurityTestConfig;
 import pl.gg.crm.service.ClientService;
@@ -116,44 +113,15 @@ class ClientControllerTest {
     }
 
     @Test
-    void listUsesDefaultSortWithIdTieBreaker() throws Exception {
-        given(clientService.find(any(), any())).willReturn(new PageResponse<>(List.of(response(1)), 0, 20, 1, 1));
+    void listReturnsPlainListWithoutPaging() throws Exception {
+        given(filterClients()).willReturn(List.of(response(1)));
 
         mvc.perform(get("/api/clients"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].id").value(1))
-                .andExpect(jsonPath("$.totalElements").value(1));
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$.length()").value(1));
 
-        Pageable pageable = capturePageable();
-        assertThat(pageable.getPageSize()).isEqualTo(20);
-        assertThat(pageable.getSort()).containsExactly(Sort.Order.desc("createdAt"), Sort.Order.asc("id"));
-    }
-
-    @Test
-    void listClampsPageSize() throws Exception {
-        given(clientService.find(any(), any())).willReturn(new PageResponse<>(List.of(), 0, 100, 0, 0));
-
-        mvc.perform(get("/api/clients").param("size", "500").param("sort", "lastName,asc"))
-                .andExpect(status().isOk());
-
-        Pageable pageable = capturePageable();
-        assertThat(pageable.getPageSize()).isEqualTo(ClientController.MAX_PAGE_SIZE);
-        assertThat(pageable.getSort()).containsExactly(Sort.Order.asc("lastName"), Sort.Order.asc("id"));
-    }
-
-    @Test
-    void listRejectsUnsupportedSortProperty() throws Exception {
-        mvc.perform(get("/api/clients").param("sort", "addresses"))
-                .andExpect(status().isBadRequest());
-        verifyNoInteractions(clientService);
-    }
-
-    @Test
-    void listRejectsTooLargePageNumber() throws Exception {
-        mvc.perform(get("/api/clients").param("page", "99999999").param("size", "100"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Page number 99999999 is too large"));
-        verifyNoInteractions(clientService);
+        verify(clientService).filterClients(null, null, null, null, null, null, null, null, null, null, null);
     }
 
     @Test
@@ -228,57 +196,53 @@ class ClientControllerTest {
 
     @Test
     void listBindsAllFilters() throws Exception {
-        given(clientService.find(any(), any())).willReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
+        given(filterClients()).willReturn(List.of());
 
         mvc.perform(get("/api/clients")
                         .param("name", "kow").param("type", "COMPANY").param("active", "false").param("email", "acme")
                         .param("phone", "600-123").param("city", "Krak").param("street", "Dług")
-                        .param("postalCode", "30-").param("createdFrom", "2026-01-01").param("createdTo", "2026-12-31"))
+                        .param("postalCode", "30-").param("createdFrom", "2026-01-01").param("createdTo", "2026-12-31")
+                        .param("q", "x"))
                 .andExpect(status().isOk());
 
-        ArgumentCaptor<ClientFilter> captor = ArgumentCaptor.forClass(ClientFilter.class);
-        verify(clientService).find(captor.capture(), any());
-        assertThat(captor.getValue()).isEqualTo(new ClientFilter("kow", ClientType.COMPANY, false, "acme", "600-123",
-                "Krak", "Dług", "30-", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), null));
+        verify(clientService).filterClients("kow", ClientType.COMPANY, false, "acme", "600-123", "Krak", "Dług", "30-",
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), "x");
     }
 
     @Test
     void listRejectsInvalidFilters() throws Exception {
-        mvc.perform(get("/api/clients").param("createdFrom", "2026-12-31").param("createdTo", "2026-01-01"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.dateRangeValid").isNotEmpty());
         mvc.perform(get("/api/clients").param("type", "ALIEN"))
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/api/clients").param("createdFrom", "yesterday"))
                 .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/clients").param("phone", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.phone").isNotEmpty());
+        mvc.perform(get("/api/clients").param("name", "x".repeat(101)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.name").isNotEmpty());
         verifyNoInteractions(clientService);
     }
 
     @Test
-    void listRejectsOutOfRangeFilterValuesWith400() throws Exception {
-        mvc.perform(get("/api/clients").param("createdTo", "+999999999-12-31"))
+    void invalidDateRangeFromServiceIsBadRequest() throws Exception {
+        given(filterClients()).willThrow(new InvalidRequestException("createdFrom must not be after createdTo"));
+
+        mvc.perform(get("/api/clients").param("createdFrom", "2026-12-31").param("createdTo", "2026-01-01"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.dateRangeSupported").isNotEmpty());
-        mvc.perform(get("/api/clients").param("createdFrom", "1800-01-01"))
-                .andExpect(status().isBadRequest());
-        mvc.perform(get("/api/clients").param("phone", "abc"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.phone").isNotEmpty());
-        verifyNoInteractions(clientService);
+                .andExpect(jsonPath("$.detail").value("createdFrom must not be after createdTo"));
     }
 
     @Test
     void searchPassesQueryTogetherWithFilters() throws Exception {
-        given(clientService.find(any(), any())).willReturn(new PageResponse<>(List.of(response(1)), 0, 20, 1, 1));
+        given(filterClients()).willReturn(List.of(response(1)));
 
         mvc.perform(get("/api/clients/search").param("q", "kowalski kraków").param("type", "INDIVIDUAL"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].id").value(1));
+                .andExpect(jsonPath("$[0].id").value(1));
 
-        ArgumentCaptor<ClientFilter> captor = ArgumentCaptor.forClass(ClientFilter.class);
-        verify(clientService).find(captor.capture(), any());
-        assertThat(captor.getValue().q()).isEqualTo("kowalski kraków");
-        assertThat(captor.getValue().type()).isEqualTo(ClientType.INDIVIDUAL);
+        verify(clientService).filterClients(null, ClientType.INDIVIDUAL, null, null, null, null, null, null,
+                null, null, "kowalski kraków");
     }
 
     @Test
@@ -295,10 +259,9 @@ class ClientControllerTest {
         verifyNoInteractions(clientService);
     }
 
-    private Pageable capturePageable() {
-        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
-        verify(clientService).find(any(), captor.capture());
-        return captor.getValue();
+    /** Dowolne wywołanie filterClients - do stubowania. */
+    private List<ClientResponseDTO> filterClients() {
+        return clientService.filterClients(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     private static ClientResponseDTO response(int id) {

@@ -5,25 +5,22 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
-import pl.gg.crm.dto.PageResponse;
 import pl.gg.crm.dto.client.ClientAddressRequestDTO;
 import pl.gg.crm.dto.client.ClientCreateRequestDTO;
-import pl.gg.crm.dto.client.ClientFilter;
 import pl.gg.crm.dto.client.ClientResponseDTO;
 import pl.gg.crm.dto.client.ClientStatusRequestDTO;
 import pl.gg.crm.dto.client.ClientUpdateRequestDTO;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.ClientAddress;
 import pl.gg.crm.exception.BusinessRuleViolationException;
+import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.mapper.ClientMapper;
 import pl.gg.crm.repository.ClientAddressRepository;
 import pl.gg.crm.repository.ClientRepository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -33,7 +30,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -110,29 +106,38 @@ class ClientServiceTest {
     }
 
     @Test
-    void findLoadsAddressesOfWholePageInOneQuery() {
+    void filterClientsReturnsAllMatchesWithAddressesInDefaultOrder() {
         Client first = client(1, "Jan", "Kowalski");
         Client second = client(2, "Anna", "Nowak");
-        ClientAddress address = address(10, first);
-        Pageable pageable = PageRequest.of(0, 20);
-        given(clientRepository.findAll(anySpecification(), eq(pageable))).willReturn(new PageImpl<>(List.of(first, second), pageable, 2));
-        given(clientAddressRepository.findByClientIdInOrderByIdAsc(List.of(1, 2))).willReturn(List.of(address));
+        first.addAddress(address(10, first));
+        given(clientRepository.findAll(anySpecification(), eq(ClientService.DEFAULT_SORT))).willReturn(List.of(first, second));
 
-        PageResponse<ClientResponseDTO> page = service().find(ClientFilter.empty(), pageable);
+        List<ClientResponseDTO> clients = noFilters();
 
-        assertThat(page.totalElements()).isEqualTo(2);
-        assertThat(page.content().get(0).addresses()).hasSize(1);
-        assertThat(page.content().get(1).addresses()).isEmpty();
-        verify(clientAddressRepository, times(1)).findByClientIdInOrderByIdAsc(any());
+        assertThat(clients).extracting(ClientResponseDTO::id).containsExactly(1, 2);
+        assertThat(clients.get(0).addresses()).hasSize(1);
+        assertThat(clients.get(1).addresses()).isEmpty();
+        verifyNoInteractions(clientAddressRepository);
     }
 
     @Test
-    void findOnEmptyPageSkipsAddressQuery() {
-        Pageable pageable = PageRequest.of(3, 20);
-        given(clientRepository.findAll(anySpecification(), eq(pageable))).willReturn(new PageImpl<>(List.of(), pageable, 0));
+    void filterClientsRejectsInvertedDateRange() {
+        assertThatThrownBy(() -> service().filterClients(null, null, null, null, null, null, null, null,
+                LocalDate.of(2026, 12, 31), LocalDate.of(2026, 1, 1), null))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("createdFrom must not be after createdTo");
+        verifyNoInteractions(clientRepository);
+    }
 
-        assertThat(service().find(ClientFilter.empty(), pageable).content()).isEmpty();
-        verifyNoInteractions(clientAddressRepository);
+    @Test
+    void filterClientsRejectsDatesOutsideSupportedRange() {
+        assertThatThrownBy(() -> service().filterClients(null, null, null, null, null, null, null, null,
+                LocalDate.of(1800, 1, 1), null, null))
+                .isInstanceOf(InvalidRequestException.class);
+        assertThatThrownBy(() -> service().filterClients(null, null, null, null, null, null, null, null,
+                null, LocalDate.MAX, null))
+                .isInstanceOf(InvalidRequestException.class);
+        verifyNoInteractions(clientRepository);
     }
 
     @Test
@@ -166,6 +171,10 @@ class ClientServiceTest {
 
         assertThatThrownBy(() -> service().delete(1)).isInstanceOf(ResourceNotFoundException.class);
         verify(clientRepository, never()).hasOffers(any(Integer.class));
+    }
+
+    private List<ClientResponseDTO> noFilters() {
+        return service().filterClients(null, null, null, null, null, null, null, null, null, null, null);
     }
 
     @SuppressWarnings("unchecked")

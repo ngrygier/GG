@@ -7,7 +7,6 @@ import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
-import pl.gg.crm.dto.client.ClientFilter;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.ClientAddress;
 import pl.gg.crm.enums.ClientType;
@@ -23,12 +22,12 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * Filtrowanie i wyszukiwanie klientów przez Spring Data JPA Specifications.
+ * Warunki do filtrowania i wyszukiwania klientów (Spring Data JPA Specifications). Łączy je AND
+ * {@code ClientService.filterClients}.
  *
  * <ul>
- *     <li>Kryteria łączone są AND ({@link Specification#allOf}).</li>
  *     <li>Kryteria adresowe to {@code EXISTS} na {@code client_addresses}, a nie JOIN - klient z kilkoma adresami
- *         nie dubluje się w wynikach, więc paginacja i {@code count} są poprawne.</li>
+ *         nie dubluje się w wynikach.</li>
  *     <li>Dopasowanie częściowe: {@code lower(pole) like %wartość%} z escapowaniem {@code % _ \}.</li>
  * </ul>
  */
@@ -44,54 +43,46 @@ public final class ClientSpecifications {
     private ClientSpecifications() {
     }
 
-    public static Specification<Client> fromFilter(ClientFilter filter) {
-        List<Specification<Client>> specs = new ArrayList<>();
-        if (hasText(filter.name())) {
-            specs.add(nameContains(filter.name()));
-        }
-        if (filter.type() != null) {
-            specs.add(hasType(filter.type()));
-        }
-        if (filter.active() != null) {
-            specs.add((root, query, cb) -> cb.equal(root.get("isActive"), filter.active()));
-        }
-        if (hasText(filter.email())) {
-            specs.add((root, query, cb) -> contains(cb, root.get("email"), filter.email()));
-        }
-        if (hasText(filter.phone())) {
-            specs.add(phoneContains(filter.phone()));
-        }
-        if (hasText(filter.city()) || hasText(filter.street()) || hasText(filter.postalCode())) {
-            specs.add(hasAddress((cb, address) -> {
-                List<Predicate> predicates = new ArrayList<>();
-                if (hasText(filter.city())) {
-                    predicates.add(contains(cb, address.get("city"), filter.city()));
-                }
-                if (hasText(filter.street())) {
-                    predicates.add(contains(cb, address.get("street"), filter.street()));
-                }
-                if (hasText(filter.postalCode())) {
-                    predicates.add(startsWith(cb, address.get("postalCode"), filter.postalCode()));
-                }
-                return cb.and(predicates.toArray(Predicate[]::new));
-            }));
-        }
-        if (filter.createdFrom() != null) {
-            specs.add((root, query, cb) ->
-                    cb.greaterThanOrEqualTo(root.get("createdAt"), startOfDay(filter.createdFrom())));
-        }
-        if (filter.createdTo() != null) {
-            specs.add((root, query, cb) ->
-                    cb.lessThan(root.get("createdAt"), startOfDay(filter.createdTo().plusDays(1))));
-        }
-        if (hasText(filter.q())) {
-            specs.add(matchesQuery(filter.q()));
-        }
-        return Specification.allOf(specs);
+    public static Specification<Client> isActive(boolean active) {
+        return (root, query, cb) -> cb.equal(root.get("isActive"), active);
+    }
+
+    public static Specification<Client> emailContains(String value) {
+        return (root, query, cb) -> contains(cb, root.get("email"), value);
+    }
+
+    /**
+     * Klient ma co najmniej jeden adres spełniający naraz wszystkie podane kryteria (puste są pomijane):
+     * miasto i ulica - fragment, kod pocztowy - prefiks.
+     */
+    public static Specification<Client> hasAddressMatching(String city, String street, String postalCode) {
+        return hasAddress((cb, address) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (hasText(city)) {
+                predicates.add(contains(cb, address.get("city"), city));
+            }
+            if (hasText(street)) {
+                predicates.add(contains(cb, address.get("street"), street));
+            }
+            if (hasText(postalCode)) {
+                predicates.add(startsWith(cb, address.get("postalCode"), postalCode));
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        });
+    }
+
+    /** Utworzeni tego dnia lub później (początek dnia w strefie {@link #ZONE}). */
+    public static Specification<Client> createdFrom(LocalDate date) {
+        return (root, query, cb) -> cb.greaterThanOrEqualTo(root.get("createdAt"), startOfDay(date));
+    }
+
+    /** Utworzeni tego dnia lub wcześniej (koniec dnia w strefie {@link #ZONE}). */
+    public static Specification<Client> createdTo(LocalDate date) {
+        return (root, query, cb) -> cb.lessThan(root.get("createdAt"), startOfDay(date.plusDays(1)));
     }
 
     /** Nazwa = nazwa firmy, imię, nazwisko albo "imię nazwisko". */
-    static Specification<Client> nameContains(String value) {
+    public static Specification<Client> nameContains(String value) {
         return (root, query, cb) -> {
             Expression<String> fullName = cb.concat(cb.concat(root.get("firstName"), " "), root.get("lastName"));
             return cb.or(
@@ -106,7 +97,7 @@ public final class ClientSpecifications {
      * Typ jest wyliczany: firma = niepusta nazwa firmy, tak jak {@link ClientType#fromCompanyName}.
      * API zapisuje pustą nazwę jako NULL, ale pusty string może trafić do bazy spoza API (np. migracja).
      */
-    static Specification<Client> hasType(ClientType type) {
+    public static Specification<Client> hasType(ClientType type) {
         return (root, query, cb) -> {
             Expression<String> companyName = root.get("companyName");
             Predicate hasCompany = cb.and(cb.isNotNull(companyName), cb.notEqual(cb.trim(companyName), ""));
@@ -115,7 +106,7 @@ public final class ClientSpecifications {
     }
 
     /** Telefony są zapisane znormalizowane (+ i cyfry), więc porównujemy same cyfry. */
-    static Specification<Client> phoneContains(String value) {
+    public static Specification<Client> phoneContains(String value) {
         String digits = PhoneNumbers.digitsOnly(value);
         return (root, query, cb) -> digits.isEmpty()
                 ? cb.disjunction()
@@ -126,7 +117,7 @@ public final class ClientSpecifications {
      * Wyszukiwanie tekstowe: zapytanie dzielone na słowa (max {@value #MAX_QUERY_TOKENS}); każde słowo musi pasować
      * do któregoś pola klienta lub jego adresu (OR między polami, AND między słowami).
      */
-    static Specification<Client> matchesQuery(String q) {
+    public static Specification<Client> matchesQuery(String q) {
         List<Specification<Client>> perToken = tokenize(q).stream()
                 .map(ClientSpecifications::matchesToken)
                 .toList();

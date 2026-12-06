@@ -1,7 +1,6 @@
 package pl.gg.crm.repository.specification;
 
 import org.junit.jupiter.api.Test;
-import pl.gg.crm.dto.client.ClientFilter;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -34,8 +33,4 @@ class ClientSpecificationsTest {
         assertThat(ClientSpecifications.escapeLike("50%_off\\")).isEqualTo("50\\%\\_off\\\\");
     }
 
-    @Test
-    void emptyFilterGivesSpecification() {
-        assertThat(ClientSpecifications.fromFilter(ClientFilter.empty())).isNotNull();
-    }
 }
