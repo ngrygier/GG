@@ -15,8 +15,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pl.gg.crm.dto.PageResponse;
 import pl.gg.crm.dto.client.ClientFilter;
-import pl.gg.crm.dto.client.ClientResponse;
-import pl.gg.crm.dto.client.ClientStatusRequest;
+import pl.gg.crm.dto.client.ClientResponseDTO;
+import pl.gg.crm.dto.client.ClientStatusRequestDTO;
 import pl.gg.crm.enums.ClientType;
 import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.ResourceNotFoundException;
@@ -183,7 +183,7 @@ class ClientControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1));
 
-        ArgumentCaptor<ClientStatusRequest> captor = ArgumentCaptor.forClass(ClientStatusRequest.class);
+        ArgumentCaptor<ClientStatusRequestDTO> captor = ArgumentCaptor.forClass(ClientStatusRequestDTO.class);
         verify(clientService).updateStatus(eq(1), captor.capture());
         assertThat(captor.getValue().active()).isFalse();
     }
@@ -301,8 +301,8 @@ class ClientControllerTest {
         return captor.getValue();
     }
 
-    private static ClientResponse response(int id) {
-        return new ClientResponse(id, ClientType.INDIVIDUAL, "Jan", "Kowalski", null, "Jan Kowalski",
+    private static ClientResponseDTO response(int id) {
+        return new ClientResponseDTO(id, ClientType.INDIVIDUAL, "Jan", "Kowalski", null, "Jan Kowalski",
                 "jan@example.com", "600123456", true, Instant.parse("2026-11-28T10:00:00Z"), List.of());
     }
 }

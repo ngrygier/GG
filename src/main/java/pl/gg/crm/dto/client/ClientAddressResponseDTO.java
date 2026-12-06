@@ -1,6 +1,6 @@
 package pl.gg.crm.dto.client;
 
-public record ClientAddressResponse(
+public record ClientAddressResponseDTO(
         Integer id,
         String street,
         String buildingNumber,

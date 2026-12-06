@@ -10,7 +10,7 @@ import java.util.List;
  *
  * @param displayName nazwa firmy albo "Imię Nazwisko" - gotowa etykieta dla UI
  */
-public record ClientResponse(
+public record ClientResponseDTO(
         Integer id,
         ClientType type,
         String firstName,
@@ -21,6 +21,6 @@ public record ClientResponse(
         String phoneNumber,
         Boolean active,
         Instant createdAt,
-        List<ClientAddressResponse> addresses
+        List<ClientAddressResponseDTO> addresses
 ) {
 }

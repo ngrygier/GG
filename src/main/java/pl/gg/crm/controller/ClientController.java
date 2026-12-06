@@ -21,11 +21,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import pl.gg.crm.dto.PageResponse;
-import pl.gg.crm.dto.client.ClientCreateRequest;
+import pl.gg.crm.dto.client.ClientCreateRequestDTO;
 import pl.gg.crm.dto.client.ClientFilter;
-import pl.gg.crm.dto.client.ClientResponse;
-import pl.gg.crm.dto.client.ClientStatusRequest;
-import pl.gg.crm.dto.client.ClientUpdateRequest;
+import pl.gg.crm.dto.client.ClientResponseDTO;
+import pl.gg.crm.dto.client.ClientStatusRequestDTO;
+import pl.gg.crm.dto.client.ClientUpdateRequestDTO;
 import pl.gg.crm.service.ClientService;
 
 import java.net.URI;
@@ -46,8 +46,8 @@ public class ClientController {
     private final ClientService clientService;
 
     @PostMapping
-    public ResponseEntity<ClientResponse> create(@Valid @RequestBody ClientCreateRequest request) {
-        ClientResponse created = clientService.create(request);
+    public ResponseEntity<ClientResponseDTO> create(@Valid @RequestBody ClientCreateRequestDTO request) {
+        ClientResponseDTO created = clientService.create(request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequestUri()
                 .path("/{id}")
                 .buildAndExpand(created.id())
@@ -56,13 +56,13 @@ public class ClientController {
     }
 
     @GetMapping("/{id}")
-    public ClientResponse getById(@PathVariable Integer id) {
+    public ClientResponseDTO getById(@PathVariable Integer id) {
         return clientService.getById(id);
     }
 
     /** Lista z opcjonalnymi filtrami (AND), np. {@code ?name=kow&city=krak&type=INDIVIDUAL&page=0&size=20}. */
     @GetMapping
-    public PageResponse<ClientResponse> list(
+    public PageResponse<ClientResponseDTO> list(
             @Valid @ModelAttribute ClientFilter filter,
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return clientService.find(filter, sanitize(pageable));
@@ -73,7 +73,7 @@ public class ClientController {
      * filtry listy - działa jak lista z obowiązkowym {@code q}.
      */
     @GetMapping("/search")
-    public PageResponse<ClientResponse> search(
+    public PageResponse<ClientResponseDTO> search(
             @RequestParam @Size(max = 100)
             @Pattern(regexp = MIN_TWO_CHARACTERS, message = "must contain at least 2 non-whitespace characters") String q,
             @Valid @ModelAttribute ClientFilter filter,
@@ -82,13 +82,13 @@ public class ClientController {
     }
 
     @PutMapping("/{id}")
-    public ClientResponse update(@PathVariable Integer id, @Valid @RequestBody ClientUpdateRequest request) {
+    public ClientResponseDTO update(@PathVariable Integer id, @Valid @RequestBody ClientUpdateRequestDTO request) {
         return clientService.update(id, request);
     }
 
     /** Przełączenie statusu bez wysyłania pełnych danych klienta, body: {@code {"active": false}}. */
     @PatchMapping("/{id}/status")
-    public ClientResponse updateStatus(@PathVariable Integer id, @Valid @RequestBody ClientStatusRequest request) {
+    public ClientResponseDTO updateStatus(@PathVariable Integer id, @Valid @RequestBody ClientStatusRequestDTO request) {
         return clientService.updateStatus(id, request);
     }
 

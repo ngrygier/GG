@@ -10,9 +10,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import org.springframework.validation.beanvalidation.MethodValidationPostProcessor;
-import pl.gg.crm.dto.client.ClientAddressRequest;
-import pl.gg.crm.dto.client.ClientStatusRequest;
-import pl.gg.crm.dto.client.ClientUpdateRequest;
+import pl.gg.crm.dto.client.ClientAddressRequestDTO;
+import pl.gg.crm.dto.client.ClientStatusRequestDTO;
+import pl.gg.crm.dto.client.ClientUpdateRequestDTO;
 import pl.gg.crm.mapper.ClientMapper;
 import pl.gg.crm.repository.ClientAddressRepository;
 import pl.gg.crm.repository.ClientRepository;
@@ -55,17 +55,17 @@ class ClientServiceValidationTest {
 
     @Test
     void nullActiveIsRejectedBeforeTouchingTheDatabase() {
-        assertThatThrownBy(() -> clientService.updateStatus(1, new ClientStatusRequest(null)))
+        assertThatThrownBy(() -> clientService.updateStatus(1, new ClientStatusRequestDTO(null)))
                 .isInstanceOf(ConstraintViolationException.class);
         assertThatThrownBy(() -> clientService.update(1,
-                new ClientUpdateRequest(null, null, "ACME", "a@acme.pl", "600123456", null)))
+                new ClientUpdateRequestDTO(null, null, "ACME", "a@acme.pl", "600123456", null)))
                 .isInstanceOf(ConstraintViolationException.class);
         verifyNoInteractions(clientRepository);
     }
 
     @Test
     void invalidAddressIsRejected() {
-        assertThatThrownBy(() -> clientAddressService.add(1, new ClientAddressRequest("", "1", null, "00-001", "X")))
+        assertThatThrownBy(() -> clientAddressService.add(1, new ClientAddressRequestDTO("", "1", null, "00-001", "X")))
                 .isInstanceOf(ConstraintViolationException.class);
         assertThatThrownBy(() -> clientService.create(null)).isInstanceOf(ConstraintViolationException.class);
         verifyNoInteractions(clientRepository, clientAddressRepository);

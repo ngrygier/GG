@@ -4,9 +4,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import pl.gg.crm.dto.client.ClientAddressRequest;
-import pl.gg.crm.dto.client.ClientAddressResponse;
-import pl.gg.crm.dto.client.ClientCreateRequest;
+import pl.gg.crm.dto.client.ClientAddressRequestDTO;
+import pl.gg.crm.dto.client.ClientAddressResponseDTO;
+import pl.gg.crm.dto.client.ClientCreateRequestDTO;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.ClientAddress;
 import pl.gg.crm.exception.BusinessRuleViolationException;
@@ -27,8 +27,8 @@ import static org.mockito.Mockito.verify;
 @ExtendWith(MockitoExtension.class)
 class ClientAddressServiceTest {
 
-    private static final ClientAddressRequest REQUEST =
-            new ClientAddressRequest(" Polna ", "1", "", "00-950", "Warszawa");
+    private static final ClientAddressRequestDTO REQUEST =
+            new ClientAddressRequestDTO(" Polna ", "1", "", "00-950", "Warszawa");
 
     @Mock
     private ClientRepository clientRepository;
@@ -46,7 +46,7 @@ class ClientAddressServiceTest {
         given(clientRepository.findByIdForUpdate(1)).willReturn(Optional.of(client));
         given(clientAddressRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
 
-        ClientAddressResponse response = service().add(1, REQUEST);
+        ClientAddressResponseDTO response = service().add(1, REQUEST);
 
         assertThat(response.street()).isEqualTo("Polna");
         assertThat(response.apartmentNumber()).isNull();
@@ -57,7 +57,7 @@ class ClientAddressServiceTest {
     @Test
     void addAboveAddressLimitIsConflict() {
         given(clientRepository.findByIdForUpdate(1)).willReturn(Optional.of(client(1)));
-        given(clientAddressRepository.countByClientId(1)).willReturn((long) ClientCreateRequest.MAX_ADDRESSES);
+        given(clientAddressRepository.countByClientId(1)).willReturn((long) ClientCreateRequestDTO.MAX_ADDRESSES);
 
         assertThatThrownBy(() -> service().add(1, REQUEST))
                 .isInstanceOf(BusinessRuleViolationException.class)

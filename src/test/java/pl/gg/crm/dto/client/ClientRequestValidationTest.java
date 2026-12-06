@@ -51,7 +51,7 @@ class ClientRequestValidationTest {
 
     @Test
     void emailIsTrimmedBeforeValidation() {
-        ClientCreateRequest request = create("Jan", "Kowalski", null, "  jan@example.com ", "600123456", null);
+        ClientCreateRequestDTO request = create("Jan", "Kowalski", null, "  jan@example.com ", "600123456", null);
         assertThat(request.email()).isEqualTo("jan@example.com");
         assertThat(violations(request)).isEmpty();
     }
@@ -70,43 +70,43 @@ class ClientRequestValidationTest {
 
     @Test
     void nestedAddressesAreValidated() {
-        ClientAddressRequest invalid = new ClientAddressRequest("", "1", null, "00-001", "Warszawa");
+        ClientAddressRequestDTO invalid = new ClientAddressRequestDTO("", "1", null, "00-001", "Warszawa");
         assertThat(paths(create("Jan", "Kowalski", null, "jan@example.com", "600123456", List.of(invalid))))
                 .containsExactly("addresses[0].street");
     }
 
     @Test
     void atMostTenAddressesOnCreate() {
-        ClientAddressRequest address = new ClientAddressRequest("Długa", "1", null, "00-001", "Warszawa");
-        List<ClientAddressRequest> eleven = java.util.Collections.nCopies(11, address);
+        ClientAddressRequestDTO address = new ClientAddressRequestDTO("Długa", "1", null, "00-001", "Warszawa");
+        List<ClientAddressRequestDTO> eleven = java.util.Collections.nCopies(11, address);
         assertThat(paths(create("Jan", "Kowalski", null, "jan@example.com", "600123456", eleven)))
                 .containsExactly("addresses");
     }
 
     @Test
     void updateRequestUsesTheSameNameRule() {
-        ClientUpdateRequest request = new ClientUpdateRequest(null, "Kowalski", null, "jan@example.com", "600123456", true);
+        ClientUpdateRequestDTO request = new ClientUpdateRequestDTO(null, "Kowalski", null, "jan@example.com", "600123456", true);
         assertThat(VALIDATOR.validate(request)).extracting(v -> v.getPropertyPath().toString())
                 .containsExactly("nameProvided");
     }
 
     @Test
     void updateRequiresActive() {
-        ClientUpdateRequest request = new ClientUpdateRequest(null, null, "ACME", "a@acme.pl", "600123456", null);
+        ClientUpdateRequestDTO request = new ClientUpdateRequestDTO(null, null, "ACME", "a@acme.pl", "600123456", null);
         assertThat(VALIDATOR.validate(request)).extracting(v -> v.getPropertyPath().toString())
                 .containsExactly("active");
     }
 
-    private static ClientCreateRequest create(String firstName, String lastName, String companyName,
-                                              String email, String phone, List<ClientAddressRequest> addresses) {
-        return new ClientCreateRequest(firstName, lastName, companyName, email, phone, addresses, null);
+    private static ClientCreateRequestDTO create(String firstName, String lastName, String companyName,
+                                              String email, String phone, List<ClientAddressRequestDTO> addresses) {
+        return new ClientCreateRequestDTO(firstName, lastName, companyName, email, phone, addresses, null);
     }
 
-    private static Set<ConstraintViolation<ClientCreateRequest>> violations(ClientCreateRequest request) {
+    private static Set<ConstraintViolation<ClientCreateRequestDTO>> violations(ClientCreateRequestDTO request) {
         return VALIDATOR.validate(request);
     }
 
-    private static List<String> paths(ClientCreateRequest request) {
+    private static List<String> paths(ClientCreateRequestDTO request) {
         return violations(request).stream().map(v -> v.getPropertyPath().toString()).distinct().toList();
     }
 }

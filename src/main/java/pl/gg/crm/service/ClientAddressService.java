@@ -7,9 +7,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
-import pl.gg.crm.dto.client.ClientAddressRequest;
-import pl.gg.crm.dto.client.ClientAddressResponse;
-import pl.gg.crm.dto.client.ClientCreateRequest;
+import pl.gg.crm.dto.client.ClientAddressRequestDTO;
+import pl.gg.crm.dto.client.ClientAddressResponseDTO;
+import pl.gg.crm.dto.client.ClientCreateRequestDTO;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.ClientAddress;
 import pl.gg.crm.exception.BusinessRuleViolationException;
@@ -38,7 +38,7 @@ public class ClientAddressService {
     private final ClientMapper clientMapper;
 
     @PreAuthorize("hasAuthority('CLIENT_READ')")
-    public List<ClientAddressResponse> list(Integer clientId) {
+    public List<ClientAddressResponseDTO> list(Integer clientId) {
         requireClientExists(clientId);
         return clientAddressRepository.findByClientIdOrderByIdAsc(clientId).stream()
                 .map(clientMapper::toAddressResponse)
@@ -47,13 +47,13 @@ public class ClientAddressService {
 
     @PreAuthorize("hasAuthority('CLIENT_UPDATE')")
     @Transactional
-    public ClientAddressResponse add(Integer clientId, @NotNull @Valid ClientAddressRequest request) {
+    public ClientAddressResponseDTO add(Integer clientId, @NotNull @Valid ClientAddressRequestDTO request) {
         // Blokada klienta: równoległe dodania czekają, więc liczba adresów poniżej jest aktualna.
         Client client = clientRepository.findByIdForUpdate(clientId)
                 .orElseThrow(() -> new ResourceNotFoundException(ClientService.RESOURCE, clientId));
-        if (clientAddressRepository.countByClientId(clientId) >= ClientCreateRequest.MAX_ADDRESSES) {
+        if (clientAddressRepository.countByClientId(clientId) >= ClientCreateRequestDTO.MAX_ADDRESSES) {
             throw new BusinessRuleViolationException(ClientService.RESOURCE + " " + clientId
-                    + " already has the maximum of " + ClientCreateRequest.MAX_ADDRESSES + " addresses");
+                    + " already has the maximum of " + ClientCreateRequestDTO.MAX_ADDRESSES + " addresses");
         }
         ClientAddress address = clientMapper.toAddressEntity(request);
         client.addAddress(address);
@@ -62,8 +62,8 @@ public class ClientAddressService {
 
     @PreAuthorize("hasAuthority('CLIENT_UPDATE')")
     @Transactional
-    public ClientAddressResponse update(Integer clientId, Integer addressId,
-                                        @NotNull @Valid ClientAddressRequest request) {
+    public ClientAddressResponseDTO update(Integer clientId, Integer addressId,
+                                        @NotNull @Valid ClientAddressRequestDTO request) {
         requireClientExists(clientId);
         ClientAddress address = getAddress(clientId, addressId);
         clientMapper.applyAddressUpdate(address, request);

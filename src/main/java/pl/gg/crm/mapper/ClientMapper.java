@@ -1,11 +1,11 @@
 package pl.gg.crm.mapper;
 
 import org.springframework.stereotype.Component;
-import pl.gg.crm.dto.client.ClientAddressRequest;
-import pl.gg.crm.dto.client.ClientAddressResponse;
-import pl.gg.crm.dto.client.ClientCreateRequest;
-import pl.gg.crm.dto.client.ClientResponse;
-import pl.gg.crm.dto.client.ClientUpdateRequest;
+import pl.gg.crm.dto.client.ClientAddressRequestDTO;
+import pl.gg.crm.dto.client.ClientAddressResponseDTO;
+import pl.gg.crm.dto.client.ClientCreateRequestDTO;
+import pl.gg.crm.dto.client.ClientResponseDTO;
+import pl.gg.crm.dto.client.ClientUpdateRequestDTO;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.ClientAddress;
 import pl.gg.crm.enums.ClientType;
@@ -26,7 +26,7 @@ import java.util.stream.Stream;
 @Component
 public class ClientMapper {
 
-    public Client toEntity(ClientCreateRequest request) {
+    public Client toEntity(ClientCreateRequestDTO request) {
         Client client = new Client();
         applyClientFields(client, request.firstName(), request.lastName(), request.companyName(),
                 request.email(), request.phoneNumber());
@@ -37,19 +37,19 @@ public class ClientMapper {
         return client;
     }
 
-    public void applyUpdate(Client client, ClientUpdateRequest request) {
+    public void applyUpdate(Client client, ClientUpdateRequestDTO request) {
         applyClientFields(client, request.firstName(), request.lastName(), request.companyName(),
                 request.email(), request.phoneNumber());
         client.setIsActive(request.active());
     }
 
-    public ClientAddress toAddressEntity(ClientAddressRequest request) {
+    public ClientAddress toAddressEntity(ClientAddressRequestDTO request) {
         ClientAddress address = new ClientAddress();
         applyAddressUpdate(address, request);
         return address;
     }
 
-    public void applyAddressUpdate(ClientAddress address, ClientAddressRequest request) {
+    public void applyAddressUpdate(ClientAddress address, ClientAddressRequestDTO request) {
         address.setStreet(trim(request.street()));
         address.setBuildingNumber(trim(request.buildingNumber()));
         address.setApartmentNumber(trimToNull(request.apartmentNumber()));
@@ -57,8 +57,8 @@ public class ClientMapper {
         address.setCity(trim(request.city()));
     }
 
-    public ClientResponse toResponse(Client client, List<ClientAddress> addresses) {
-        return new ClientResponse(
+    public ClientResponseDTO toResponse(Client client, List<ClientAddress> addresses) {
+        return new ClientResponseDTO(
                 client.getId(),
                 ClientType.fromCompanyName(client.getCompanyName()),
                 client.getFirstName(),
@@ -72,8 +72,8 @@ public class ClientMapper {
                 addresses.stream().map(this::toAddressResponse).toList());
     }
 
-    public ClientAddressResponse toAddressResponse(ClientAddress address) {
-        return new ClientAddressResponse(
+    public ClientAddressResponseDTO toAddressResponse(ClientAddress address) {
+        return new ClientAddressResponseDTO(
                 address.getId(),
                 address.getStreet(),
                 address.getBuildingNumber(),

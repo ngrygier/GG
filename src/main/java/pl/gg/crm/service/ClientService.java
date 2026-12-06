@@ -10,11 +10,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 import pl.gg.crm.dto.PageResponse;
-import pl.gg.crm.dto.client.ClientCreateRequest;
+import pl.gg.crm.dto.client.ClientCreateRequestDTO;
 import pl.gg.crm.dto.client.ClientFilter;
-import pl.gg.crm.dto.client.ClientResponse;
-import pl.gg.crm.dto.client.ClientStatusRequest;
-import pl.gg.crm.dto.client.ClientUpdateRequest;
+import pl.gg.crm.dto.client.ClientResponseDTO;
+import pl.gg.crm.dto.client.ClientStatusRequestDTO;
+import pl.gg.crm.dto.client.ClientUpdateRequestDTO;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.ClientAddress;
 import pl.gg.crm.exception.BusinessRuleViolationException;
@@ -49,7 +49,7 @@ public class ClientService {
 
     @PreAuthorize("hasAuthority('CLIENT_CREATE')")
     @Transactional
-    public ClientResponse create(@NotNull @Valid ClientCreateRequest request) {
+    public ClientResponseDTO create(@NotNull @Valid ClientCreateRequestDTO request) {
         Client client = clientMapper.toEntity(request);
         // PostgreSQL przechowuje mikrosekundy - obcinamy, żeby odpowiedź była równa temu, co zapisano.
         client.setCreatedAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
@@ -58,7 +58,7 @@ public class ClientService {
     }
 
     @PreAuthorize("hasAuthority('CLIENT_READ')")
-    public ClientResponse getById(Integer id) {
+    public ClientResponseDTO getById(Integer id) {
         Client client = getWithAddresses(id);
         return clientMapper.toResponse(client, client.getAddresses());
     }
@@ -68,13 +68,13 @@ public class ClientService {
      * specyfikacji, a paginacja i sortowanie dotyczą wyniku końcowego.
      */
     @PreAuthorize("hasAuthority('CLIENT_READ')")
-    public PageResponse<ClientResponse> find(@NotNull @Valid ClientFilter filter, Pageable pageable) {
+    public PageResponse<ClientResponseDTO> find(@NotNull @Valid ClientFilter filter, Pageable pageable) {
         return toPageResponse(clientRepository.findAll(ClientSpecifications.fromFilter(filter), pageable));
     }
 
     @PreAuthorize("hasAuthority('CLIENT_UPDATE')")
     @Transactional
-    public ClientResponse update(Integer id, @NotNull @Valid ClientUpdateRequest request) {
+    public ClientResponseDTO update(Integer id, @NotNull @Valid ClientUpdateRequestDTO request) {
         Client client = getWithAddresses(id);
         clientMapper.applyUpdate(client, request);
         return clientMapper.toResponse(client, client.getAddresses());
@@ -83,7 +83,7 @@ public class ClientService {
     /** Zmienia tylko status; pozostałe dane klienta zostają bez zmian. */
     @PreAuthorize("hasAuthority('CLIENT_UPDATE')")
     @Transactional
-    public ClientResponse updateStatus(Integer id, @NotNull @Valid ClientStatusRequest request) {
+    public ClientResponseDTO updateStatus(Integer id, @NotNull @Valid ClientStatusRequestDTO request) {
         Client client = getWithAddresses(id);
         client.setIsActive(request.active());
         return clientMapper.toResponse(client, client.getAddresses());
@@ -125,7 +125,7 @@ public class ClientService {
     }
 
     /** Adresy całej strony jednym zapytaniem - bez N+1 i bez stronicowania w pamięci przy JOIN FETCH. */
-    private PageResponse<ClientResponse> toPageResponse(Page<Client> page) {
+    private PageResponse<ClientResponseDTO> toPageResponse(Page<Client> page) {
         List<Integer> ids = page.getContent().stream().map(Client::getId).toList();
         Map<Integer, List<ClientAddress>> addressesByClient = ids.isEmpty()
                 ? Map.of()

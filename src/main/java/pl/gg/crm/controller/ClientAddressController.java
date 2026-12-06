@@ -12,8 +12,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
-import pl.gg.crm.dto.client.ClientAddressRequest;
-import pl.gg.crm.dto.client.ClientAddressResponse;
+import pl.gg.crm.dto.client.ClientAddressRequestDTO;
+import pl.gg.crm.dto.client.ClientAddressResponseDTO;
 import pl.gg.crm.service.ClientAddressService;
 
 import java.net.URI;
@@ -27,14 +27,14 @@ public class ClientAddressController {
     private final ClientAddressService clientAddressService;
 
     @GetMapping
-    public List<ClientAddressResponse> list(@PathVariable Integer clientId) {
+    public List<ClientAddressResponseDTO> list(@PathVariable Integer clientId) {
         return clientAddressService.list(clientId);
     }
 
     @PostMapping
-    public ResponseEntity<ClientAddressResponse> add(@PathVariable Integer clientId,
-                                                     @Valid @RequestBody ClientAddressRequest request) {
-        ClientAddressResponse created = clientAddressService.add(clientId, request);
+    public ResponseEntity<ClientAddressResponseDTO> add(@PathVariable Integer clientId,
+                                                     @Valid @RequestBody ClientAddressRequestDTO request) {
+        ClientAddressResponseDTO created = clientAddressService.add(clientId, request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequestUri()
                 .path("/{addressId}")
                 .buildAndExpand(created.id())
@@ -43,9 +43,9 @@ public class ClientAddressController {
     }
 
     @PutMapping("/{addressId}")
-    public ClientAddressResponse update(@PathVariable Integer clientId,
+    public ClientAddressResponseDTO update(@PathVariable Integer clientId,
                                         @PathVariable Integer addressId,
-                                        @Valid @RequestBody ClientAddressRequest request) {
+                                        @Valid @RequestBody ClientAddressRequestDTO request) {
         return clientAddressService.update(clientId, addressId, request);
     }
 

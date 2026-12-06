@@ -10,7 +10,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import pl.gg.crm.dto.client.ClientAddressResponse;
+import pl.gg.crm.dto.client.ClientAddressResponseDTO;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.security.support.SecurityTestConfig;
 import pl.gg.crm.service.ClientAddressService;
@@ -96,7 +96,7 @@ class ClientAddressControllerTest {
         verify(clientAddressService).delete(1, 10);
     }
 
-    private static ClientAddressResponse address(int id) {
-        return new ClientAddressResponse(id, "Długa", "5", "2", "30-001", "Kraków");
+    private static ClientAddressResponseDTO address(int id) {
+        return new ClientAddressResponseDTO(id, "Długa", "5", "2", "30-001", "Kraków");
     }
 }

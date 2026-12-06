@@ -13,8 +13,8 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import pl.gg.crm.dto.client.ClientFilter;
-import pl.gg.crm.dto.client.ClientStatusRequest;
-import pl.gg.crm.dto.client.ClientUpdateRequest;
+import pl.gg.crm.dto.client.ClientStatusRequestDTO;
+import pl.gg.crm.dto.client.ClientUpdateRequestDTO;
 import pl.gg.crm.mapper.ClientMapper;
 import pl.gg.crm.repository.ClientAddressRepository;
 import pl.gg.crm.repository.ClientRepository;
@@ -57,7 +57,7 @@ class ClientServiceSecurityTest {
         assertThatThrownBy(() -> clientService.delete(1)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> clientService.create(null)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> clientService.update(1, update())).isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> clientService.updateStatus(1, new ClientStatusRequest(false)))
+        assertThatThrownBy(() -> clientService.updateStatus(1, new ClientStatusRequestDTO(false)))
                 .isInstanceOf(AccessDeniedException.class);
     }
 
@@ -91,11 +91,11 @@ class ClientServiceSecurityTest {
 
         assertThatThrownBy(() -> clientService.update(1, update()))
                 .isInstanceOf(pl.gg.crm.exception.ResourceNotFoundException.class);
-        assertThatThrownBy(() -> clientService.updateStatus(1, new ClientStatusRequest(false)))
+        assertThatThrownBy(() -> clientService.updateStatus(1, new ClientStatusRequestDTO(false)))
                 .isInstanceOf(pl.gg.crm.exception.ResourceNotFoundException.class);
     }
 
-    private static ClientUpdateRequest update() {
-        return new ClientUpdateRequest(null, null, "ACME", "a@acme.pl", "600123456", true);
+    private static ClientUpdateRequestDTO update() {
+        return new ClientUpdateRequestDTO(null, null, "ACME", "a@acme.pl", "600123456", true);
     }
 }

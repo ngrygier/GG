@@ -9,7 +9,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
-import pl.gg.crm.dto.client.ClientAddressRequest;
+import pl.gg.crm.dto.client.ClientAddressRequestDTO;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.mapper.ClientMapper;
 import pl.gg.crm.repository.ClientAddressRepository;
@@ -23,8 +23,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @SpringJUnitConfig(ClientAddressServiceSecurityTest.Config.class)
 class ClientAddressServiceSecurityTest {
 
-    private static final ClientAddressRequest REQUEST =
-            new ClientAddressRequest("Polna", "1", null, "00-950", "Warszawa");
+    private static final ClientAddressRequestDTO REQUEST =
+            new ClientAddressRequestDTO("Polna", "1", null, "00-950", "Warszawa");
 
     @Configuration
     @EnableMethodSecurity

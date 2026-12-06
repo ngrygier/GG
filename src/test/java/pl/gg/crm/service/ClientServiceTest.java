@@ -10,12 +10,12 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import pl.gg.crm.dto.PageResponse;
-import pl.gg.crm.dto.client.ClientAddressRequest;
-import pl.gg.crm.dto.client.ClientCreateRequest;
+import pl.gg.crm.dto.client.ClientAddressRequestDTO;
+import pl.gg.crm.dto.client.ClientCreateRequestDTO;
 import pl.gg.crm.dto.client.ClientFilter;
-import pl.gg.crm.dto.client.ClientResponse;
-import pl.gg.crm.dto.client.ClientStatusRequest;
-import pl.gg.crm.dto.client.ClientUpdateRequest;
+import pl.gg.crm.dto.client.ClientResponseDTO;
+import pl.gg.crm.dto.client.ClientStatusRequestDTO;
+import pl.gg.crm.dto.client.ClientUpdateRequestDTO;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.ClientAddress;
 import pl.gg.crm.exception.BusinessRuleViolationException;
@@ -54,9 +54,9 @@ class ClientServiceTest {
     void createSetsCreatedAtAndSavesAddressesWithClient() {
         given(clientRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
 
-        ClientResponse response = service().create(new ClientCreateRequest("Jan", "Kowalski", null,
+        ClientResponseDTO response = service().create(new ClientCreateRequestDTO("Jan", "Kowalski", null,
                 "jan@example.com", "600123456",
-                List.of(new ClientAddressRequest("Długa", "5", null, "00-001", "Kraków")), null));
+                List.of(new ClientAddressRequestDTO("Długa", "5", null, "00-001", "Kraków")), null));
 
         ArgumentCaptor<Client> saved = ArgumentCaptor.forClass(Client.class);
         verify(clientRepository).save(saved.capture());
@@ -80,8 +80,8 @@ class ClientServiceTest {
         java.time.Instant createdAt = client.getCreatedAt();
         given(clientRepository.findWithAddressesById(1)).willReturn(Optional.of(client));
 
-        ClientResponse response = service().update(1,
-                new ClientUpdateRequest(null, null, "ACME", "biuro@acme.pl", "700 000 000", true));
+        ClientResponseDTO response = service().update(1,
+                new ClientUpdateRequestDTO(null, null, "ACME", "biuro@acme.pl", "700 000 000", true));
 
         assertThat(response.companyName()).isEqualTo("ACME");
         assertThat(client.getPhoneNumber()).isEqualTo("700000000");
@@ -93,7 +93,7 @@ class ClientServiceTest {
         Client client = client(1, "Jan", "Kowalski");
         given(clientRepository.findWithAddressesById(1)).willReturn(Optional.of(client));
 
-        ClientResponse response = service().updateStatus(1, new ClientStatusRequest(false));
+        ClientResponseDTO response = service().updateStatus(1, new ClientStatusRequestDTO(false));
 
         assertThat(response.active()).isFalse();
         assertThat(client.getIsActive()).isFalse();
@@ -105,7 +105,7 @@ class ClientServiceTest {
     void updateStatusOfMissingClientThrowsNotFound() {
         given(clientRepository.findWithAddressesById(5)).willReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service().updateStatus(5, new ClientStatusRequest(true)))
+        assertThatThrownBy(() -> service().updateStatus(5, new ClientStatusRequestDTO(true)))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
@@ -118,7 +118,7 @@ class ClientServiceTest {
         given(clientRepository.findAll(anySpecification(), eq(pageable))).willReturn(new PageImpl<>(List.of(first, second), pageable, 2));
         given(clientAddressRepository.findByClientIdInOrderByIdAsc(List.of(1, 2))).willReturn(List.of(address));
 
-        PageResponse<ClientResponse> page = service().find(ClientFilter.empty(), pageable);
+        PageResponse<ClientResponseDTO> page = service().find(ClientFilter.empty(), pageable);
 
         assertThat(page.totalElements()).isEqualTo(2);
         assertThat(page.content().get(0).addresses()).hasSize(1);
