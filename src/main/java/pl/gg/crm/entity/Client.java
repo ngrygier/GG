@@ -3,11 +3,15 @@ package pl.gg.crm.entity;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.ColumnDefault;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 @Getter
 @Setter
@@ -42,9 +46,46 @@ public class Client {
     @Column(name = "phone_number", nullable = false, length = 20)
     private String phoneNumber;
 
+    /**
+     * Ustawiane przez serwis przy tworzeniu. {@code @ColumnDefault} dotyczy tylko DDL - Hibernate i tak wstawia
+     * wartość pola, więc bez ustawienia INSERT naruszyłby NOT NULL.
+     */
     @NotNull
     @ColumnDefault("CURRENT_TIMESTAMP")
-    @Column(name = "created_at", nullable = false)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    /**
+     * Czy firma aktualnie realizuje dla klienta zlecenie. Informacja dla pracowników - nie ogranicza żadnych operacji.
+     * Konwencja jak {@code User.isActive}; DEFAULT w kolumnie uzupełnia istniejące wiersze przy dodaniu kolumny.
+     */
+    @NotNull
+    @ColumnDefault("true")
+    @Column(name = "is_active", nullable = false)
+    private Boolean isActive = true;
+
+    /**
+     * Strona odwrotna relacji {@link ClientAddress#getClient()} - bez zmian w schemacie (kolumna {@code client_id}
+     * jest po stronie adresu). Adresy zmieniamy wyłącznie przez {@link #addAddress} / {@link #removeAddress},
+     * dzięki czemu obie strony relacji są spójne, a usunięty z listy adres jest kasowany (orphanRemoval).
+     */
+    @Setter(AccessLevel.NONE)
+    @Getter(AccessLevel.NONE)
+    @OneToMany(mappedBy = "client", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id")
+    private List<ClientAddress> addresses = new ArrayList<>();
+
+    public List<ClientAddress> getAddresses() {
+        return Collections.unmodifiableList(addresses);
+    }
+
+    public void addAddress(ClientAddress address) {
+        addresses.add(address);
+        address.setClient(this);
+    }
+
+    public void removeAddress(ClientAddress address) {
+        addresses.remove(address);
+    }
 
 }

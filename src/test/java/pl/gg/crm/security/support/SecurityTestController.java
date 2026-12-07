@@ -1,5 +1,6 @@
 package pl.gg.testsupport;
 
+import org.springframework.boot.test.context.TestComponent;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -8,7 +9,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Kontroler wyłącznie testowy - endpointy pokazujące typowe sposoby zabezpieczania API.
+ *
+ * <p>{@code @TestComponent} wyłącza go ze skanowania komponentów: jego ścieżki ({@code POST /api/clients},
+ * {@code POST /auth/login}) pokrywają się z produkcyjnymi kontrolerami i w pełnym kontekście
+ * ({@code @SpringBootTest}) dawałyby "Ambiguous mapping". Testy, które go potrzebują, importują go jawnie.
  */
+@TestComponent
 @RestController
 public class SecurityTestController {
 
