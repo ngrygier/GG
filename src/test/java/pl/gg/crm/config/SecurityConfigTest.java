@@ -176,6 +176,38 @@ class SecurityConfigTest {
     }
 
     @Test
+    @WithMockUser(authorities = {"PASSWORD_CHANGE_REQUIRED", "CLIENT_CREATE"})
+    void pendingPasswordChangeBlocksEveryOtherEndpoint() throws Exception {
+        mvc.perform(get("/api/secure/ping")).andExpect(status().isForbidden());
+        mvc.perform(post("/api/clients")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(authorities = "PASSWORD_CHANGE_REQUIRED")
+    void pendingPasswordChangeAllowsChangingThePassword() throws Exception {
+        mvc.perform(post("/auth/change-password")).andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser
+    void regularUserCanChangePassword() throws Exception {
+        mvc.perform(post("/auth/change-password")).andExpect(status().isOk());
+    }
+
+    @Test
+    void changingPasswordRequiresAuthentication() throws Exception {
+        mvc.perform(post("/auth/change-password")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void pendingPasswordChangeBlocksJwtUser() throws Exception {
+        mvc.perform(get("/api/secure/ping").with(jwt()
+                        .jwt(token -> token.subject("7").claim("permissions", List.of("PASSWORD_CHANGE_REQUIRED")))
+                        .authorities(AUTHORITIES)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void corsPreflightIsAllowedForConfiguredOrigin() throws Exception {
         mvc.perform(options("/api/secure/ping")
                         .header(HttpHeaders.ORIGIN, "http://localhost:5173")

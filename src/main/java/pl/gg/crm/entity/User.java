@@ -48,6 +48,11 @@ public class User {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @NotNull
+    @ColumnDefault("false")
+    @Column(name = "must_change_password", nullable = false)
+    private Boolean mustChangePassword = false;
+
     @OneToOne(mappedBy = "user")
     private Employee employee;
 

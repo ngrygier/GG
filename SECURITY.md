@@ -53,7 +53,9 @@ security/
 - Wyłączone `httpBasic`, `formLogin`, `logout` – jedyną metodą uwierzytelnienia żądań API jest access token Bearer.
 - Dostęp do endpointów:
   - `/api/public/**`, `/auth/login`, `/error` – publiczne (kolejne endpointy logowania dopisywać do `PUBLIC_ENDPOINTS`),
-  - wszystko inne – wymaga uwierzytelnienia.
+  - `POST /auth/change-password` – każdy uwierzytelniony użytkownik, także z tokenem dla hasła tymczasowego,
+  - wszystko inne – wymaga uwierzytelnienia i tokenu bez `PASSWORD_CHANGE_REQUIRED` (inaczej `403`).
+- **Konta pracowników**: nie ma publicznej rejestracji. Konto powstaje razem z pracownikiem (`POST /api/employees`, uprawnienie `EMPLOYEE_CREATE` = OWNER) w jednej transakcji: login jest generowany z imienia i nazwiska, hasło tymczasowe (16 znaków, `SecureRandom`) wraca tylko w tej odpowiedzi (`Cache-Control: no-store`), w bazie jest wyłącznie hash BCrypt. Konto ma `must_change_password = true`: logowanie zwraca wtedy `passwordChangeRequired: true` i token z jedynym uprawnieniem `PASSWORD_CHANGE_REQUIRED`. Po `POST /auth/change-password` flaga jest zdejmowana i wydawany jest token z pełnymi uprawnieniami.
 - Odpowiedzi: brak/niepoprawny token → `401` z nagłówkiem `WWW-Authenticate: Bearer`, brak uprawnień → `403`.
 - **JWT** włącza się automatycznie, gdy skonfigurowano co najmniej jeden klucz publiczny (powstaje wtedy bean `JwtDecoder`). Bez klucza wszystkie niepubliczne endpointy zwracają `401` (w logach jest ostrzeżenie przy starcie).
 - **CSRF wyłączony**: access token jest w nagłówku `Authorization`, którego przeglądarka nie dołącza sama. Jedyne cookie (refresh token) dotyczy `/auth/**` i jest chronione przez `SameSite=Strict` oraz zasady z sekcji 6.

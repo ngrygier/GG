@@ -10,6 +10,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pl.gg.crm.dto.employee.EmployeeCreateRequestDTO;
+import pl.gg.crm.dto.employee.EmployeeCreatedResponseDTO;
 import pl.gg.crm.dto.employee.EmployeeResponseDTO;
 import pl.gg.crm.dto.employee.EmployeeUpdateRequestDTO;
 import pl.gg.crm.enums.EmployeeRole;
@@ -41,7 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class EmployeeControllerTest {
 
     private static final String VALID_CREATE_BODY = """
-            {"userId": 7, "firstName": "Ada", "lastName": "Lovelace",
+            {"firstName": "Ada", "lastName": "Lovelace", "email": "ada@example.com",
              "phoneNumber": "600111111", "hireDate": "2020-01-01", "position": "OFFICE_WORKER"}
             """;
 
@@ -145,28 +146,33 @@ class EmployeeControllerTest {
     @Test
     @WithMockUser(authorities = "EMPLOYEE_CREATE")
     void createsEmployee() throws Exception {
-        when(employeeService.createEmployee(any(EmployeeCreateRequestDTO.class))).thenReturn(employee(11));
+        when(employeeService.createEmployee(any(EmployeeCreateRequestDTO.class)))
+                .thenReturn(new EmployeeCreatedResponseDTO(employee(11), "alovelace", "Tmp-Pass-1234"));
 
         mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON).content(VALID_CREATE_BODY))
                 .andExpect(status().isCreated())
                 .andExpect(header().string(HttpHeaders.LOCATION, "http://localhost/api/employees/11"))
-                .andExpect(jsonPath("$.id").value(11));
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                .andExpect(jsonPath("$.employee.id").value(11))
+                .andExpect(jsonPath("$.employee.passwordHash").doesNotExist())
+                .andExpect(jsonPath("$.username").value("alovelace"))
+                .andExpect(jsonPath("$.temporaryPassword").value("Tmp-Pass-1234"));
 
         verify(employeeService).createEmployee(new EmployeeCreateRequestDTO(
-                7, "Ada", "Lovelace", "600111111", LocalDate.of(2020, 1, 1), EmployeeRole.OFFICE_WORKER));
+                "Ada", "Lovelace", "ada@example.com", "600111111", LocalDate.of(2020, 1, 1), EmployeeRole.OFFICE_WORKER));
     }
 
     @Test
     @WithMockUser(authorities = "EMPLOYEE_CREATE")
     void rejectsInvalidCreateRequest() throws Exception {
         String body = """
-                {"userId": null, "firstName": "  ", "lastName": "Lovelace",
+                {"email": "not-an-email", "firstName": "  ", "lastName": "Lovelace",
                  "phoneNumber": "600111111", "position": "OFFICE_WORKER"}
                 """;
 
         mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.userId").exists())
+                .andExpect(jsonPath("$.errors.email").exists())
                 .andExpect(jsonPath("$.errors.firstName").exists())
                 .andExpect(jsonPath("$.errors.hireDate").exists());
         verifyNoInteractions(employeeService);
@@ -196,23 +202,13 @@ class EmployeeControllerTest {
 
     @Test
     @WithMockUser(authorities = "EMPLOYEE_CREATE")
-    void returns409WhenUserAlreadyHasEmployee() throws Exception {
+    void returns409WhenUsernameCannotBeGenerated() throws Exception {
         when(employeeService.createEmployee(any(EmployeeCreateRequestDTO.class)))
-                .thenThrow(new BusinessRuleViolationException("Employee already exists for this user"));
+                .thenThrow(new BusinessRuleViolationException("Cannot generate a unique username for this employee"));
 
         mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON).content(VALID_CREATE_BODY))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Employee already exists for this user"));
-    }
-
-    @Test
-    @WithMockUser(authorities = "EMPLOYEE_CREATE")
-    void returns404WhenUserDoesNotExist() throws Exception {
-        when(employeeService.createEmployee(any(EmployeeCreateRequestDTO.class)))
-                .thenThrow(new ResourceNotFoundException("User not found"));
-
-        mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON).content(VALID_CREATE_BODY))
-                .andExpect(status().isNotFound());
+                .andExpect(jsonPath("$.detail").value("Cannot generate a unique username for this employee"));
     }
 
     // ---------- PUT /api/employees/{id} ----------
