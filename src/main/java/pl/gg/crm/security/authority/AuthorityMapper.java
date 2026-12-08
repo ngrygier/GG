@@ -25,6 +25,12 @@ public final class AuthorityMapper {
 
     public static final String ROLE_PREFIX = "ROLE_";
 
+    /**
+     * Jedyne "uprawnienie" w tokenie konta z hasłem tymczasowym. {@code SecurityConfig} odrzuca z nim każde żądanie
+     * poza {@code POST /auth/change-password}.
+     */
+    public static final String PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED";
+
     private AuthorityMapper() {
     }
 
