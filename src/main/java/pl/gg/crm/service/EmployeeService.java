@@ -15,6 +15,7 @@ import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.repository.EmployeeRepository;
 import pl.gg.crm.repository.UserRepository;
+import pl.gg.crm.validation.PhoneNumbers;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -75,7 +76,7 @@ public class EmployeeService {
         User user = userRepository.findById(dto.userId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        if(!user.getIsActive()){
+        if (!Boolean.TRUE.equals(user.getIsActive())) {
             throw new BusinessRuleViolationException("User is set as inactive");
         }
 
@@ -92,7 +93,8 @@ public class EmployeeService {
 
 
     public EmployeeResponseDTO updateEmployee(Integer id, EmployeeUpdateRequestDTO dto) {
-        Employee employee = findEmployeeOrThrow(id);
+        Employee employee = employeeRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Employee not found"));
 
         if (employee.getPosition() == EmployeeRole.OWNER && dto.position() != EmployeeRole.OWNER) {
             ensureOwnersRemain();
@@ -126,8 +128,8 @@ public class EmployeeService {
     }
 
     private void ensureOwnersRemain() {
-        if (employeeRepository.findAllByPositionForUpdate(EmployeeRole.OWNER).size() <= 2) {
-            throw new BusinessRuleViolationException("Cannot demote the owner");
+        if (employeeRepository.findAllByPositionForUpdate(EmployeeRole.OWNER).size() <= 1) {
+            throw new BusinessRuleViolationException("Cannot demote the last owner");
         }
     }
 
@@ -141,7 +143,7 @@ public class EmployeeService {
     ) {
         employee.setFirstName(firstName.trim());
         employee.setLastName(lastName.trim());
-        employee.setPhoneNumber(phoneNumber.trim());
+        employee.setPhoneNumber(PhoneNumbers.normalize(phoneNumber));
         employee.setHireDate(hireDate);
         employee.setPosition(position);
     }

@@ -98,6 +98,18 @@ class EmployeeServiceTest {
     }
 
     @Test
+    void rejectsEmployeeCreationForInactiveUser() {
+        User user = user(7);
+        user.setIsActive(false);
+        when(userRepository.findById(7)).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> employeeService.createEmployee(createRequest(7)))
+                .isInstanceOf(BusinessRuleViolationException.class)
+                .hasMessage("User is set as inactive");
+        verify(employeeRepository, never()).save(any());
+    }
+
+    @Test
     void rejectsEmployeeCreationWhenUserAlreadyHasEmployeeProfile() {
         when(userRepository.findById(7)).thenReturn(Optional.of(user(7)));
         when(employeeRepository.existsByUser_Id(7)).thenReturn(true);
@@ -171,7 +183,7 @@ class EmployeeServiceTest {
     @Test
     void updatesEmployeeWithoutReplacingUserOrCallingSave() {
         Employee employee = employee(11, user(7), EmployeeRole.OFFICE_WORKER);
-        when(employeeRepository.findById(11)).thenReturn(Optional.of(employee));
+        when(employeeRepository.findByIdForUpdate(11)).thenReturn(Optional.of(employee));
 
         EmployeeResponseDTO result = employeeService.updateEmployee(11,
                 updateRequest("Grace", EmployeeRole.PRODUCTION_WORKER));
@@ -185,7 +197,7 @@ class EmployeeServiceTest {
 
     @Test
     void throwsNotFoundWhenUpdatingMissingEmployee() {
-        when(employeeRepository.findById(11)).thenReturn(Optional.empty());
+        when(employeeRepository.findByIdForUpdate(11)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> employeeService.updateEmployee(11, updateRequest("Grace", EmployeeRole.OWNER)))
                 .isInstanceOf(ResourceNotFoundException.class);
@@ -194,7 +206,7 @@ class EmployeeServiceTest {
     @Test
     void rejectsDemotingTheLastOwner() {
         Employee owner = employee(1, user(1), EmployeeRole.OWNER);
-        when(employeeRepository.findById(1)).thenReturn(Optional.of(owner));
+        when(employeeRepository.findByIdForUpdate(1)).thenReturn(Optional.of(owner));
         when(employeeRepository.findAllByPositionForUpdate(EmployeeRole.OWNER)).thenReturn(List.of(owner));
 
         assertThatThrownBy(() -> employeeService.updateEmployee(1, updateRequest("Ada", EmployeeRole.OFFICE_WORKER)))
@@ -207,7 +219,7 @@ class EmployeeServiceTest {
     void allowsDemotingAnOwnerWhenAnotherOwnerRemains() {
         Employee owner = employee(1, user(1), EmployeeRole.OWNER);
         Employee otherOwner = employee(2, user(2), EmployeeRole.OWNER);
-        when(employeeRepository.findById(1)).thenReturn(Optional.of(owner));
+        when(employeeRepository.findByIdForUpdate(1)).thenReturn(Optional.of(owner));
         when(employeeRepository.findAllByPositionForUpdate(EmployeeRole.OWNER)).thenReturn(List.of(owner, otherOwner));
 
         EmployeeResponseDTO result = employeeService.updateEmployee(1, updateRequest("Ada", EmployeeRole.OFFICE_WORKER));
@@ -218,7 +230,7 @@ class EmployeeServiceTest {
     @Test
     void allowsUpdatingTheLastOwnerWhenStayingOwner() {
         Employee owner = employee(1, user(1), EmployeeRole.OWNER);
-        when(employeeRepository.findById(1)).thenReturn(Optional.of(owner));
+        when(employeeRepository.findByIdForUpdate(1)).thenReturn(Optional.of(owner));
 
         EmployeeResponseDTO result = employeeService.updateEmployee(1, updateRequest("Grace", EmployeeRole.OWNER));
 
@@ -278,6 +290,7 @@ class EmployeeServiceTest {
     private static User user(Integer id) {
         User user = new User();
         user.setId(id);
+        user.setIsActive(true);
         return user;
     }
 

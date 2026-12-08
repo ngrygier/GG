@@ -11,7 +11,6 @@ import lombok.Setter;
 @Entity
 @Table(name = "project_employees")
 public class ProjectEmployee {
-    @SequenceGenerator(name = "project_employees_id_gen", sequenceName = "permissions_permission_id_seq", allocationSize = 1)
     @EmbeddedId
     private ProjectEmployeeId id;
 
