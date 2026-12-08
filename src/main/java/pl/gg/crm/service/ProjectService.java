@@ -8,6 +8,7 @@ import pl.gg.crm.dto.project.ProjectStatusRequestDTO;
 import pl.gg.crm.dto.project.ProjectUpdateRequestDTO;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.Project;
+import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.repository.ClientRepository;
@@ -40,9 +41,14 @@ public class ProjectService {
         Client client = clientRepository.findById(dto.clientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Client", dto.clientId()));
 
+        boolean clientChanged = !client.getId().equals(project.getClient().getId());
+        if (clientChanged && !Boolean.TRUE.equals(client.getIsActive())) {
+            throw new BusinessRuleViolationException("Client is set as inactive");
+        }
+
         project.setClient(client);
         project.setProjectName(dto.projectName().trim());
-        project.setDescription(dto.description());
+        project.setDescription(trimToNull(dto.description()));
         project.setStatus(dto.status().trim());
         project.setStartDate(dto.startDate());
         project.setEndDate(dto.endDate());
@@ -57,10 +63,12 @@ public class ProjectService {
 
     public ProjectResponseDTO updateStatus(Integer id, ProjectStatusRequestDTO dto) {
         Project project = findProjectOrThrow(id);
-        ensureValidDates(project.getStartDate(), dto.endDate());
 
         project.setStatus(dto.status().trim());
-        project.setEndDate(dto.endDate());
+        if (dto.endDate() != null) {
+            ensureValidDates(project.getStartDate(), dto.endDate());
+            project.setEndDate(dto.endDate());
+        }
 
         return toDTO(project);
     }

@@ -150,6 +150,16 @@ class ProjectControllerTest {
         verifyNoInteractions(projectService);
     }
 
+    @Test
+    @WithMockUser(authorities = "PROJECT_READ")
+    void rejectsStatusChangeWithoutProjectUpdate() throws Exception {
+        mvc.perform(patch("/api/projects/3/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_STATUS_BODY))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(projectService);
+    }
+
     private static ProjectResponseDTO project(Integer id) {
         return new ProjectResponseDTO(id, 5, null, "Nagrobek", "granit", "IN_PROGRESS",
                 LocalDate.of(2026, 1, 1), LocalDate.of(2026, 2, 1),

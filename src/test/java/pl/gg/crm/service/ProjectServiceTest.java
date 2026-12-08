@@ -10,6 +10,7 @@ import pl.gg.crm.dto.project.ProjectStatusRequestDTO;
 import pl.gg.crm.dto.project.ProjectUpdateRequestDTO;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.Project;
+import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.repository.ClientRepository;
@@ -89,6 +90,42 @@ class ProjectServiceTest {
     }
 
     @Test
+    void rejectsMovingProjectToInactiveClient() {
+        Client inactive = client(8);
+        inactive.setIsActive(false);
+        when(projectRepository.findById(3)).thenReturn(Optional.of(project(3)));
+        when(clientRepository.findById(8)).thenReturn(Optional.of(inactive));
+
+        assertThatThrownBy(() -> projectService.updateProject(3, updateRequest(8, null, null)))
+                .isInstanceOf(BusinessRuleViolationException.class)
+                .hasMessage("Client is set as inactive");
+    }
+
+    @Test
+    void allowsEditingProjectOfAlreadyAssignedInactiveClient() {
+        Project project = project(3);
+        project.getClient().setIsActive(false);
+        when(projectRepository.findById(3)).thenReturn(Optional.of(project));
+        when(clientRepository.findById(5)).thenReturn(Optional.of(project.getClient()));
+
+        ProjectResponseDTO result = projectService.updateProject(3, updateRequest(5, null, null));
+
+        assertThat(result.clientId()).isEqualTo(5);
+    }
+
+    @Test
+    void storesBlankDescriptionAsNull() {
+        Project project = project(3);
+        when(projectRepository.findById(3)).thenReturn(Optional.of(project));
+        when(clientRepository.findById(5)).thenReturn(Optional.of(project.getClient()));
+
+        projectService.updateProject(3, new ProjectUpdateRequestDTO(5, "Nagrobek", "   ", "NEW",
+                null, null, "Lipowa", "2", null, "00-002", "Kraków"));
+
+        assertThat(project.getDescription()).isNull();
+    }
+
+    @Test
     void rejectsUpdateWithEndDateBeforeStartDate() {
         when(projectRepository.findById(3)).thenReturn(Optional.of(project(3)));
 
@@ -109,6 +146,18 @@ class ProjectServiceTest {
 
         assertThat(result.status()).isEqualTo("DONE");
         assertThat(result.endDate()).isEqualTo(LocalDate.of(2026, 3, 1));
+    }
+
+    @Test
+    void keepsDeadlineWhenOnlyStatusChanges() {
+        Project project = project(3);
+        project.setEndDate(LocalDate.of(2026, 6, 1));
+        when(projectRepository.findById(3)).thenReturn(Optional.of(project));
+
+        ProjectResponseDTO result = projectService.updateStatus(3, new ProjectStatusRequestDTO("DONE", null));
+
+        assertThat(result.status()).isEqualTo("DONE");
+        assertThat(result.endDate()).isEqualTo(LocalDate.of(2026, 6, 1));
     }
 
     @Test
