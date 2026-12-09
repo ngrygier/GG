@@ -29,10 +29,10 @@ public class Offer {
     @JoinColumn(name = "client_id", nullable = false)
     private Client client;
 
-    @NotNull
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @OnDelete(action = OnDeleteAction.RESTRICT)
-    @JoinColumn(name = "created_by", nullable = false)
+    // Nullable: set to NULL when the creating employee is deleted (migration V3).
+    @ManyToOne(fetch = FetchType.LAZY)
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    @JoinColumn(name = "created_by")
     private Employee createdBy;
 
     @Size(max = 50)

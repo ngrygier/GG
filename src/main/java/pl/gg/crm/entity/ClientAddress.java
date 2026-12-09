@@ -9,11 +9,12 @@ import lombok.Setter;
 @Getter
 @Setter
 @Entity
-@Table(name = "client_addresses")
+@Table(name = "client_addresses", indexes = {
+        @Index(name = "idx_client_addresses_client_id", columnList = "client_id")
+})
 public class ClientAddress {
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "client_addresses_id_gen")
-    @SequenceGenerator(name = "client_addresses_id_gen", sequenceName = "client_addresses_address_id_seq", allocationSize = 1)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "address_id", nullable = false)
     private Integer id;
 

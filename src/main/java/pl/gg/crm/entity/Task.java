@@ -3,6 +3,8 @@ package pl.gg.crm.entity;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.ColumnDefault;
@@ -23,9 +25,10 @@ public class Task {
     @JoinColumn(name = "project_id")
     private Project project;
 
-    @NotNull
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "assigned_to", nullable = false)
+    // Nullable: set to NULL when the assigned employee is deleted (migration V3).
+    @ManyToOne(fetch = FetchType.LAZY)
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    @JoinColumn(name = "assigned_to")
     private Employee assignedTo;
 
     @Size(max = 255)
