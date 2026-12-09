@@ -1,112 +1,155 @@
 package pl.gg.crm.service;
 
-import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-import pl.gg.crm.dto.OfferRequest;
-import pl.gg.crm.dto.OfferResponse;
+import pl.gg.crm.common.pagination.PageRequests;
+import pl.gg.crm.common.pagination.PageResponse;
+import pl.gg.crm.dto.offer.OfferRequestDTO;
+import pl.gg.crm.dto.offer.OfferResponseDTO;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.Employee;
 import pl.gg.crm.entity.Offer;
+import pl.gg.crm.exception.BusinessRuleViolationException;
+import pl.gg.crm.exception.InvalidRequestException;
+import pl.gg.crm.exception.ResourceNotFoundException;
+import pl.gg.crm.repository.ClientRepository;
+import pl.gg.crm.repository.EmployeeRepository;
 import pl.gg.crm.repository.OfferRepository;
 import pl.gg.crm.security.user.CurrentUserIdResolver;
 
-// Jeszcze jest do zrobienia: uprawnienia wg ról (WF40), wyszukiwanie/filtrowanie (WF24), dokument oferty (WF26).
+import java.util.Set;
 
+/**
+ * Offer module (SWS WF21, WF22, WF23, WF25).
+ * TODO: search/filtering (WF24), offer document (WF26).
+ */
 @Service
+@Transactional
 @RequiredArgsConstructor
 public class OfferService {
 
+    static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "offerDate").and(Sort.by("id"));
+    static final Set<String> SORTABLE_FIELDS =
+            Set.of("id", "offerNumber", "offerDate", "validUntil", "totalAmount", "status");
+
+    private static final String DUPLICATE_NUMBER = "Offer with this number already exists";
+
     private final OfferRepository offerRepository;
-    private final EntityManager entityManager;
+    private final ClientRepository clientRepository;
+    private final EmployeeRepository employeeRepository;
     private final CurrentUserIdResolver currentUserIdResolver;
 
-    // WF21
     @Transactional(readOnly = true)
-    public Page<OfferResponse> list(Pageable pageable) {
-        return offerRepository.findAll(pageable).map(OfferResponse::from);
+    public PageResponse<OfferResponseDTO> getOffers(int page, int size, String sort) {
+        Pageable pageable = PageRequests.of(page, size, sort, DEFAULT_SORT, SORTABLE_FIELDS);
+        return PageResponse.from(offerRepository.findAll(pageable), this::toDTO);
     }
 
-    // WF25
     @Transactional(readOnly = true)
-    public OfferResponse get(Integer id) {
-        return OfferResponse.from(findOffer(id));
+    public OfferResponseDTO getOfferById(Integer id) {
+        return toDTO(findOfferOrThrow(id));
     }
 
-    // WF22
-    @Transactional
-    public OfferResponse create(OfferRequest request, Authentication authentication) {
-        if (offerRepository.existsByOfferNumber(request.offerNumber())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Oferta o tym numerze już istnieje");
+    public OfferResponseDTO createOffer(OfferRequestDTO dto, Authentication authentication) {
+        String offerNumber = dto.offerNumber().trim();
+        if (offerRepository.existsByOfferNumber(offerNumber)) {
+            throw new BusinessRuleViolationException(DUPLICATE_NUMBER);
         }
+
         Offer offer = new Offer();
-        offer.setCreatedBy(currentEmployee(authentication));
-        apply(offer, request);
-        return OfferResponse.from(offerRepository.save(offer));
+        offer.setCreatedBy(findCurrentEmployee(authentication));
+        apply(offer, dto);
+
+        return toDTO(saveOrThrowDuplicate(offer));
     }
 
-    // WF22
-    @Transactional
-    public OfferResponse update(Integer id, OfferRequest request) {
-        Offer offer = findOffer(id);
-        if (!offer.getOfferNumber().equals(request.offerNumber())
-                && offerRepository.existsByOfferNumber(request.offerNumber())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Oferta o tym numerze już istnieje");
+    public OfferResponseDTO updateOffer(Integer id, OfferRequestDTO dto) {
+        Offer offer = findOfferOrThrow(id);
+        String offerNumber = dto.offerNumber().trim();
+        if (!offer.getOfferNumber().equals(offerNumber) && offerRepository.existsByOfferNumber(offerNumber)) {
+            throw new BusinessRuleViolationException(DUPLICATE_NUMBER);
         }
-        apply(offer, request);
-        return OfferResponse.from(offer);
+
+        apply(offer, dto);
+
+        return toDTO(saveOrThrowDuplicate(offer));
     }
 
-    // WF23 - usunięcie z bazy; oferta powiązana z innymi rekordami (np. projektem) nie zostanie usunięta
-    @Transactional
-    public void delete(Integer id) {
-        Offer offer = findOffer(id);
+    /** Usuwa ofertę z bazy. Oferta powiązana z projektem nie zostanie usunięta. */
+    public void deleteOffer(Integer id) {
+        Offer offer = findOfferOrThrow(id);
         try {
             offerRepository.delete(offer);
             offerRepository.flush();
         } catch (DataIntegrityViolationException e) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Nie można usunąć oferty powiązanej z innymi rekordami (np. projektem)");
+            throw new BusinessRuleViolationException("Offer is linked to a project and cannot be deleted");
         }
     }
 
-    private Offer findOffer(Integer id) {
+    private Offer findOfferOrThrow(Integer id) {
         return offerRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Oferta nie istnieje"));
+                .orElseThrow(() -> new ResourceNotFoundException("Offer", id));
     }
 
-    private void apply(Offer offer, OfferRequest request) {
-        if (request.validUntil().isBefore(request.offerDate())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Termin ważności nie może być wcześniejszy niż data oferty");
+    private void apply(Offer offer, OfferRequestDTO dto) {
+        if (dto.validUntil().isBefore(dto.offerDate())) {
+            throw new InvalidRequestException("Valid until date cannot be before offer date");
         }
-        Client client = entityManager.find(Client.class, request.clientId());
-        if (client == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Wskazany klient nie istnieje");
-        }
+
+        Client client = clientRepository.findById(dto.clientId())
+                .orElseThrow(() -> new ResourceNotFoundException("Client", dto.clientId()));
+
         offer.setClient(client);
-        offer.setOfferNumber(request.offerNumber());
-        offer.setOfferDate(request.offerDate());
-        offer.setValidUntil(request.validUntil());
-        offer.setTotalAmount(request.totalAmount());
-        offer.setStatus(request.status());
-        offer.setDescription(request.description());
+        offer.setOfferNumber(dto.offerNumber().trim());
+        offer.setOfferDate(dto.offerDate());
+        offer.setValidUntil(dto.validUntil());
+        offer.setTotalAmount(dto.totalAmount());
+        offer.setStatus(dto.status().name());
+        offer.setDescription(trimToNull(dto.description()));
     }
 
-    private Employee currentEmployee(Authentication authentication) {
-        Long employeeId = currentUserIdResolver.resolveUserId(authentication)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Brak zalogowanego użytkownika"));
-        Employee employee = entityManager.find(Employee.class, employeeId.intValue());
-        if (employee == null) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Zalogowany użytkownik nie jest pracownikiem");
+    // existsByOfferNumber nie chroni przed dwoma równoczesnymi requestami - wtedy łapiemy unique z bazy
+    private Offer saveOrThrowDuplicate(Offer offer) {
+        try {
+            return offerRepository.saveAndFlush(offer);
+        } catch (DataIntegrityViolationException e) {
+            throw new BusinessRuleViolationException(DUPLICATE_NUMBER);
         }
-        return employee;
+    }
+
+    // sub w JWT to id użytkownika (tabela users), a nie id pracownika
+    private Employee findCurrentEmployee(Authentication authentication) {
+        Integer userId = currentUserIdResolver.resolveUserId(authentication)
+                .map(Long::intValue)
+                .orElseThrow(() -> new AccessDeniedException("Current user is unknown"));
+
+        Specification<Employee> byUserId = (root, query, cb) -> cb.equal(root.get("user").get("id"), userId);
+        return employeeRepository.findOne(byUserId)
+                .orElseThrow(() -> new AccessDeniedException("Current user is not an employee"));
+    }
+
+    private static String trimToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private OfferResponseDTO toDTO(Offer offer) {
+        return new OfferResponseDTO(
+                offer.getId(),
+                offer.getClient().getId(),
+                offer.getCreatedBy() != null ? offer.getCreatedBy().getId() : null,
+                offer.getOfferNumber(),
+                offer.getOfferDate(),
+                offer.getValidUntil(),
+                offer.getTotalAmount(),
+                offer.getStatus(),
+                offer.getDescription()
+        );
     }
 }
