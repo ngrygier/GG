@@ -5,6 +5,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.project.ProjectResponseDTO;
 import pl.gg.crm.dto.project.ProjectStatusRequestDTO;
 import pl.gg.crm.dto.project.ProjectUpdateRequestDTO;
@@ -17,10 +23,12 @@ import pl.gg.crm.repository.ClientRepository;
 import pl.gg.crm.repository.ProjectRepository;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -37,6 +45,41 @@ class ProjectServiceTest {
     @BeforeEach
     void setUp() {
         projectService = new ProjectService(projectRepository, clientRepository);
+    }
+
+    // ---------- List ----------
+
+    @Test
+    void returnsPageOfProjects() {
+        Pageable expected = PageRequest.of(1, 2, Sort.by(Sort.Direction.DESC, "startDate").and(Sort.by("id")));
+        when(projectRepository.findAll(expected))
+                .thenReturn(new PageImpl<>(List.of(project(3), project(4)), expected, 5));
+
+        PageResponse<ProjectResponseDTO> result = projectService.getProjects(1, 2, "startDate,desc");
+
+        assertThat(result.content()).extracting(ProjectResponseDTO::id).containsExactly(3, 4);
+        assertThat(result.page()).isEqualTo(1);
+        assertThat(result.totalElements()).isEqualTo(5);
+        assertThat(result.hasNext()).isTrue();
+    }
+
+    @Test
+    void usesDefaultSortWhenSortIsMissing() {
+        Pageable expected = PageRequest.of(0, 10, ProjectService.DEFAULT_SORT);
+        when(projectRepository.findAll(expected)).thenReturn(Page.empty(expected));
+
+        PageResponse<ProjectResponseDTO> result = projectService.getProjects(0, 10, null);
+
+        assertThat(result.content()).isEmpty();
+        assertThat(result.totalElements()).isZero();
+    }
+
+    @Test
+    void rejectsSortByNotAllowedField() {
+        assertThatThrownBy(() -> projectService.getProjects(0, 10, "description"))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("Cannot sort by: description");
+        verifyNoInteractions(projectRepository);
     }
 
     // ---------- Get ----------

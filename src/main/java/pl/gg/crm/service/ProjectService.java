@@ -1,8 +1,12 @@
 package pl.gg.crm.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.gg.crm.common.pagination.PageRequests;
+import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.project.ProjectResponseDTO;
 import pl.gg.crm.dto.project.ProjectStatusRequestDTO;
 import pl.gg.crm.dto.project.ProjectUpdateRequestDTO;
@@ -15,10 +19,11 @@ import pl.gg.crm.repository.ClientRepository;
 import pl.gg.crm.repository.ProjectRepository;
 
 import java.time.LocalDate;
+import java.util.Set;
 
 /**
  * Project module (SWS WF10, WF13, WF16, WF17, WF18).
- * TODO: list with shared pagination (#61), create (needs a project_id sequence), delete (WF14),
+ * TODO: create (needs a project_id sequence), delete (WF14),
  * employee assignments (WF19), search/filtering (WF15).
  */
 @Service
@@ -26,8 +31,17 @@ import java.time.LocalDate;
 @RequiredArgsConstructor
 public class ProjectService {
 
+    static final Sort DEFAULT_SORT = Sort.by("id");
+    static final Set<String> SORTABLE_FIELDS = Set.of("id", "projectName", "status", "startDate", "endDate");
+
     private final ProjectRepository projectRepository;
     private final ClientRepository clientRepository;
+
+    @Transactional(readOnly = true)
+    public PageResponse<ProjectResponseDTO> getProjects(int page, int size, String sort) {
+        Pageable pageable = PageRequests.of(page, size, sort, DEFAULT_SORT, SORTABLE_FIELDS);
+        return PageResponse.from(projectRepository.findAll(pageable), this::toDTO);
+    }
 
     @Transactional(readOnly = true)
     public ProjectResponseDTO getProjectById(Integer id) {

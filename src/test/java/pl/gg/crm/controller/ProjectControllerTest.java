@@ -8,15 +8,18 @@ import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.project.ProjectResponseDTO;
 import pl.gg.crm.dto.project.ProjectStatusRequestDTO;
 import pl.gg.crm.dto.project.ProjectUpdateRequestDTO;
 import pl.gg.crm.exception.GlobalExceptionHandler;
+import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.security.support.SecurityTestConfig;
 import pl.gg.crm.service.ProjectService;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -48,6 +51,53 @@ class ProjectControllerTest {
 
     @MockitoBean
     private ProjectService projectService;
+
+    // ---------- List ----------
+
+    @Test
+    @WithMockUser(authorities = "PROJECT_READ")
+    void returnsPageOfProjectsWithDefaultParameters() throws Exception {
+        when(projectService.getProjects(0, 10, null)).thenReturn(new PageResponse<>(
+                List.of(project(3)), 0, 10, 1, 1, true, true, false, false));
+
+        mvc.perform(get("/api/projects"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(3))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.hasNext").value(false));
+    }
+
+    @Test
+    @WithMockUser(authorities = "PROJECT_READ")
+    void passesPaginationParameters() throws Exception {
+        when(projectService.getProjects(2, 5, "projectName,desc")).thenReturn(new PageResponse<>(
+                List.of(), 2, 5, 0, 0, false, true, false, true));
+
+        mvc.perform(get("/api/projects").param("page", "2").param("size", "5").param("sort", "projectName,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(2))
+                .andExpect(jsonPath("$.size").value(5));
+    }
+
+    @Test
+    @WithMockUser(authorities = "PROJECT_READ")
+    void returns400ForInvalidPaginationParameters() throws Exception {
+        when(projectService.getProjects(0, 500, null))
+                .thenThrow(new InvalidRequestException("Size must be between 1 and 100"));
+
+        mvc.perform(get("/api/projects").param("size", "500"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Size must be between 1 and 100"));
+    }
+
+    @Test
+    @WithMockUser(authorities = "CLIENT_READ")
+    void rejectsListWithoutProjectRead() throws Exception {
+        mvc.perform(get("/api/projects"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(projectService);
+    }
 
     // ---------- Get ----------
 
