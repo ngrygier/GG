@@ -70,4 +70,11 @@ public interface DesignerRepository extends JpaRepository<Designer, Integer> {
             WHERE LOWER(dc.status) = LOWER(:status)
             """)
     List<Designer> findByCommissionStatus(@Param("status") String status);
+
+    /** Czy projektant ma prowizje - takiego projektanta nie usuwamy (klucz obcy w {@code designer_commissions}). */
+    @Query("""
+            SELECT CASE WHEN COUNT(dc) > 0 THEN true ELSE false END FROM DesignerCommission dc
+            WHERE dc.designer.id = :designerId
+            """)
+    boolean hasCommissions(@Param("designerId") Integer designerId);
 }
