@@ -9,7 +9,9 @@ import lombok.Setter;
 @Getter
 @Setter
 @Entity
-@Table(name = "client_addresses")
+@Table(name = "client_addresses", indexes = {
+        @Index(name = "idx_client_addresses_client_id", columnList = "client_id")
+})
 public class ClientAddress {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

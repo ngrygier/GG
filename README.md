@@ -43,6 +43,46 @@ The project uses PostgreSQL **17** in Docker. Every developer runs this stack on
 
 Spring Boot loads `.env` when it is present and connects to `jdbc:postgresql://localhost:5433/<DB_NAME>`. By default Hibernate uses `ddl-auto=update` to bootstrap the local development schema. Set `DDL_AUTO=validate` in deployments once the schema is managed by migrations.
 
+### Linux setup
+
+The commands above are written for Windows PowerShell. On Linux with Docker Desktop:
+
+1. Start Docker Desktop (from the application menu, or from a terminal):
+
+   ```bash
+   systemctl --user start docker-desktop
+   ```
+
+2. Point the Docker CLI at Docker Desktop. This is a one-time setting; without it `docker` looks for a system daemon at `/var/run/docker.sock`:
+
+   ```bash
+   docker context use desktop-linux
+   ```
+
+   Check that the engine is running: `docker info` should show a `Server` section.
+
+3. Copy the template and set a local password:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+4. Start PostgreSQL and wait until the status shows `(healthy)`. The Compose commands are the same as on Windows:
+
+   ```bash
+   docker compose --env-file .env -f docker/docker-compose.yml up -d
+   docker compose --env-file .env -f docker/docker-compose.yml ps
+   ```
+
+5. Run the application with the Unix Maven wrapper. It requires Java 21; if `java` is not on your `PATH`, set `JAVA_HOME` first (for example to a JDK downloaded by IntelliJ into `~/.jdks`):
+
+   ```bash
+   export JAVA_HOME=$HOME/.jdks/<jdk-21-folder>
+   sh mvnw spring-boot:run
+   ```
+
+   `mvnw` is not marked executable in the repository, so call it through `sh` instead of `./mvnw`. Avoid `chmod +x mvnw`: Git would record it as a file mode change.
+
 ### Daily commands
 
 Start the database:
