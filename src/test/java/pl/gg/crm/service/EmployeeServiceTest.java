@@ -7,7 +7,12 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.employee.EmployeeCreateRequestDTO;
 import pl.gg.crm.dto.employee.EmployeeResponseDTO;
 import pl.gg.crm.dto.employee.EmployeeUpdateRequestDTO;
@@ -138,22 +143,32 @@ class EmployeeServiceTest {
     }
 
     @Test
-    void filtersWithSpecificationAndDefaultSort() {
-        when(employeeRepository.findAll(any(Specification.class), eq(EmployeeService.DEFAULT_SORT)))
-                .thenReturn(List.of(employee(11, user(7), EmployeeRole.OFFICE_WORKER)));
+    void filtersWithSpecificationAndReturnsRequestedPage() {
+        Pageable pageable = PageRequest.of(1, 2, EmployeeService.DEFAULT_SORT);
+        when(employeeRepository.findAll(any(Specification.class), eq(pageable)))
+                .thenReturn(new PageImpl<>(List.of(employee(11, user(7), EmployeeRole.OFFICE_WORKER)), pageable, 3));
 
-        List<EmployeeResponseDTO> result =
-                employeeService.filterEmployees("ad", "  ", EmployeeRole.OFFICE_WORKER);
+        PageResponse<EmployeeResponseDTO> result =
+                employeeService.filterEmployees("ad", "  ", EmployeeRole.OFFICE_WORKER, pageable);
 
-        assertThat(result).extracting(EmployeeResponseDTO::id).containsExactly(11);
+        assertThat(result.content()).extracting(EmployeeResponseDTO::id).containsExactly(11);
+        assertThat(result.page()).isEqualTo(1);
+        assertThat(result.size()).isEqualTo(2);
+        assertThat(result.totalElements()).isEqualTo(3);
+        assertThat(result.totalPages()).isEqualTo(2);
+        assertThat(result.last()).isTrue();
     }
 
     @Test
     void filtersWithoutAnyCriteria() {
-        when(employeeRepository.findAll(any(Specification.class), eq(EmployeeService.DEFAULT_SORT)))
-                .thenReturn(List.of());
+        Pageable pageable = PageRequest.of(0, 10, EmployeeService.DEFAULT_SORT);
+        when(employeeRepository.findAll(any(Specification.class), eq(pageable)))
+                .thenReturn(Page.empty(pageable));
 
-        assertThat(employeeService.filterEmployees(null, null, null)).isEmpty();
+        PageResponse<EmployeeResponseDTO> result = employeeService.filterEmployees(null, null, null, pageable);
+
+        assertThat(result.content()).isEmpty();
+        assertThat(result.totalElements()).isZero();
     }
 
     @Test
