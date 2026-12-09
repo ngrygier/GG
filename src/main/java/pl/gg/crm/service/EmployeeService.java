@@ -1,10 +1,12 @@
 package pl.gg.crm.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.employee.EmployeeCreateRequestDTO;
 import pl.gg.crm.dto.employee.EmployeeResponseDTO;
 import pl.gg.crm.dto.employee.EmployeeUpdateRequestDTO;
@@ -19,13 +21,17 @@ import pl.gg.crm.repository.UserRepository;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 @Service
 @Transactional
 @RequiredArgsConstructor
 public class EmployeeService {
 
-    static final Sort DEFAULT_SORT = Sort.by("lastName", "firstName", "id");
+    public static final Sort DEFAULT_SORT = Sort.by("lastName", "firstName", "id");
+
+    /** Fields the employee list may be sorted by ({@code sort} request parameter). */
+    public static final Set<String> SORTABLE_FIELDS = Set.of("id", "firstName", "lastName", "hireDate", "position");
 
     private static final char LIKE_ESCAPE = '\\';
 
@@ -47,10 +53,11 @@ public class EmployeeService {
     }
 
     @Transactional(readOnly = true)
-    public List<EmployeeResponseDTO> filterEmployees(
+    public PageResponse<EmployeeResponseDTO> filterEmployees(
             String firstName,
             String lastName,
-            EmployeeRole position
+            EmployeeRole position,
+            Pageable pageable
     ) {
         Specification<Employee> spec = Specification.unrestricted();
 
@@ -64,10 +71,7 @@ public class EmployeeService {
             spec = spec.and((root, query, cb) -> cb.equal(root.get("position"), position));
         }
 
-        return employeeRepository.findAll(spec, DEFAULT_SORT)
-                .stream()
-                .map(this::toDTO)
-                .toList();
+        return PageResponse.from(employeeRepository.findAll(spec, pageable), this::toDTO);
     }
 
 
