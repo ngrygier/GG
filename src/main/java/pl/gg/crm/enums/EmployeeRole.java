@@ -19,6 +19,8 @@ public enum EmployeeRole {
             Permission.PROJECT_CREATE,
             Permission.PROJECT_UPDATE,
             Permission.TASK_READ,
+            Permission.TASK_COMPLETE,
+            Permission.ANNOUNCEMENT_READ,
             Permission.OFFER_READ,
             Permission.OFFER_CREATE,
             Permission.OFFER_UPDATE,
@@ -28,7 +30,8 @@ public enum EmployeeRole {
     PRODUCTION_WORKER(Set.of(
             Permission.PROJECT_READ,
             Permission.TASK_READ,
-            Permission.TASK_UPDATE
+            Permission.TASK_COMPLETE,
+            Permission.ANNOUNCEMENT_READ
     ));
 
     private final Set<Permission> permissions;
