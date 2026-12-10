@@ -3,14 +3,13 @@ package pl.gg.crm.entity;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import org.hibernate.annotations.OnDelete;
-import org.hibernate.annotations.OnDeleteAction;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 import java.time.Instant;
-import java.time.LocalDate;
 
 @Getter
 @Setter
@@ -18,14 +17,19 @@ import java.time.LocalDate;
 @Table(name = "tasks")
 public class Task {
     @Id
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "tasks_id_gen")
+    @SequenceGenerator(name = "tasks_id_gen", sequenceName = "tasks_task_id_seq", allocationSize = 1)
     @Column(name = "task_id", nullable = false)
     private Integer id;
 
+    /** Opcjonalny. Projektu z zadaniami nie da się usunąć (FK bez kaskady). */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "project_id")
     private Project project;
 
-    // Nullable: set to NULL when the assigned employee is deleted (migration V3).
+    /**
+     * Nullable tylko po usunięciu pracownika (SET NULL, migracja V3). API wymaga pracownika przy tworzeniu i edycji.
+     */
     @ManyToOne(fetch = FetchType.LAZY)
     @OnDelete(action = OnDeleteAction.SET_NULL)
     @JoinColumn(name = "assigned_to")
@@ -33,31 +37,37 @@ public class Task {
 
     @Size(max = 255)
     @NotNull
-    @Column(name = "title", nullable = false)
-    private String title;
+    @Column(name = "name", nullable = false)
+    private String name;
 
-    @Column(name = "description", length = Integer.MAX_VALUE)
+    @NotNull
+    @Column(name = "description", nullable = false, length = Integer.MAX_VALUE)
     private String description;
 
-    @Size(max = 30)
+    /** {@code false} = TODO, {@code true} = DONE. */
     @NotNull
-    @Column(name = "status", nullable = false, length = 30)
-    private String status;
+    @ColumnDefault("false")
+    @Column(name = "completed", nullable = false)
+    private Boolean completed = false;
 
-    @Size(max = 20)
-    @NotNull
-    @Column(name = "priority", nullable = false, length = 20)
-    private String priority;
+    /** Ustawione dokładnie wtedy, gdy zadanie jest zakończone (CHECK w bazie). */
+    @Column(name = "completed_at")
+    private Instant completedAt;
+
+    @Column(name = "deadline")
+    private Instant deadline;
 
     @NotNull
     @ColumnDefault("CURRENT_TIMESTAMP")
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    @Column(name = "due_date")
-    private LocalDate dueDate;
-
-    @Column(name = "completed_at")
-    private Instant completedAt;
-
+    /** Zmienia status razem z {@code completedAt}; ponowne ustawienie tego samego statusu niczego nie zmienia. */
+    public void changeStatus(boolean completed, Instant now) {
+        if (Boolean.valueOf(completed).equals(this.completed)) {
+            return;
+        }
+        this.completed = completed;
+        this.completedAt = completed ? now : null;
+    }
 }

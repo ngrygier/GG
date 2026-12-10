@@ -6,9 +6,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import pl.gg.crm.repository.AnnouncementRepository;
 import pl.gg.crm.repository.ClientAddressRepository;
 import pl.gg.crm.repository.ClientRepository;
 import pl.gg.crm.repository.EmployeeRepository;
+import pl.gg.crm.repository.TaskRepository;
 import pl.gg.crm.repository.UserRepository;
 import pl.gg.crm.security.access.ResourceAccessService;
 
@@ -41,6 +43,12 @@ class CrmApplicationTests {
 
 	@MockitoBean
 	private ClientAddressRepository clientAddressRepository;
+
+	@MockitoBean
+	private TaskRepository taskRepository;
+
+	@MockitoBean
+	private AnnouncementRepository announcementRepository;
 
 	@Test
 	void contextLoads() {
