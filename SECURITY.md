@@ -13,14 +13,17 @@ Dokument opisuje fundament bezpieczeństwa backendu: co jest gotowe, co jest tym
 | `SecurityFilterChain` (stateless, publiczne `/api/public/**` i `/auth/login`, reszta wymaga uwierzytelnienia, 401/403 w stylu Bearer) | ✅ gotowe | `config/SecurityConfig` |
 | `PasswordEncoder` (BCrypt) | ✅ gotowe | `config/SecurityConfig` |
 | `@EnableMethodSecurity` (`@PreAuthorize`) | ✅ gotowe | `config/SecurityConfig` |
-| CORS z `application.properties` (`/api/**` bez credentials, `/auth/**` z credentials) | ✅ gotowe | `config/CorsConfig`, `config/CorsProperties` |
+| CORS z `application.yml` (`/api/**` bez credentials, `/auth/**` z credentials) | ✅ gotowe | `config/CorsConfig`, `config/CorsProperties` |
 | Mapowanie ról/uprawnień (String) → `GrantedAuthority` | ✅ gotowe | `security/authority/AuthorityMapper` |
+| Logowanie `POST /auth/login` (login + hasło → access token) | ✅ gotowe | `security/authority/AuthController`, `AuthService`, `service/CustomUserDetailsService` |
+| Podpisywanie JWT RS256 (klucz prywatny, `kid`) | ✅ gotowe | `security/jwt/JwtSigningConfig`, `security/jwt/JwtSigningProperties` |
 | Weryfikacja JWT RS256: wiele kluczy publicznych po `kid`, `iss`, `aud`, `exp`, `sub` | ✅ gotowe | `security/jwt/JwtSecurityConfig` |
 | Mapowanie claims → `GrantedAuthority`, `JwtAuthenticationConverter` | ✅ gotowe | `security/jwt/JwtAuthoritiesConverter`, `security/jwt/JwtSecurityConfig` |
 | Role i uprawnienia jako enumy (`EmployeeRole` → zestaw `Permission`) | ✅ gotowe | `enums/EmployeeRole`, `enums/Permission` |
 | Reguły dostępu do rekordów (uprawnienie „widok wszystkiego” LUB przypisanie), id typu `Long` | ⚠️ **nieużywalne** – uprawnienia `*_VIEW_ALL` nie istnieją w `Permission` (sekcja 4) | `security/access/ResourceAccessService` |
 | Kontrakt JWT: `iss=crm-auth`, `aud=crm-api`, `sub`=id pracownika, `kid` | ✅ uzgodnione | `security/jwt/JwtProperties` |
-| Włączenie JWT | ⏳ czeka na plik klucza publicznego | `application.properties` (`crm.security.jwt.public-keys[...]`) |
+| Klucze JWT | ✅ lokalnie `secrets/jwt-*.pem` (poza repozytorium, `kid=local-dev`); ⏳ inne środowiska do skonfigurowania | `application.yml` (`crm.security.jwt.*`) |
+| Refresh token | ⏳ niezaimplementowany (`LoginResponse.refreshToken` = `null`) | sekcja 6 |
 | Nazwy claimów `roles` / `permissions` | ⚠️ **robocze** – do potwierdzenia | `security/jwt/JwtProperties` |
 | Uprawnienia „widok wszystkiego” (`PROJECT_VIEW_ALL`, `TASK_VIEW_ALL`, `CLIENT_VIEW_ALL`, `DESIGNER_VIEW_ALL`) | ❌ **brak w enumie `Permission`** – tylko domyślne nazwy w konfiguracji | `security/access/ResourceAccessProperties` |
 | Sprawdzanie przypisań w bazie | ⚠️ **tymczasowe, zawsze odmawia** | `security/access/NotImplementedResourceAssignmentLookup` |
@@ -35,11 +38,17 @@ config/
 enums/
   Permission              – lista wszystkich uprawnień
   EmployeeRole            – role pracowników i przypisane im zestawy uprawnień
+service/
+  CustomUserDetailsService – ładowanie użytkownika po username (logowanie)
 entity/
   CustomUserDetails       – rola + uprawnienia pracownika → GrantedAuthority przy logowaniu
 security/
   authority/AuthorityMapper           – String → GrantedAuthority (role z ROLE_, uprawnienia bez prefiksu)
+  authority/AuthController            – POST /auth/login
+  authority/AuthService               – budowa claims i podpisanie access tokenu
   jwt/JwtProperties                   – kontrakt JWT (iss, aud, klucze publiczne per kid, nazwy claimów)
+  jwt/JwtSigningProperties            – klucz prywatny/publiczny i kid do podpisywania (crm.security.jwt.signing.*)
+  jwt/JwtSigningConfig                – JwtEncoder (RS256)
   jwt/JwtSecurityConfig               – JwtDecoder (RS256, kid, walidatory) + JwtAuthenticationConverter
   jwt/JwtAuthoritiesConverter         – claims → authorities
   user/CurrentUserIdResolver          – id pracownika (Long) z claimu sub
@@ -66,11 +75,11 @@ security/
 
 ### CORS (`CorsConfig`)
 
-Konfiguracja w `application.properties` (`crm.security.cors.*`):
+Konfiguracja w `application.yml` (`crm.security.cors.*`):
 
 | Klucz | Domyślnie |
 |---|---|
-| `allowed-origins` | `http://localhost:5173` (z `application.properties`); brak wartości = żaden origin; `*` niedozwolone |
+| `allowed-origins` | `http://localhost:5173` (z `application.yml`, nadpisywalne zmienną `CORS_ALLOWED_ORIGINS`); brak wartości = żaden origin; `*` niedozwolone |
 | `allowed-methods` | `GET, POST, PUT, PATCH, DELETE, OPTIONS` |
 | `allowed-headers` | `Authorization, Content-Type, Accept` |
 | `exposed-headers` | `Location` |
@@ -79,7 +88,7 @@ Konfiguracja w `application.properties` (`crm.security.cors.*`):
 - `/api/**` – **bez** credentials (token w nagłówku).
 - `/auth/**` – **z** credentials, bo przeglądarka musi wysłać/odebrać cookie z refresh tokenem. Frontend wywołuje te endpointy z `credentials: 'include'`, a pozostałe API bez tego.
 
-Adres produkcyjny frontendu ustawiamy np. zmienną środowiskową `CRM_SECURITY_CORS_ALLOWED_ORIGINS`.
+Adres produkcyjny frontendu ustawiamy zmienną środowiskową `CORS_ALLOWED_ORIGINS`.
 
 ---
 
@@ -166,7 +175,12 @@ Do tego czasu ograniczenia „tylko moje rekordy” realizować w serwisie / zap
 
 ---
 
-## 5. JWT RS256 – kontrakt i weryfikacja
+## 5. JWT RS256 – kontrakt, wystawianie i weryfikacja
+
+Backend sam wystawia i sam weryfikuje access tokeny:
+
+- **Wystawianie** – `POST /auth/login` (`AuthController`) uwierzytelnia login i hasło przez `AuthenticationManager` (`DaoAuthenticationProvider` + `CustomUserDetailsService`, BCrypt), a `AuthService` buduje claims i podpisuje token beanem `JwtEncoder` z `JwtSigningConfig` (klucz prywatny RSA, `kid` z `crm.security.jwt.signing.key-id`). Odpowiedź: `LoginResponse(accessToken, refreshToken, tokenType="Bearer")` – `refreshToken` jest na razie zawsze `null` (sekcja 6).
+- **Weryfikacja** – `JwtSecurityConfig` tworzy `JwtDecoder` z kluczy publicznych (`crm.security.jwt.public-keys`), a `SecurityConfig` włącza Resource Server dla każdego żądania z nagłówkiem `Authorization: Bearer ...`.
 
 ### Uzgodniony kontrakt
 
@@ -200,26 +214,58 @@ Przykładowy payload:
 
 ### Klucze i rotacja
 
-- Ten moduł zna **wyłącznie klucze publiczne** i tylko weryfikuje tokeny. Podpisywanie (klucz prywatny) należy do modułu logowania i powinno być w osobnym pakiecie/klasie. Klucz prywatny wczytywany ze zmiennej środowiskowej / secretu, **nigdy z repozytorium**.
-- Konfiguracja kluczy publicznych (PEM `-----BEGIN PUBLIC KEY-----`), mapowanych po `kid`:
-  ```properties
-  crm.security.jwt.public-keys[2026-11]=file:${CRM_JWT_PUBLIC_KEY_PATH}
+Konfiguracja w `application.yml` (`crm.security.jwt.*`) – dwa niezależne zestawy:
+
+| Klucz | Do czego | Klasa |
+|---|---|---|
+| `signing.private-key` | klucz prywatny RSA (PEM PKCS#8, `-----BEGIN PRIVATE KEY-----`) – podpisywanie | `JwtSigningProperties` → `JwtSigningConfig` |
+| `signing.public-key` | klucz publiczny z tej samej pary (PEM X.509) | `JwtSigningProperties` → `JwtSigningConfig` |
+| `signing.key-id` | `kid` wpisywany do nagłówka wystawianych tokenów | `JwtSigningProperties` |
+| `public-keys.<kid>` | klucze publiczne akceptowane przy weryfikacji, mapowane po `kid` | `JwtProperties` → `JwtSecurityConfig` |
+
+Lokalnie (`application.yml`):
+
+```yaml
+crm:
+  security:
+    jwt:
+      public-keys:
+        local-dev: file:./secrets/jwt-public.pem
+      signing:
+        private-key: file:./secrets/jwt-private.pem
+        public-key: file:./secrets/jwt-public.pem
+        key-id: local-dev
+```
+
+- **`signing.key-id` musi mieć odpowiadający wpis w `public-keys`** z tym samym kluczem publicznym – inaczej tokeny wystawione przez `/auth/login` zostaną odrzucone przy weryfikacji (`401`).
+- Katalog `secrets/` jest w `.gitignore` – każdy generuje parę kluczy lokalnie, np.:
+  ```bash
+  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out secrets/jwt-private.pem
+  openssl rsa -in secrets/jwt-private.pem -pubout -out secrets/jwt-public.pem
   ```
-- **Rotacja**: dodajemy nowy klucz obok starego, moduł logowania zaczyna podpisywać nowym `kid`, a po wygaśnięciu starych tokenów (≥ 45 min) stary wpis można usunąć:
-  ```properties
-  crm.security.jwt.public-keys[2026-11]=file:/run/secrets/jwt-2026-11.pub.pem
-  crm.security.jwt.public-keys[2027-02]=file:/run/secrets/jwt-2027-02.pub.pem
+  Na innych środowiskach ścieżki ustawiać zmiennymi środowiskowymi / secretami. Klucza prywatnego **nigdy nie commitować**.
+- Klucze `signing.*` są wymagane (`@NotNull` / `@NotBlank`), a brak lub nieczytelny plik klucza (podpisującego lub publicznego) → aplikacja nie wystartuje (błąd konfiguracji jest widoczny od razu).
+- **Rotacja**: dodajemy nowy klucz publiczny do `public-keys` obok starego, przestawiamy `signing.*` na nową parę i nowy `key-id`, a po wygaśnięciu starych tokenów (≥ 45 min) usuwamy stary wpis z `public-keys`:
+  ```yaml
+  public-keys:
+    "[2026-11]": file:/run/secrets/jwt-2026-11.pub.pem
+    "[2027-02]": file:/run/secrets/jwt-2027-02.pub.pem
+  signing:
+    private-key: file:/run/secrets/jwt-2027-02.pem
+    public-key: file:/run/secrets/jwt-2027-02.pub.pem
+    key-id: "2027-02"
   ```
-  Nawiasy `[...]` w nazwie są potrzebne, aby `kid` z myślnikami/kropkami został zachowany dosłownie.
-- Brak lub nieczytelny plik klucza → aplikacja nie wystartuje (błąd konfiguracji jest widoczny od razu).
+  Klucze map w `"[...]"` są zachowywane dosłownie (bez nawiasów Spring usuwa np. kropki z `kid`).
 
 ---
 
-## 6. Refresh token (dla modułu logowania)
+## 6. Refresh token (do zaimplementowania)
+
+Na razie nie istnieje: `/auth/login` zwraca tylko access token (`refreshToken` = `null`), nie ma endpointów `/auth/refresh` ani `/auth/logout`. Po wygaśnięciu access tokenu (45 min) trzeba zalogować się ponownie.
 
 Uzgodnione: refresh token ważny **30 dni**, trzymany w cookie `HttpOnly; Secure; SameSite=Strict`, w bazie tylko jego **hash**.
 
-Wymagania i zalecenia po stronie modułu logowania:
+Wymagania i zalecenia dla implementacji:
 
 - Cookie: `HttpOnly; Secure; SameSite=Strict; Path=/auth` (wtedy cookie leci tylko do endpointów `/auth/**`, nie do całego API). Przeglądarki traktują `http://localhost` jako bezpieczny kontekst, więc `Secure` działa też lokalnie.
 - Hash: refresh token to losowa wartość o wysokiej entropii (np. 32 bajty z `SecureRandom`), więc wystarczy SHA-256 – BCrypt nie jest potrzebny.
@@ -227,7 +273,7 @@ Wymagania i zalecenia po stronie modułu logowania:
 - `SameSite=Strict` działa tylko, gdy frontend i API są w **tej samej witrynie** (ta sama domena rejestrowalna, np. `app.firma.pl` i `api.firma.pl`; porty się nie liczą, więc `localhost:5173` + `localhost:8080` jest OK). Przy różnych domenach cookie nie zostanie wysłane – do uwzględnienia przy wyborze adresu produkcyjnego.
 - Ochrona CSRF endpointów `/auth/refresh` / `/auth/logout` (Spring CSRF jest wyłączony): `SameSite=Strict` + CORS z listą originów + wymaganie `Content-Type: application/json` (wymusza preflight). Opcjonalnie dodatkowo sprawdzać nagłówek `Origin` w tych endpointach.
 - Endpoint odświeżania musi być publiczny z punktu widzenia filtra Bearer (access token może już wygasnąć) – dopisać go do `PUBLIC_ENDPOINTS` w `SecurityConfig`. Frontend nie powinien wysyłać nagłówka `Authorization` do endpointów publicznych (niepoprawny/wygasły token = `401`).
-- Do haszowania haseł użytkowników użyć beana `PasswordEncoder` (BCrypt); do budowania authorities – `AuthorityMapper.toAuthorities(roles, permissions)`.
+- Nowy access token przy odświeżaniu wystawiać tak jak przy logowaniu (`AuthService`, aktualna rola pracownika z bazy).
 
 ---
 
@@ -247,8 +293,8 @@ Wymagania i zalecenia po stronie modułu logowania:
 ### Z logowaniem (TODO(JWT) / TODO(LOGIN))
 
 1. **`JwtProperties`** – potwierdzić nazwy claimów `roles` / `permissions`.
-2. **`application.properties`** – ustawić `crm.security.jwt.public-keys[<kid>]` dla każdego środowiska.
-3. **`SecurityConfig`** – dopisać kolejne publiczne endpointy `/auth/...` do `PUBLIC_ENDPOINTS`; po skonfigurowaniu kluczy we wszystkich środowiskach można usunąć gałąź „brak JwtDecoder”.
+2. **Klucze na środowiskach** – ustawić `crm.security.jwt.signing.*` i pasujący wpis `crm.security.jwt.public-keys.<kid>` dla każdego środowiska innego niż lokalne (sekcja 5).
+3. **Refresh token** – zaimplementować wg sekcji 6 i dopisać `/auth/refresh` (oraz ew. `/auth/logout`) do `PUBLIC_ENDPOINTS` w `SecurityConfig`. Gałąź „brak JwtDecoder” w `SecurityConfig` można usunąć, gdy `public-keys` będzie ustawione na wszystkich środowiskach.
 4. **`CurrentUserIdResolver`** – obsłużyć inne typy `Authentication`, jeżeli powstaną.
 
 ---
@@ -264,9 +310,10 @@ Wymagania i zalecenia po stronie modułu logowania:
 
 ## 9. Znane ograniczenia
 
-- Bez skonfigurowanego klucza publicznego wszystkie niepubliczne endpointy zwracają `401` (stan zamierzony).
+- Bez wpisu w `public-keys` wszystkie niepubliczne endpointy zwracają `401` (stan zamierzony), także dla tokenów wystawionych przez `/auth/login`.
+- Brak refresh tokenu – sesja kończy się po ~45 min.
 - Kontrola dostępu do rekordów (`@resourceAccess.canAccess*`) odmawia obecnie **wszystkim**, także OWNER: uprawnienia `*_VIEW_ALL` nie istnieją w `Permission`, a `ResourceAssignmentLookup` nie ma implementacji.
 - Uprawnienia w JWT są aktualne na moment wystawienia tokenu (do ~45 min opóźnienia po zmianie roli pracownika). Natychmiastowe odebranie dostępu wymagałoby sprawdzania uprawnień w bazie per żądanie.
-- Klucze publiczne są wczytywane przy starcie – dodanie nowego klucza wymaga restartu (docelowo można przejść na endpoint JWKS).
+- Klucze (podpisujący i publiczne) są wczytywane przy starcie – rotacja wymaga restartu (docelowo można przejść na endpoint JWKS).
 - Testy weryfikacji JWT używają efemerycznych kluczy RSA generowanych w pamięci przy każdym uruchomieniu (żaden klucz nie jest w repozytorium).
 - Brak rate limitingu, audytu i blokady kont – poza zakresem tego etapu.
