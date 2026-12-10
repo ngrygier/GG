@@ -2,7 +2,10 @@ package pl.gg.crm.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -15,6 +18,8 @@ import lombok.Setter;
 @Table(name = "designers")
 public class Designer {
     @Id
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "designers_id_gen")
+    @SequenceGenerator(name = "designers_id_gen", sequenceName = "designers_designer_id_seq", allocationSize = 1)
     @Column(name = "designer_id", nullable = false)
     private Integer id;
 

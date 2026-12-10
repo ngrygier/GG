@@ -1,0 +1,179 @@
+package pl.gg.crm.service;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
+import pl.gg.crm.dto.designer.DesignerCreateRequestDTO;
+import pl.gg.crm.dto.designer.DesignerResponseDTO;
+import pl.gg.crm.dto.designer.DesignerUpdateRequestDTO;
+import pl.gg.crm.entity.Designer;
+import pl.gg.crm.exception.BusinessRuleViolationException;
+import pl.gg.crm.exception.InvalidRequestException;
+import pl.gg.crm.exception.ResourceNotFoundException;
+import pl.gg.crm.mapper.DesignerMapper;
+import pl.gg.crm.repository.DesignerRepository;
+import pl.gg.crm.validation.PhoneNumbers;
+
+import java.util.List;
+
+/**
+ * Logika modułu projektantów: CRUD oraz wyszukiwanie i filtrowanie z {@link DesignerRepository}.
+ * Uprawnienia ({@code DESIGNER_*}) i walidacja argumentów są sprawdzane tutaj, jak w {@link ClientService}.
+ *
+ * <p>Wyszukiwanie po fragmencie tekstu ignoruje wielkość liter. Telefony są zapisywane bez separatorów,
+ * więc fragment numeru podany do wyszukiwania jest normalizowany tak samo.
+ */
+@Service
+@Validated
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class DesignerService {
+
+    static final String RESOURCE = "Designer";
+
+    private final DesignerRepository designerRepository;
+    private final DesignerMapper designerMapper;
+
+    // ---------- CRUD ----------
+
+    @PreAuthorize("hasAuthority('DESIGNER_CREATE')")
+    @Transactional
+    public DesignerResponseDTO create(@NotNull @Valid DesignerCreateRequestDTO request) {
+        Designer designer = designerMapper.toEntity(request);
+        return designerMapper.toResponse(designerRepository.save(designer));
+    }
+
+    @PreAuthorize("hasAuthority('DESIGNER_READ')")
+    public DesignerResponseDTO getById(Integer id) {
+        return designerMapper.toResponse(findOrThrow(id));
+    }
+
+    /** Wszyscy projektanci posortowani po nazwisku i imieniu. */
+    @PreAuthorize("hasAuthority('DESIGNER_READ')")
+    public List<DesignerResponseDTO> getAll() {
+        return toResponses(designerRepository.findAll(Sort.by("lastName", "firstName", "id")));
+    }
+
+    @PreAuthorize("hasAuthority('DESIGNER_UPDATE')")
+    @Transactional
+    public DesignerResponseDTO update(Integer id, @NotNull @Valid DesignerUpdateRequestDTO request) {
+        Designer designer = findOrThrow(id);
+        designerMapper.applyUpdate(designer, request);
+        return designerMapper.toResponse(designer);
+    }
+
+    /** Projektant z prowizjami nie jest usuwany (409) - prowizje są historią rozliczeń. */
+    @PreAuthorize("hasAuthority('DESIGNER_DELETE')")
+    @Transactional
+    public void delete(Integer id) {
+        Designer designer = findOrThrow(id);
+        if (designerRepository.hasCommissions(id)) {
+            throw new BusinessRuleViolationException(
+                    RESOURCE + " " + id + " cannot be deleted because it has related designer commissions");
+        }
+        designerRepository.delete(designer);
+        // Flush tutaj: równolegle dodana prowizja da DataIntegrityViolationException (-> 409) w tej metodzie.
+        designerRepository.flush();
+    }
+
+    // ---------- Wyszukiwanie ----------
+
+    @PreAuthorize("hasAuthority('DESIGNER_READ')")
+    public List<DesignerResponseDTO> searchByFirstName(String firstName) {
+        return toResponses(designerRepository.findByFirstNameContainingIgnoreCase(requireText(firstName, "firstName")));
+    }
+
+    @PreAuthorize("hasAuthority('DESIGNER_READ')")
+    public List<DesignerResponseDTO> searchByLastName(String lastName) {
+        return toResponses(designerRepository.findByLastNameContainingIgnoreCase(requireText(lastName, "lastName")));
+    }
+
+    @PreAuthorize("hasAuthority('DESIGNER_READ')")
+    public List<DesignerResponseDTO> searchByFullName(String firstName, String lastName) {
+        return toResponses(designerRepository.findByFirstNameContainingIgnoreCaseAndLastNameContainingIgnoreCase(
+                requireText(firstName, "firstName"), requireText(lastName, "lastName")));
+    }
+
+    @PreAuthorize("hasAuthority('DESIGNER_READ')")
+    public List<DesignerResponseDTO> searchByEmail(String email) {
+        return toResponses(designerRepository.findByEmailContainingIgnoreCase(requireText(email, "email")));
+    }
+
+    @PreAuthorize("hasAuthority('DESIGNER_READ')")
+    public List<DesignerResponseDTO> searchByPhoneNumber(String phoneNumber) {
+        return toResponses(designerRepository.findByPhoneNumberContaining(
+                normalizePhoneFragment(requireText(phoneNumber, "phoneNumber"))));
+    }
+
+    /** Wyszukiwanie tekstowe po imieniu, nazwisku, emailu lub telefonie naraz. */
+    @PreAuthorize("hasAuthority('DESIGNER_READ')")
+    public List<DesignerResponseDTO> search(String phrase) {
+        return toResponses(designerRepository.search(requireText(phrase, "phrase")));
+    }
+
+    // ---------- Filtrowanie ----------
+
+    /** Filtry łączone AND; puste parametry są pomijane, a bez żadnego filtra zwracani są wszyscy. */
+    @PreAuthorize("hasAuthority('DESIGNER_READ')")
+    public List<DesignerResponseDTO> filter(String firstName, String lastName, String email, String phoneNumber) {
+        String phone = trimToNull(phoneNumber);
+        return toResponses(designerRepository.filter(
+                trimToNull(firstName),
+                trimToNull(lastName),
+                trimToNull(email),
+                phone == null ? null : normalizePhoneFragment(phone)));
+    }
+
+    /** Projektanci, którzy mają prowizję u danego klienta. */
+    @PreAuthorize("hasAuthority('DESIGNER_READ')")
+    public List<DesignerResponseDTO> findByCommissionClient(@NotNull Integer clientId) {
+        return toResponses(designerRepository.findByCommissionClientId(clientId));
+    }
+
+    /** Projektanci, którzy mają prowizję o danym statusie (bez rozróżniania wielkości liter). */
+    @PreAuthorize("hasAuthority('DESIGNER_READ')")
+    public List<DesignerResponseDTO> findByCommissionStatus(String status) {
+        return toResponses(designerRepository.findByCommissionStatus(requireText(status, "status")));
+    }
+
+    // ---------- Pomocnicze ----------
+
+    private Designer findOrThrow(Integer id) {
+        return designerRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(RESOURCE, id));
+    }
+
+    private List<DesignerResponseDTO> toResponses(List<Designer> designers) {
+        return designers.stream().map(designerMapper::toResponse).toList();
+    }
+
+    /** Fragment numeru bez separatorów, jak zapisane numery ({@code "600 123"} -> {@code "600123"}). */
+    private static String normalizePhoneFragment(String phoneNumber) {
+        String normalized = PhoneNumbers.normalize(phoneNumber);
+        if (normalized.isEmpty() || "+".equals(normalized)) {
+            throw new InvalidRequestException("phoneNumber must contain digits");
+        }
+        return normalized;
+    }
+
+    private static String requireText(String value, String name) {
+        String trimmed = trimToNull(value);
+        if (trimmed == null) {
+            throw new InvalidRequestException(name + " must not be blank");
+        }
+        return trimmed;
+    }
+
+    private static String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+}
