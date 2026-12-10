@@ -17,11 +17,12 @@ Dokument opisuje fundament bezpieczeństwa backendu: co jest gotowe, co jest tym
 | Mapowanie ról/uprawnień (String) → `GrantedAuthority` | ✅ gotowe | `security/authority/AuthorityMapper` |
 | Weryfikacja JWT RS256: wiele kluczy publicznych po `kid`, `iss`, `aud`, `exp`, `sub` | ✅ gotowe | `security/jwt/JwtSecurityConfig` |
 | Mapowanie claims → `GrantedAuthority`, `JwtAuthenticationConverter` | ✅ gotowe | `security/jwt/JwtAuthoritiesConverter`, `security/jwt/JwtSecurityConfig` |
-| Reguły dostępu do rekordów (uprawnienie „widok wszystkiego” LUB przypisanie), id typu `Long` | ✅ gotowe | `security/access/ResourceAccessService` |
+| Role i uprawnienia jako enumy (`EmployeeRole` → zestaw `Permission`) | ✅ gotowe | `enums/EmployeeRole`, `enums/Permission` |
+| Reguły dostępu do rekordów (uprawnienie „widok wszystkiego” LUB przypisanie), id typu `Long` | ⚠️ **nieużywalne** – uprawnienia `*_VIEW_ALL` nie istnieją w `Permission` (sekcja 4) | `security/access/ResourceAccessService` |
 | Kontrakt JWT: `iss=crm-auth`, `aud=crm-api`, `sub`=id pracownika, `kid` | ✅ uzgodnione | `security/jwt/JwtProperties` |
 | Włączenie JWT | ⏳ czeka na plik klucza publicznego | `application.properties` (`crm.security.jwt.public-keys[...]`) |
 | Nazwy claimów `roles` / `permissions` | ⚠️ **robocze** – do potwierdzenia | `security/jwt/JwtProperties` |
-| Nazwy uprawnień „widok wszystkiego” (`PROJECT_VIEW_ALL`, `CLIENT_VIEW_ALL`, `DESIGNER_VIEW_ALL`) | ⚠️ **propozycja** (tylko `TASK_VIEW_ALL` jest na liście) | `security/access/ResourceAccessProperties` |
+| Uprawnienia „widok wszystkiego” (`PROJECT_VIEW_ALL`, `TASK_VIEW_ALL`, `CLIENT_VIEW_ALL`, `DESIGNER_VIEW_ALL`) | ❌ **brak w enumie `Permission`** – tylko domyślne nazwy w konfiguracji | `security/access/ResourceAccessProperties` |
 | Sprawdzanie przypisań w bazie | ⚠️ **tymczasowe, zawsze odmawia** | `security/access/NotImplementedResourceAssignmentLookup` |
 | `CrmApplicationTests` bez DataSource/JPA | ⚠️ tymczasowe – docelowo Testcontainers | `src/test/.../CrmApplicationTests` |
 
@@ -31,6 +32,11 @@ Pakiety (wszystkie w `pl.gg.crm`):
 config/
   SecurityConfig          – łańcuch filtrów, PasswordEncoder, punkt włączenia JWT
   CorsConfig, CorsProperties
+enums/
+  Permission              – lista wszystkich uprawnień
+  EmployeeRole            – role pracowników i przypisane im zestawy uprawnień
+entity/
+  CustomUserDetails       – rola + uprawnienia pracownika → GrantedAuthority przy logowaniu
 security/
   authority/AuthorityMapper           – String → GrantedAuthority (role z ROLE_, uprawnienia bez prefiksu)
   jwt/JwtProperties                   – kontrakt JWT (iss, aud, klucze publiczne per kid, nazwy claimów)
@@ -79,27 +85,41 @@ Adres produkcyjny frontendu ustawiamy np. zmienną środowiskową `CRM_SECURITY_
 
 ## 3. Model ról i uprawnień (RBAC)
 
-- Role (`OWNER`, `OFFICE_WORKER`, `PROJECT_WORKER`), uprawnienia (`CLIENT_VIEW`, `TASK_VIEW_ALL`, …) i ich przypisania **są przechowywane w PostgreSQL** – to jedyne źródło prawdy. W kodzie nie ma enumów ani listy dozwolonych nazw; nowe uprawnienie dodane w bazie działa od razu.
-- Moduł logowania przy wystawianiu access tokenu odczytuje role i uprawnienia użytkownika z bazy i umieszcza je w tokenie. Backend nie odpytuje bazy o uprawnienia przy każdym żądaniu – zmiana uprawnień zadziała najpóźniej po wygaśnięciu access tokenu (ok. 45 min) lub po jego odświeżeniu.
-- `AuthorityMapper` to jedyne miejsce zamiany nazw na `GrantedAuthority`:
+- Role i uprawnienia są zdefiniowane **w kodzie jako enumy** – to jedyne źródło prawdy:
+  - `enums/Permission` – lista wszystkich uprawnień,
+  - `enums/EmployeeRole` – role pracowników; każda rola ma stały zestaw uprawnień (`getPermissions()`).
+- W bazie przechowywana jest tylko rola pracownika (`Employee.position` typu `EmployeeRole`). Nowe uprawnienie lub zmiana zestawu uprawnień roli wymaga zmiany w kodzie i wdrożenia.
+- Przy logowaniu `CustomUserDetails` zamienia rolę na `ROLE_<ROLA>` i dodaje wszystkie uprawnienia roli (nazwy z `Permission`, bez prefiksu). `AuthService` umieszcza je w access tokenie (claimy `roles` / `permissions`), a `JwtAuthoritiesConverter` + `AuthorityMapper` odtwarzają z nich `GrantedAuthority` przy każdym żądaniu. Backend nie odpytuje bazy o uprawnienia per żądanie – zmiana roli zadziała najpóźniej po wygaśnięciu access tokenu (ok. 45 min).
+- `AuthorityMapper` (używany przy odczycie JWT):
   - rola `OWNER` → `ROLE_OWNER` (do `hasRole('OWNER')`),
   - uprawnienie `CLIENT_CREATE` → `CLIENT_CREATE` (do `hasAuthority('CLIENT_CREATE')`),
   - uprawnienie z prefiksem `ROLE_` jest odrzucane – uprawnienie nie może „udawać” roli,
   - puste nazwy są pomijane.
-- **Zalecenie: autoryzujemy po uprawnieniach, nie po rolach.** `hasRole(...)` w serwisach oznacza hardkodowanie reguł biznesowych.
+- **Zalecenie: autoryzujemy po uprawnieniach, nie po rolach.** `hasRole(...)` w serwisach oznacza hardkodowanie reguł biznesowych. W `hasAuthority('...')` używać wyłącznie nazw z `Permission` – literówka lub nieistniejąca nazwa nie powoduje błędu, tylko `403` dla wszystkich (także OWNER).
 - Spring Security 7 dodaje do uwierzytelnionego tokenu authority `FACTOR_BEARER` (informacja o metodzie uwierzytelnienia) – to normalne i nie koliduje z naszymi nazwami.
 
-### Jak wymagania biznesowe przekładają się na konfigurację (w bazie, nie w kodzie)
+### Uprawnienia (`Permission`)
 
-| Wymaganie | Realizacja |
+| Moduł | Uprawnienia |
 |---|---|
-| OWNER ma pełny dostęp | OWNER ma w bazie wszystkie uprawnienia, w tym wszystkie `*_VIEW_ALL` |
-| OWNER widzi wszystkie zadania / pracowników | `TASK_VIEW_ALL`, `EMPLOYEE_VIEW` |
-| OFFICE_WORKER – klienci, projektanci, projekty, oferty, dokumenty | `CLIENT_*`, `DESIGNER_*`, `PROJECT_*`, `OFFER_*`, `DOCUMENT_*` + `CLIENT_VIEW_ALL`, `DESIGNER_VIEW_ALL`, `PROJECT_VIEW_ALL` |
-| OFFICE_WORKER – brak modułu pracowników | brak `EMPLOYEE_*` |
-| OFFICE_WORKER / PROJECT_WORKER widzą tylko swoje zadania | `TASK_VIEW` bez `TASK_VIEW_ALL` → sprawdzane przypisanie |
-| PROJECT_WORKER – klienci/projektanci tylko przez swoje projekty | `CLIENT_VIEW`, `DESIGNER_VIEW` bez `*_VIEW_ALL` → sprawdzane powiązanie przez projekt |
-| PROJECT_WORKER – kalendarz | `CALENDAR_VIEW` (`CALENDAR_EDIT`) |
+| Pracownicy | `EMPLOYEE_READ`, `EMPLOYEE_CREATE`, `EMPLOYEE_UPDATE`, `EMPLOYEE_DELETE` |
+| Klienci | `CLIENT_READ`, `CLIENT_CREATE`, `CLIENT_UPDATE`, `CLIENT_DELETE` |
+| Projekty | `PROJECT_READ`, `PROJECT_CREATE`, `PROJECT_UPDATE` |
+| Zadania | `TASK_READ`, `TASK_UPDATE` |
+| Oferty | `OFFER_READ`, `OFFER_CREATE`, `OFFER_UPDATE` |
+| Umowy | `CONTRACT_READ` |
+
+### Role (`EmployeeRole`)
+
+| Rola | Uprawnienia |
+|---|---|
+| `OWNER` | wszystkie wartości `Permission` (`Permission.values()`) |
+| `OFFICE_WORKER` | `EMPLOYEE_READ`, `CLIENT_READ`, `CLIENT_CREATE`, `CLIENT_UPDATE`, `CLIENT_DELETE`, `PROJECT_READ`, `PROJECT_CREATE`, `PROJECT_UPDATE`, `TASK_READ`, `OFFER_READ`, `OFFER_CREATE`, `OFFER_UPDATE`, `CONTRACT_READ` |
+| `PRODUCTION_WORKER` | `PROJECT_READ`, `TASK_READ`, `TASK_UPDATE` |
+
+Dodając uprawnienie do `Permission`, OWNER dostaje je automatycznie; pozostałym rolom trzeba je dopisać ręcznie w `EmployeeRole`.
+
+W `Permission` **nie ma** uprawnień „widok wszystkiego” (`*_VIEW_ALL`) ani uprawnień dla projektantów, dokumentów czy kalendarza – patrz sekcja 4.
 
 ---
 
@@ -112,21 +132,37 @@ Samo uprawnienie (moduł / operacja):
 public ClientDto create(CreateClientRequest request) { ... }
 ```
 
-Uprawnienie + dostęp do konkretnego rekordu (bean `resourceAccess` = `ResourceAccessService`):
+Tak zabezpieczone są obecnie m.in. `ClientService` / `ClientAddressService` (`CLIENT_*`) i `EmployeeController` (`EMPLOYEE_*`).
+
+### Dostęp do konkretnego rekordu (`@resourceAccess`) – ⚠️ na razie nie używać
+
+Bean `resourceAccess` (`ResourceAccessService`) udostępnia `canAccessProject`, `canAccessTask`, `canAccessClient`, `canAccessDesigner` – każda przyjmuje `Authentication` i id rekordu (`Long`).
+
+Reguła: **uwierzytelniony** ORAZ (**ma uprawnienie „widok wszystkiego”** dla zasobu LUB **`ResourceAssignmentLookup` potwierdza przypisanie**). Metody nie sprawdzają bazowego uprawnienia (`*_READ`) – trzeba je łączyć z `hasAuthority(...)`.
+
+**Obecny stan – każde wywołanie `@resourceAccess.canAccess*` zwraca `false` dla wszystkich, także dla OWNER:**
+
+- Uprawnienia „widok wszystkiego” są brane z `ResourceAccessProperties` (`crm.security.access.*`, domyślnie `PROJECT_VIEW_ALL`, `TASK_VIEW_ALL`, `CLIENT_VIEW_ALL`, `DESIGNER_VIEW_ALL`). **Żadne z nich nie istnieje w enumie `Permission`**, więc nikt ich nie ma w tokenie – nawet OWNER (`Permission.values()`).
+- `ResourceAssignmentLookup` ma tylko tymczasową implementację `NotImplementedResourceAssignmentLookup`, która zawsze odmawia.
+
+Przykład, który **nie działa** (403 dla wszystkich): `hasAuthority('CLIENT_READ') and @resourceAccess.canAccessClient(authentication, #clientId)`.
+
+Aby `@resourceAccess` zaczęło działać, trzeba:
+
+1. Dodać do `Permission` uprawnienia `*_VIEW_ALL` (albo przestawić `crm.security.access.*` na istniejące nazwy) i przypisać je odpowiednim rolom w `EmployeeRole` (OWNER dostanie je automatycznie).
+2. Zaimplementować `ResourceAssignmentLookup` (sekcja 7), żeby role bez `*_VIEW_ALL` (np. `PRODUCTION_WORKER`) widziały przypisane do siebie rekordy.
+
+Docelowy zapis po spełnieniu tych warunków:
 
 ```java
-@PreAuthorize("hasAuthority('TASK_VIEW') and @resourceAccess.canAccessTask(authentication, #taskId)")
+@PreAuthorize("hasAuthority('TASK_READ') and @resourceAccess.canAccessTask(authentication, #taskId)")
 public TaskDto getTask(Long taskId) { ... }
 
-@PreAuthorize("hasAuthority('CLIENT_VIEW') and @resourceAccess.canAccessClient(authentication, #clientId)")
+@PreAuthorize("hasAuthority('CLIENT_READ') and @resourceAccess.canAccessClient(authentication, #clientId)")
 public ClientDto getClient(Long clientId) { ... }
 ```
 
-Dostępne metody: `canAccessProject`, `canAccessTask`, `canAccessClient`, `canAccessDesigner` – każda przyjmuje `Authentication` i id rekordu (`Long`).
-
-Reguła w `ResourceAccessService`: **uwierzytelniony** ORAZ (**ma uprawnienie „widok wszystkiego”** dla zasobu LUB **`ResourceAssignmentLookup` potwierdza przypisanie**). `ResourceAccessService` nie sprawdza bazowego uprawnienia (`TASK_VIEW`) – zawsze łącz oba warunki.
-
-Listy (np. „moje zadania”) filtrujemy w zapytaniu do bazy (np. po `assigneeId` = id zalogowanego pracownika, gdy brak `TASK_VIEW_ALL`). Id pracownika daje `CurrentUserIdResolver.resolveUserId(authentication)`. `@PostFilter` na dużych kolekcjach nie jest zalecany.
+Do tego czasu ograniczenia „tylko moje rekordy” realizować w serwisie / zapytaniu do bazy. Listy (np. „moje zadania”) filtrujemy w zapytaniu (np. po `assigneeId` = id zalogowanego pracownika). Id pracownika daje `CurrentUserIdResolver.resolveUserId(authentication)`. `@PostFilter` na dużych kolekcjach nie jest zalecany.
 
 ---
 
@@ -152,7 +188,7 @@ Przykładowy payload:
   "aud": "crm-api",
   "sub": "7",
   "roles": ["OFFICE_WORKER"],
-  "permissions": ["CLIENT_VIEW", "CLIENT_CREATE", "TASK_VIEW"],
+  "permissions": ["CLIENT_READ", "CLIENT_CREATE", "TASK_READ"],
   "iat": 1700000000,
   "exp": 1700002700
 }
@@ -205,7 +241,7 @@ Wymagania i zalecenia po stronie modułu logowania:
    - `isAssignedToProject(employeeId, projectId)` – relacja pracownik ↔ projekt do ustalenia,
    - `isDesignerInAssignedProject(employeeId, designerId)` – relacja projektant ↔ projekt do ustalenia.
 2. **Usunąć `NotImplementedResourceAssignmentLookup`** – pozostawienie obu implementacji celowo kończy się błędem startu.
-3. **`ResourceAccessProperties`** – potwierdzić lub zmienić nazwy `PROJECT_VIEW_ALL`, `CLIENT_VIEW_ALL`, `DESIGNER_VIEW_ALL` i dodać je do bazy.
+3. **`*_VIEW_ALL`** – dodać uprawnienia „widok wszystkiego” do enuma `Permission` i rolom w `EmployeeRole` (albo zmienić nazwy w `ResourceAccessProperties` / `crm.security.access.*`). Bez tego `@resourceAccess.canAccess*` odmawia wszystkim (sekcja 4).
 4. **`CrmApplicationTests`** – po dodaniu Testcontainers (PostgreSQL) usunąć wykluczenia DataSource/JPA.
 
 ### Z logowaniem (TODO(JWT) / TODO(LOGIN))
@@ -220,7 +256,7 @@ Wymagania i zalecenia po stronie modułu logowania:
 ## 8. Otwarte kwestie
 
 - Nazwy claimów z rolami i uprawnieniami (`roles` / `permissions` – robocze).
-- Finalne nazwy uprawnień, w tym uprawnień „widok wszystkiego”.
+- Nazwy i przypisanie do ról uprawnień „widok wszystkiego” (`*_VIEW_ALL`) – obecnie brak w `Permission`.
 - Relacje pracownik ↔ projekt i projektant ↔ projekt.
 - Docelowy adres frontendu i API (wpływa na CORS i działanie `SameSite=Strict`).
 
@@ -229,8 +265,8 @@ Wymagania i zalecenia po stronie modułu logowania:
 ## 9. Znane ograniczenia
 
 - Bez skonfigurowanego klucza publicznego wszystkie niepubliczne endpointy zwracają `401` (stan zamierzony).
-- Kontrola dostępu do rekordów odmawia wszystkim bez uprawnienia `*_VIEW_ALL`, dopóki nie ma implementacji `ResourceAssignmentLookup`.
-- Uprawnienia w JWT są aktualne na moment wystawienia tokenu (do ~45 min opóźnienia po zmianie w bazie). Natychmiastowe odebranie dostępu wymagałoby sprawdzania uprawnień w bazie per żądanie.
+- Kontrola dostępu do rekordów (`@resourceAccess.canAccess*`) odmawia obecnie **wszystkim**, także OWNER: uprawnienia `*_VIEW_ALL` nie istnieją w `Permission`, a `ResourceAssignmentLookup` nie ma implementacji.
+- Uprawnienia w JWT są aktualne na moment wystawienia tokenu (do ~45 min opóźnienia po zmianie roli pracownika). Natychmiastowe odebranie dostępu wymagałoby sprawdzania uprawnień w bazie per żądanie.
 - Klucze publiczne są wczytywane przy starcie – dodanie nowego klucza wymaga restartu (docelowo można przejść na endpoint JWKS).
 - Testy weryfikacji JWT używają efemerycznych kluczy RSA generowanych w pamięci przy każdym uruchomieniu (żaden klucz nie jest w repozytorium).
 - Brak rate limitingu, audytu i blokady kont – poza zakresem tego etapu.
