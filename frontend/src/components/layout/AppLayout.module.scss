@@ -1,0 +1,36 @@
+@use '@/styles/abstracts' as *;
+
+.layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: $z-backdrop;
+  background-color: rgb(0 0 0 / 35%);
+
+  @include respond-from(lg) {
+    display: none;
+  }
+}
+
+.main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 $space-4 $space-6;
+
+  @include respond-from(md) {
+    padding: 0 $content-padding-x $space-8;
+  }
+}

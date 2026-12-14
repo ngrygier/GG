@@ -1,0 +1,29 @@
+@use '@/styles/abstracts' as *;
+
+.group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: $space-2;
+}
+
+.option {
+  min-height: $control-height;
+  padding: 0 $space-5;
+  border: 1px solid transparent;
+  border-radius: $radius-sm;
+  background-color: var(--color-surface-muted);
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: var(--color-text);
+  cursor: pointer;
+  transition: background-color $transition-fast;
+
+  &:hover:not(.selected) {
+    background-color: var(--color-border);
+  }
+}
+
+.selected {
+  background-color: var(--color-dark);
+  color: #ffffff;
+}

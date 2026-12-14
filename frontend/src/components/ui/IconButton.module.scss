@@ -1,0 +1,28 @@
+@use '@/styles/abstracts' as *;
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: $control-height;
+  height: $control-height;
+  padding: 0;
+  border: none;
+  border-radius: $radius-sm;
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  transition: background-color $transition-fast;
+
+  &:hover:not(:disabled, [aria-disabled='true']) {
+    background-color: var(--color-surface-hover);
+  }
+
+  &[aria-disabled='true'] {
+    cursor: default;
+  }
+}
+
+.active {
+  color: var(--color-accent-hover);
+}
