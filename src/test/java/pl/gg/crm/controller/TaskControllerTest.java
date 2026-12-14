@@ -19,11 +19,13 @@ import pl.gg.crm.dto.task.TaskRequestDTO;
 import pl.gg.crm.dto.task.TaskResponseDTO;
 import pl.gg.crm.dto.task.TaskStatusRequestDTO;
 import pl.gg.crm.dto.task.TaskSummaryResponseDTO;
+import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.security.support.SecurityTestConfig;
 import pl.gg.crm.service.TaskService;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -107,7 +109,7 @@ class TaskControllerTest {
 
     @Test
     void listPassesFiltersAndDefaultPaging() throws Exception {
-        given(taskService.filterTasks(any(), any(), any(), any())).willReturn(page(response(1)));
+        given(filterTasks()).willReturn(page(response(1)));
 
         mvc.perform(get("/api/tasks").param("q", "blat").param("completed", "false").param("employeeId", "5"))
                 .andExpect(status().isOk())
@@ -115,7 +117,8 @@ class TaskControllerTest {
                 .andExpect(jsonPath("$.totalElements").value(1));
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        verify(taskService).filterTasks(eq("blat"), eq(false), eq(5), pageable.capture());
+        verify(taskService).filterTasks(eq("blat"), eq(false), eq(5), eq(null), eq(null), eq(null), eq(null), eq(null),
+                pageable.capture());
         assertThat(pageable.getValue().getPageNumber()).isZero();
         assertThat(pageable.getValue().getPageSize()).isEqualTo(10);
         assertThat(pageable.getValue().getSort()).isEqualTo(TaskService.DEFAULT_SORT);
@@ -123,13 +126,14 @@ class TaskControllerTest {
 
     @Test
     void listAcceptsWhitelistedSort() throws Exception {
-        given(taskService.filterTasks(any(), any(), any(), any())).willReturn(page());
+        given(filterTasks()).willReturn(page());
 
         mvc.perform(get("/api/tasks").param("sort", "name,desc").param("page", "2").param("size", "20"))
                 .andExpect(status().isOk());
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        verify(taskService).filterTasks(eq(null), eq(null), eq(null), pageable.capture());
+        verify(taskService).filterTasks(eq(null), eq(null), eq(null), eq(null), eq(null), eq(null), eq(null), eq(null),
+                pageable.capture());
         assertThat(pageable.getValue().getSort()).isEqualTo(Sort.by(Sort.Direction.DESC, "name").and(Sort.by("id")));
         assertThat(pageable.getValue().getPageNumber()).isEqualTo(2);
     }
@@ -150,8 +154,67 @@ class TaskControllerTest {
     }
 
     @Test
+    void listPassesProjectAndDateFilters() throws Exception {
+        given(filterTasks()).willReturn(page());
+
+        mvc.perform(get("/api/tasks").param("projectId", "3")
+                        .param("deadlineFrom", "2026-12-01").param("deadlineTo", "2026-12-31")
+                        .param("createdFrom", "2026-11-01").param("createdTo", "2026-11-30"))
+                .andExpect(status().isOk());
+
+        verify(taskService).filterTasks(eq(null), eq(null), eq(null), eq(3),
+                eq(LocalDate.of(2026, 12, 1)), eq(LocalDate.of(2026, 12, 31)),
+                eq(LocalDate.of(2026, 11, 1)), eq(LocalDate.of(2026, 11, 30)), any(Pageable.class));
+    }
+
+    @Test
+    void listRejectsMalformedFilters() throws Exception {
+        mvc.perform(get("/api/tasks").param("deadlineFrom", "yesterday")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/tasks").param("createdTo", "2026-12-01T10:00:00Z")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/tasks").param("projectId", "abc")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/tasks/my").param("deadlineTo", "31.12.2026")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/tasks/summary").param("createdFrom", "x")).andExpect(status().isBadRequest());
+        verifyNoInteractions(taskService);
+    }
+
+    @Test
+    void emptyDateFiltersFromFormAreAccepted() throws Exception {
+        given(filterTasks()).willReturn(page());
+
+        mvc.perform(get("/api/tasks").param("deadlineFrom", "").param("projectId", "")).andExpect(status().isOk());
+
+        verify(taskService).filterTasks(eq(null), eq(null), eq(null), eq(null), eq(null), eq(null), eq(null), eq(null),
+                any(Pageable.class));
+    }
+
+    @Test
+    void invalidDateRangeFromServiceIsBadRequest() throws Exception {
+        given(filterTasks()).willThrow(new InvalidRequestException("deadlineFrom must not be after deadlineTo"));
+
+        mvc.perform(get("/api/tasks").param("deadlineFrom", "2026-12-31").param("deadlineTo", "2026-12-01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("deadlineFrom must not be after deadlineTo"));
+    }
+
+    @Test
+    void summaryPassesSameFiltersAsList() throws Exception {
+        given(taskService.getSummary(any(), any(), any(), any(), any(), any(), any()))
+                .willReturn(new TaskSummaryResponseDTO(3, 2, 1));
+
+        mvc.perform(get("/api/tasks/summary").param("q", "blat").param("employeeId", "5").param("projectId", "3")
+                        .param("deadlineFrom", "2026-12-01").param("deadlineTo", "2026-12-31")
+                        .param("createdFrom", "2026-11-01").param("createdTo", "2026-11-30"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(3));
+
+        verify(taskService).getSummary("blat", 5, 3, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31),
+                LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30));
+    }
+
+    @Test
     void summaryReturnsCounts() throws Exception {
-        given(taskService.getSummary(null, 5)).willReturn(new TaskSummaryResponseDTO(12, 8, 4));
+        given(taskService.getSummary(null, 5, null, null, null, null, null))
+                .willReturn(new TaskSummaryResponseDTO(12, 8, 4));
 
         mvc.perform(get("/api/tasks/summary").param("employeeId", "5"))
                 .andExpect(status().isOk())
@@ -204,13 +267,28 @@ class TaskControllerTest {
 
     @Test
     void myTasksDoNotTakeEmployeeFromRequest() throws Exception {
-        given(taskService.filterMyTasks(any(), any(), any())).willReturn(page(response(1)));
+        given(filterMyTasks()).willReturn(page(response(1)));
 
         mvc.perform(get("/api/tasks/my").param("completed", "false").param("employeeId", "99"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].id").value(1));
 
-        verify(taskService).filterMyTasks(eq(null), eq(false), any(Pageable.class));
+        verify(taskService).filterMyTasks(eq(null), eq(false), eq(null), eq(null), eq(null), eq(null), eq(null),
+                any(Pageable.class));
+    }
+
+    @Test
+    void myTasksPassProjectAndDateFilters() throws Exception {
+        given(filterMyTasks()).willReturn(page());
+
+        mvc.perform(get("/api/tasks/my").param("projectId", "3").param("employeeId", "99")
+                        .param("deadlineFrom", "2026-12-01").param("deadlineTo", "2026-12-31")
+                        .param("createdFrom", "2026-11-01").param("createdTo", "2026-11-30"))
+                .andExpect(status().isOk());
+
+        verify(taskService).filterMyTasks(eq(null), eq(null), eq(3),
+                eq(LocalDate.of(2026, 12, 1)), eq(LocalDate.of(2026, 12, 31)),
+                eq(LocalDate.of(2026, 11, 1)), eq(LocalDate.of(2026, 11, 30)), any(Pageable.class));
     }
 
     @Test
@@ -244,6 +322,14 @@ class TaskControllerTest {
     void anonymousRequestIsRejected() throws Exception {
         mvc.perform(get("/api/tasks/my").with(anonymous())).andExpect(status().isUnauthorized());
         verifyNoInteractions(taskService);
+    }
+
+    private PageResponse<TaskResponseDTO> filterTasks() {
+        return taskService.filterTasks(any(), any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    private PageResponse<TaskResponseDTO> filterMyTasks() {
+        return taskService.filterMyTasks(any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     private static TaskResponseDTO response(int id) {

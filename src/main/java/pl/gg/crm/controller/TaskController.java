@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,6 +26,7 @@ import pl.gg.crm.dto.task.TaskSummaryResponseDTO;
 import pl.gg.crm.service.TaskService;
 
 import java.net.URI;
+import java.time.LocalDate;
 
 /**
  * Zakładka "Zadania". {@code /api/tasks/**} - widok właściciela (wszystkie zadania),
@@ -37,25 +39,39 @@ public class TaskController {
 
     private final TaskService taskService;
 
-    /** Lista z filtrami łączonymi AND, np. {@code ?q=blat&completed=false&employeeId=5}. */
+    /**
+     * Lista z filtrami łączonymi AND, np. {@code ?q=blat&completed=false&employeeId=5&projectId=3
+     * &deadlineFrom=2026-12-01&deadlineTo=2026-12-31}. Daty to całe dni (Europe/Warsaw), granice włącznie.
+     */
     @GetMapping
     public PageResponse<TaskResponseDTO> getTasks(
             @RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) Boolean completed,
             @RequestParam(required = false) Integer employeeId,
+            @RequestParam(required = false) Integer projectId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate deadlineFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate deadlineTo,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdTo,
             @RequestParam(defaultValue = PageRequests.DEFAULT_PAGE) int page,
             @RequestParam(defaultValue = PageRequests.DEFAULT_SIZE) int size,
             @RequestParam(required = false) String sort) {
         Pageable pageable = PageRequests.of(page, size, sort, TaskService.DEFAULT_SORT, TaskService.SORTABLE_FIELDS);
-        return taskService.filterTasks(q, completed, employeeId, pageable);
+        return taskService.filterTasks(q, completed, employeeId, projectId,
+                deadlineFrom, deadlineTo, createdFrom, createdTo, pageable);
     }
 
-    /** Liczba wszystkich, niezakończonych i zakończonych zadań (opcjonalnie dla nazwy i pracownika). */
+    /** Liczba wszystkich, niezakończonych i zakończonych zadań dla tych samych filtrów co lista (bez statusu). */
     @GetMapping("/summary")
     public TaskSummaryResponseDTO getSummary(
             @RequestParam(required = false) @Size(max = 100) String q,
-            @RequestParam(required = false) Integer employeeId) {
-        return taskService.getSummary(q, employeeId);
+            @RequestParam(required = false) Integer employeeId,
+            @RequestParam(required = false) Integer projectId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate deadlineFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate deadlineTo,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdTo) {
+        return taskService.getSummary(q, employeeId, projectId, deadlineFrom, deadlineTo, createdFrom, createdTo);
     }
 
     @GetMapping("/{id}")
@@ -90,16 +106,25 @@ public class TaskController {
         return ResponseEntity.noContent().build();
     }
 
-    /** Zadania zalogowanego pracownika, np. {@code ?completed=false}. Pracownika ustala serwer z tokenu. */
+    /**
+     * Zadania zalogowanego pracownika, np. {@code ?completed=false&deadlineTo=2026-12-31}. Pracownika ustala serwer
+     * z tokenu - parametru {@code employeeId} tu nie ma.
+     */
     @GetMapping("/my")
     public PageResponse<TaskResponseDTO> getMyTasks(
             @RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) Boolean completed,
+            @RequestParam(required = false) Integer projectId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate deadlineFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate deadlineTo,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdTo,
             @RequestParam(defaultValue = PageRequests.DEFAULT_PAGE) int page,
             @RequestParam(defaultValue = PageRequests.DEFAULT_SIZE) int size,
             @RequestParam(required = false) String sort) {
         Pageable pageable = PageRequests.of(page, size, sort, TaskService.DEFAULT_SORT, TaskService.SORTABLE_FIELDS);
-        return taskService.filterMyTasks(q, completed, pageable);
+        return taskService.filterMyTasks(q, completed, projectId,
+                deadlineFrom, deadlineTo, createdFrom, createdTo, pageable);
     }
 
     @GetMapping("/my/{id}")

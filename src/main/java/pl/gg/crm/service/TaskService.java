@@ -26,6 +26,7 @@ import pl.gg.crm.repository.specification.TaskSpecifications;
 import pl.gg.crm.security.user.CurrentEmployeeResolver;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -66,19 +67,28 @@ public class TaskService {
 
     /**
      * Wszystkie zadania z opcjonalnymi filtrami łączonymi AND: {@code q} - fragment nazwy, {@code completed} -
-     * status, {@code employeeId} - przypisany pracownik (widok "wszystkie zadania pracownika").
+     * status, {@code employeeId} - przypisany pracownik (widok "wszystkie zadania pracownika"), {@code projectId} -
+     * projekt, {@code deadlineFrom} / {@code deadlineTo} i {@code createdFrom} / {@code createdTo} - zakresy dat
+     * (całe dni w strefie Europe/Warsaw, obie granice włącznie). Gdy podano granicę terminu, zadania bez terminu
+     * są pomijane. Niepoprawny zakres dat daje {@link pl.gg.crm.exception.InvalidRequestException} (400).
      */
     @PreAuthorize("hasAuthority('TASK_VIEW_ALL')")
-    public PageResponse<TaskResponseDTO> filterTasks(String q, Boolean completed, Integer employeeId,
+    public PageResponse<TaskResponseDTO> filterTasks(String q, Boolean completed, Integer employeeId, Integer projectId,
+                                                     LocalDate deadlineFrom, LocalDate deadlineTo,
+                                                     LocalDate createdFrom, LocalDate createdTo,
                                                      @NotNull Pageable pageable) {
-        return PageResponse.from(taskRepository.findAll(filter(q, completed, employeeId), pageable),
-                taskMapper::toResponse);
+        Specification<Task> spec = filter(q, completed, employeeId, projectId,
+                deadlineFrom, deadlineTo, createdFrom, createdTo);
+        return PageResponse.from(taskRepository.findAll(spec, pageable), taskMapper::toResponse);
     }
 
     /** Liczba zadań dla tych samych filtrów co lista, ale bez statusu - podsumowanie pokazuje oba statusy. */
     @PreAuthorize("hasAuthority('TASK_VIEW_ALL')")
-    public TaskSummaryResponseDTO getSummary(String q, Integer employeeId) {
-        Specification<Task> spec = filter(q, null, employeeId);
+    public TaskSummaryResponseDTO getSummary(String q, Integer employeeId, Integer projectId,
+                                             LocalDate deadlineFrom, LocalDate deadlineTo,
+                                             LocalDate createdFrom, LocalDate createdTo) {
+        Specification<Task> spec = filter(q, null, employeeId, projectId,
+                deadlineFrom, deadlineTo, createdFrom, createdTo);
         long total = taskRepository.count(spec);
         long done = taskRepository.count(spec.and(TaskSpecifications.hasCompleted(true)));
         return new TaskSummaryResponseDTO(total, total - done, done);
@@ -130,12 +140,19 @@ public class TaskService {
     // Pracownik - tylko własne zadania
     // ------------------------------------------------------------------------------------------------------------
 
-    /** Zadania zalogowanego pracownika z opcjonalnymi filtrami: {@code q} - fragment nazwy, {@code completed}. */
+    /**
+     * Zadania zalogowanego pracownika z opcjonalnymi filtrami jak w {@link #filterTasks} (bez pracownika -
+     * zawsze ten z tokenu): {@code q}, {@code completed}, {@code projectId} i zakresy dat.
+     */
     @PreAuthorize("hasAuthority('TASK_READ')")
-    public PageResponse<TaskResponseDTO> filterMyTasks(String q, Boolean completed, @NotNull Pageable pageable) {
+    public PageResponse<TaskResponseDTO> filterMyTasks(String q, Boolean completed, Integer projectId,
+                                                       LocalDate deadlineFrom, LocalDate deadlineTo,
+                                                       LocalDate createdFrom, LocalDate createdTo,
+                                                       @NotNull Pageable pageable) {
         Integer employeeId = currentEmployeeResolver.currentEmployee().getId();
-        return PageResponse.from(taskRepository.findAll(filter(q, completed, employeeId), pageable),
-                taskMapper::toResponse);
+        Specification<Task> spec = filter(q, completed, employeeId, projectId,
+                deadlineFrom, deadlineTo, createdFrom, createdTo);
+        return PageResponse.from(taskRepository.findAll(spec, pageable), taskMapper::toResponse);
     }
 
     @PreAuthorize("hasAuthority('TASK_READ')")
@@ -185,7 +202,11 @@ public class TaskService {
                 .orElseThrow(() -> new ResourceNotFoundException("Project", id));
     }
 
-    private static Specification<Task> filter(String q, Boolean completed, Integer employeeId) {
+    private static Specification<Task> filter(String q, Boolean completed, Integer employeeId, Integer projectId,
+                                              LocalDate deadlineFrom, LocalDate deadlineTo,
+                                              LocalDate createdFrom, LocalDate createdTo) {
+        DayRangeValidation.validate("deadlineFrom", deadlineFrom, "deadlineTo", deadlineTo);
+        DayRangeValidation.validate("createdFrom", createdFrom, "createdTo", createdTo);
         List<Specification<Task>> specs = new ArrayList<>();
         if (q != null && !q.isBlank()) {
             specs.add(TaskSpecifications.nameContains(q));
@@ -195,6 +216,21 @@ public class TaskService {
         }
         if (employeeId != null) {
             specs.add(TaskSpecifications.assignedTo(employeeId));
+        }
+        if (projectId != null) {
+            specs.add(TaskSpecifications.inProject(projectId));
+        }
+        if (deadlineFrom != null) {
+            specs.add(TaskSpecifications.deadlineFrom(deadlineFrom));
+        }
+        if (deadlineTo != null) {
+            specs.add(TaskSpecifications.deadlineTo(deadlineTo));
+        }
+        if (createdFrom != null) {
+            specs.add(TaskSpecifications.createdFrom(createdFrom));
+        }
+        if (createdTo != null) {
+            specs.add(TaskSpecifications.createdTo(createdTo));
         }
         return Specification.allOf(specs);
     }

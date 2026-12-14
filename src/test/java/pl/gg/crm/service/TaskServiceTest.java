@@ -18,6 +18,7 @@ import pl.gg.crm.dto.task.TaskSummaryResponseDTO;
 import pl.gg.crm.entity.Employee;
 import pl.gg.crm.entity.Project;
 import pl.gg.crm.entity.Task;
+import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.mapper.TaskMapper;
 import pl.gg.crm.repository.EmployeeRepository;
@@ -26,6 +27,8 @@ import pl.gg.crm.security.user.CurrentEmployeeResolver;
 import pl.gg.crm.support.CriteriaMocks;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -39,6 +42,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class TaskServiceTest {
@@ -182,7 +186,8 @@ class TaskServiceTest {
         given(taskRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .willReturn(new PageImpl<>(List.of(task), Pageable.ofSize(10), 1));
 
-        PageResponse<TaskResponseDTO> page = service().filterTasks("pomiar", false, 5, Pageable.ofSize(10));
+        PageResponse<TaskResponseDTO> page = service().filterTasks("pomiar", false, 5, null,
+                null, null, null, null, Pageable.ofSize(10));
 
         assertThat(page.totalElements()).isEqualTo(1);
         assertThat(page.content()).singleElement().satisfies(response -> {
@@ -196,7 +201,8 @@ class TaskServiceTest {
         given(taskRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .willReturn(new PageImpl<>(List.of(task(1, null, false))));
 
-        PageResponse<TaskResponseDTO> page = service().filterTasks(null, null, null, Pageable.ofSize(10));
+        PageResponse<TaskResponseDTO> page = service().filterTasks(null, null, null, null,
+                null, null, null, null, Pageable.ofSize(10));
 
         assertThat(page.content()).singleElement().extracting(TaskResponseDTO::employee).isNull();
     }
@@ -205,7 +211,7 @@ class TaskServiceTest {
     void summaryCountsTodoAsTotalMinusDone() {
         given(taskRepository.count(any(Specification.class))).willReturn(12L, 4L);
 
-        TaskSummaryResponseDTO summary = service().getSummary(null, 5);
+        TaskSummaryResponseDTO summary = service().getSummary(null, 5, null, null, null, null, null);
 
         assertThat(summary).isEqualTo(new TaskSummaryResponseDTO(12, 8, 4));
         verify(taskRepository, times(2)).count(any(Specification.class));
@@ -215,7 +221,7 @@ class TaskServiceTest {
     void listCombinesNameStatusAndEmployeeFilters() {
         given(taskRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
 
-        service().filterTasks(" Blat_% ", false, 5, Pageable.ofSize(10));
+        service().filterTasks(" Blat_% ", false, 5, null, null, null, null, null, Pageable.ofSize(10));
 
         CriteriaMocks<Task> criteria = applyCapturedSpecification();
         verify(criteria.cb).like(criteria.lower("name"), "%blat\\_\\%%", '\\');
@@ -227,18 +233,20 @@ class TaskServiceTest {
     void listWithoutFiltersHasNoConditions() {
         given(taskRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
 
-        service().filterTasks(" ", null, null, Pageable.ofSize(10));
+        service().filterTasks(" ", null, null, null, null, null, null, null, Pageable.ofSize(10));
 
         CriteriaMocks<Task> criteria = applyCapturedSpecification();
         verify(criteria.cb, never()).like(any(), anyString(), anyChar());
         verify(criteria.cb, never()).equal(any(), any(Object.class));
+        verify(criteria.cb, never()).greaterThanOrEqualTo(any(), any(Instant.class));
+        verify(criteria.cb, never()).lessThan(any(), any(Instant.class));
     }
 
     @Test
     void listFiltersOnlyByStatus() {
         given(taskRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
 
-        service().filterTasks(null, true, null, Pageable.ofSize(10));
+        service().filterTasks(null, true, null, null, null, null, null, null, Pageable.ofSize(10));
 
         CriteriaMocks<Task> criteria = applyCapturedSpecification();
         Path<?> employeeId = criteria.path("assignedTo.id");
@@ -247,10 +255,101 @@ class TaskServiceTest {
     }
 
     @Test
+    void listFiltersByProjectAndWholeDaysInWarsaw() {
+        given(taskRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
+
+        service().filterTasks(null, null, null, 3, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31),
+                LocalDate.of(2026, 7, 1), LocalDate.of(2026, 7, 31), Pageable.ofSize(10));
+
+        CriteriaMocks<Task> criteria = applyCapturedSpecification();
+        verify(criteria.cb).equal(criteria.path("project.id"), 3);
+        // zima: UTC+1
+        verify(criteria.cb).greaterThanOrEqualTo(criteria.path("deadline"), Instant.parse("2026-11-30T23:00:00Z"));
+        verify(criteria.cb).lessThan(criteria.path("deadline"), Instant.parse("2026-12-31T23:00:00Z"));
+        // lato: UTC+2
+        verify(criteria.cb).greaterThanOrEqualTo(criteria.path("createdAt"), Instant.parse("2026-06-30T22:00:00Z"));
+        verify(criteria.cb).lessThan(criteria.path("createdAt"), Instant.parse("2026-07-31T22:00:00Z"));
+    }
+
+    @Test
+    void listAcceptsSingleDayRangeAndOneSidedBounds() {
+        given(taskRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
+
+        service().filterTasks(null, null, null, null, LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 14),
+                null, LocalDate.of(9999, 12, 31), Pageable.ofSize(10));
+
+        CriteriaMocks<Task> criteria = applyCapturedSpecification();
+        Path<?> projectId = criteria.path("project.id");
+        verify(criteria.cb).greaterThanOrEqualTo(criteria.path("deadline"), Instant.parse("2026-12-13T23:00:00Z"));
+        verify(criteria.cb).lessThan(criteria.path("deadline"), Instant.parse("2026-12-14T23:00:00Z"));
+        verify(criteria.cb).lessThan(criteria.path("createdAt"), LocalDate.of(10000, 1, 1)
+                .atStartOfDay(ZoneId.of("Europe/Warsaw")).toInstant());
+        verify(criteria.cb, never()).greaterThanOrEqualTo(eq(criteria.path("createdAt")), any(Instant.class));
+        verify(criteria.cb, never()).equal(eq(projectId), any(Object.class));
+    }
+
+    @Test
+    void listRejectsReversedDeadlineRange() {
+        assertThatThrownBy(() -> service().filterTasks(null, null, null, null,
+                LocalDate.of(2026, 12, 31), LocalDate.of(2026, 12, 1), null, null, Pageable.ofSize(10)))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("deadlineFrom must not be after deadlineTo");
+        verifyNoInteractions(taskRepository);
+    }
+
+    @Test
+    void listRejectsReversedCreatedRange() {
+        assertThatThrownBy(() -> service().filterTasks(null, null, null, null, null, null,
+                LocalDate.of(2026, 12, 2), LocalDate.of(2026, 12, 1), Pageable.ofSize(10)))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("createdFrom must not be after createdTo");
+        verifyNoInteractions(taskRepository);
+    }
+
+    @Test
+    void listRejectsDatesOutsideSupportedRange() {
+        assertThatThrownBy(() -> service().filterTasks(null, null, null, null,
+                LocalDate.of(1899, 12, 31), null, null, null, Pageable.ofSize(10)))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("deadlineFrom and deadlineTo must be between 1900-01-01 and 9999-12-31");
+        assertThatThrownBy(() -> service().filterTasks(null, null, null, null, null, null,
+                null, LocalDate.of(10000, 1, 1), Pageable.ofSize(10)))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("createdFrom and createdTo must be between 1900-01-01 and 9999-12-31");
+        verifyNoInteractions(taskRepository);
+    }
+
+    @Test
+    void summaryUsesSameProjectAndDateFiltersForBothCounts() {
+        given(taskRepository.count(any(Specification.class))).willReturn(3L, 1L);
+
+        service().getSummary(null, 5, 3, LocalDate.of(2026, 12, 1), null, null, LocalDate.of(2026, 12, 14));
+
+        ArgumentCaptor<Specification<Task>> specs = ArgumentCaptor.forClass(Specification.class);
+        verify(taskRepository, times(2)).count(specs.capture());
+        for (Specification<Task> spec : specs.getAllValues()) {
+            CriteriaMocks<Task> criteria = new CriteriaMocks<>();
+            criteria.apply(spec);
+            verify(criteria.cb).equal(criteria.path("assignedTo.id"), 5);
+            verify(criteria.cb).equal(criteria.path("project.id"), 3);
+            verify(criteria.cb).greaterThanOrEqualTo(criteria.path("deadline"), Instant.parse("2026-11-30T23:00:00Z"));
+            verify(criteria.cb).lessThan(criteria.path("createdAt"), Instant.parse("2026-12-14T23:00:00Z"));
+        }
+    }
+
+    @Test
+    void summaryRejectsReversedRange() {
+        assertThatThrownBy(() -> service().getSummary(null, null, null, null, null,
+                LocalDate.of(2026, 12, 2), LocalDate.of(2026, 12, 1)))
+                .isInstanceOf(InvalidRequestException.class);
+        verifyNoInteractions(taskRepository);
+    }
+
+    @Test
     void summaryCountsDoneWithAdditionalStatusCondition() {
         given(taskRepository.count(any(Specification.class))).willReturn(3L, 1L);
 
-        service().getSummary(null, 5);
+        service().getSummary(null, 5, null, null, null, null, null);
 
         ArgumentCaptor<Specification<Task>> specs = ArgumentCaptor.forClass(Specification.class);
         verify(taskRepository, times(2)).count(specs.capture());
@@ -272,11 +371,36 @@ class TaskServiceTest {
         given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
         given(taskRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
 
-        service().filterMyTasks("blat", null, Pageable.ofSize(10));
+        service().filterMyTasks("blat", null, null, null, null, null, null, Pageable.ofSize(10));
 
         CriteriaMocks<Task> criteria = applyCapturedSpecification();
         verify(criteria.cb).equal(criteria.path("assignedTo.id"), 5);
         verify(criteria.cb).like(criteria.lower("name"), "%blat%", '\\');
+    }
+
+    @Test
+    void myTasksWithNewFiltersStayRestrictedToCurrentEmployee() {
+        given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
+        given(taskRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
+
+        service().filterMyTasks(null, false, 3, null, LocalDate.of(2026, 12, 31),
+                LocalDate.of(2026, 12, 1), null, Pageable.ofSize(10));
+
+        CriteriaMocks<Task> criteria = applyCapturedSpecification();
+        verify(criteria.cb).equal(criteria.path("assignedTo.id"), 5);
+        verify(criteria.cb).equal(criteria.path("project.id"), 3);
+        verify(criteria.cb).equal(criteria.path("completed"), false);
+        verify(criteria.cb).lessThan(criteria.path("deadline"), Instant.parse("2026-12-31T23:00:00Z"));
+        verify(criteria.cb).greaterThanOrEqualTo(criteria.path("createdAt"), Instant.parse("2026-11-30T23:00:00Z"));
+    }
+
+    @Test
+    void myTasksRejectReversedRange() {
+        given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
+        assertThatThrownBy(() -> service().filterMyTasks(null, null, null,
+                LocalDate.of(2026, 12, 31), LocalDate.of(2026, 12, 1), null, null, Pageable.ofSize(10)))
+                .isInstanceOf(InvalidRequestException.class);
+        verifyNoInteractions(taskRepository);
     }
 
     @Test
@@ -285,7 +409,8 @@ class TaskServiceTest {
         given(taskRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .willReturn(new PageImpl<>(List.of(task(1, employee(5), false))));
 
-        PageResponse<TaskResponseDTO> page = service().filterMyTasks(null, false, Pageable.ofSize(10));
+        PageResponse<TaskResponseDTO> page = service().filterMyTasks(null, false, null,
+                null, null, null, null, Pageable.ofSize(10));
 
         assertThat(page.content()).singleElement().extracting(response -> response.employee().id()).isEqualTo(5);
         verify(currentEmployeeResolver).currentEmployee();

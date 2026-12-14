@@ -27,6 +27,7 @@ import pl.gg.crm.repository.specification.AnnouncementSpecifications;
 import pl.gg.crm.security.user.CurrentEmployeeResolver;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,19 +59,34 @@ public class AnnouncementService {
     private final CurrentEmployeeResolver currentEmployeeResolver;
 
     /**
-     * Lista ogłoszeń: {@code q} - fragment tytułu. Wygasłe tylko z {@code includeExpired=true}, które wymaga
-     * {@code ANNOUNCEMENT_UPDATE} (inaczej 403).
+     * Lista ogłoszeń z filtrami łączonymi AND: {@code q} - fragment tytułu, {@code publishedFrom} /
+     * {@code publishedTo} - data publikacji (całe dni w strefie Europe/Warsaw, granice włącznie; niepoprawny zakres
+     * daje {@link InvalidRequestException}, 400), {@code authorId} - autor. Wygasłe tylko z
+     * {@code includeExpired=true}, które wymaga {@code ANNOUNCEMENT_UPDATE} (inaczej 403); filtry nie zmieniają tej
+     * reguły, tylko zawężają wynik.
      */
     @PreAuthorize("hasAuthority('ANNOUNCEMENT_READ')")
     public PageResponse<AnnouncementResponseDTO> filterAnnouncements(String q, boolean includeExpired,
+                                                                     LocalDate publishedFrom, LocalDate publishedTo,
+                                                                     Integer authorId,
                                                                      @NotNull Pageable pageable) {
         if (includeExpired && !canManage()) {
             throw new AccessDeniedException("Only users who manage announcements can see expired ones");
         }
+        DayRangeValidation.validate("publishedFrom", publishedFrom, "publishedTo", publishedTo);
         Instant now = Instant.now();
         List<Specification<Announcement>> specs = new ArrayList<>();
         if (q != null && !q.isBlank()) {
             specs.add(AnnouncementSpecifications.titleContains(q));
+        }
+        if (publishedFrom != null) {
+            specs.add(AnnouncementSpecifications.publishedFrom(publishedFrom));
+        }
+        if (publishedTo != null) {
+            specs.add(AnnouncementSpecifications.publishedTo(publishedTo));
+        }
+        if (authorId != null) {
+            specs.add(AnnouncementSpecifications.authoredBy(authorId));
         }
         if (!includeExpired) {
             specs.add(AnnouncementSpecifications.notExpiredAt(now));
