@@ -3,6 +3,7 @@ package pl.gg.crm.controller;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -18,6 +19,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import pl.gg.crm.common.pagination.PageRequests;
 import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.employee.EmployeeCreateRequestDTO;
+import pl.gg.crm.dto.employee.EmployeeCreatedResponseDTO;
 import pl.gg.crm.dto.employee.EmployeeResponseDTO;
 import pl.gg.crm.dto.employee.EmployeeUpdateRequestDTO;
 import pl.gg.crm.enums.EmployeeRole;
@@ -55,13 +57,16 @@ public class EmployeeController {
 
     @PostMapping
     @PreAuthorize("hasAuthority('EMPLOYEE_CREATE')")
-    public ResponseEntity<EmployeeResponseDTO> createEmployee(@Valid @RequestBody EmployeeCreateRequestDTO request) {
-        EmployeeResponseDTO created = employeeService.createEmployee(request);
+    public ResponseEntity<EmployeeCreatedResponseDTO> createEmployee(@Valid @RequestBody EmployeeCreateRequestDTO request) {
+        EmployeeCreatedResponseDTO created = employeeService.createEmployee(request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
-                .buildAndExpand(created.id())
+                .buildAndExpand(created.employee().id())
                 .toUri();
-        return ResponseEntity.created(location).body(created);
+        // Odpowiedź zawiera hasło tymczasowe - nie może trafić do żadnego cache.
+        return ResponseEntity.created(location)
+                .cacheControl(CacheControl.noStore())
+                .body(created);
     }
 
     @PutMapping("/{id}")
