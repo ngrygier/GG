@@ -20,7 +20,8 @@ final class DayRangeValidation {
     /** Puste granice są pomijane. */
     static void validate(String fromName, LocalDate from, String toName, LocalDate to) {
         if (!isSupported(from) || !isSupported(to)) {
-            throw new InvalidRequestException(fromName + " and " + toName + " must be between " + MIN_DATE + " and " + MAX_DATE);
+            throw new InvalidRequestException(
+                    fromName + " and " + toName + " must be between " + MIN_DATE + " and " + MAX_DATE);
         }
         if (from != null && to != null && from.isAfter(to)) {
             throw new InvalidRequestException(fromName + " must not be after " + toName);

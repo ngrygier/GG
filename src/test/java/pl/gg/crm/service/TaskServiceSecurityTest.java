@@ -22,6 +22,7 @@ import pl.gg.crm.dto.task.TaskRequestDTO;
 import pl.gg.crm.dto.task.TaskStatusRequestDTO;
 import pl.gg.crm.entity.Employee;
 import pl.gg.crm.enums.EmployeeRole;
+import pl.gg.crm.enums.TaskStatus;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.mapper.TaskMapper;
 import pl.gg.crm.repository.EmployeeRepository;
@@ -29,6 +30,7 @@ import pl.gg.crm.repository.TaskRepository;
 import pl.gg.crm.security.user.CurrentEmployeeResolver;
 
 import java.time.LocalDate;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -84,9 +86,10 @@ class TaskServiceSecurityTest {
         assertAllowed(() -> taskService.getById(1));
         assertAllowed(() -> taskService.create(REQUEST));
         assertAllowed(() -> taskService.update(1, REQUEST));
-        assertAllowed(() -> taskService.updateStatus(1, new TaskStatusRequestDTO(false)));
+        assertAllowed(() -> taskService.updateStatus(1, new TaskStatusRequestDTO(TaskStatus.IN_PROGRESS)));
         assertAllowed(() -> taskService.delete(1));
         assertAllowed(() -> taskService.filterMyTasks(null, null, null, null, null, null, null, Pageable.unpaged()));
+        assertAllowed(() -> taskService.startMyTask(1));
         assertAllowed(() -> taskService.completeMyTask(1));
     }
 
@@ -105,17 +108,21 @@ class TaskServiceSecurityTest {
     @Test
     @WithMockUser(roles = "OWNER")
     void roleWithoutPermissionsIsDenied() {
-        assertThatThrownBy(() -> taskService.filterTasks(null, null, null, null, null, null, null, null, Pageable.unpaged()))
+        assertThatThrownBy(() -> taskService.filterTasks(null, null, null, null,
+                null, null, null, null, Pageable.unpaged()))
                 .isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> taskService.filterMyTasks(null, null, null, null, null, null, null, Pageable.unpaged()))
+        assertThatThrownBy(() -> taskService.filterMyTasks(null, null, null,
+                null, null, null, null, Pageable.unpaged()))
                 .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> taskService.startMyTask(1)).isInstanceOf(AccessDeniedException.class);
     }
 
     private void assertEmployeeAccessOnly() {
         assertAllowed(() -> taskService.filterMyTasks(null, null, null, null, null, null, null, Pageable.unpaged()));
-        assertAllowed(() -> taskService.filterMyTasks("blat", false, 3, LocalDate.of(2026, 12, 1),
+        assertAllowed(() -> taskService.filterMyTasks("blat", Set.of(TaskStatus.TO_DO), 3, LocalDate.of(2026, 12, 1),
                 LocalDate.of(2026, 12, 31), LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), Pageable.unpaged()));
         assertAllowed(() -> taskService.getMyTaskById(1));
+        assertAllowed(() -> taskService.startMyTask(1));
         assertAllowed(() -> taskService.completeMyTask(1));
 
         assertDenied(() -> taskService.filterTasks(null, null, null, null, null, null, null, null, Pageable.unpaged()));
@@ -127,7 +134,7 @@ class TaskServiceSecurityTest {
         assertDenied(() -> taskService.getById(1));
         assertDenied(() -> taskService.create(REQUEST));
         assertDenied(() -> taskService.update(1, REQUEST));
-        assertDenied(() -> taskService.updateStatus(1, new TaskStatusRequestDTO(false)));
+        assertDenied(() -> taskService.updateStatus(1, new TaskStatusRequestDTO(TaskStatus.IN_PROGRESS)));
         assertDenied(() -> taskService.delete(1));
     }
 

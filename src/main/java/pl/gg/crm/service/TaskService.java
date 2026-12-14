@@ -18,6 +18,8 @@ import pl.gg.crm.dto.task.TaskSummaryResponseDTO;
 import pl.gg.crm.entity.Employee;
 import pl.gg.crm.entity.Project;
 import pl.gg.crm.entity.Task;
+import pl.gg.crm.enums.TaskStatus;
+import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.mapper.TaskMapper;
 import pl.gg.crm.repository.EmployeeRepository;
@@ -29,7 +31,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -41,6 +45,9 @@ import java.util.Set;
  *         Pracownika ustala serwer z tokenu, więc nie da się podać cudzego; cudze zadanie daje 404,
  *         jakby nie istniało.</li>
  * </ul>
+ *
+ * <p>Statusy: TO_DO -> IN_PROGRESS -> DONE. Właściciel ustawia dowolny status w dowolnym kierunku; pracownik może
+ * tylko iść naprzód (rozpocząć albo zakończyć własne zadanie), nigdy nie cofa statusu.
  */
 @Service
 @Validated
@@ -53,8 +60,11 @@ public class TaskService {
     /** Najbliższe terminy pierwsze (zadania bez terminu na końcu), {@code id} dla stabilnej kolejności. */
     public static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.ASC, "deadline").and(Sort.by("id"));
 
-    /** Pola, po których można sortować listę ({@code sort}). */
-    public static final Set<String> SORTABLE_FIELDS = Set.of("id", "name", "deadline", "createdAt", "completed");
+    /**
+     * Pola, po których można sortować listę ({@code sort}). {@code status} sortuje się alfabetycznie po nazwie
+     * (DONE, IN_PROGRESS, TO_DO), nie w kolejności pracy.
+     */
+    public static final Set<String> SORTABLE_FIELDS = Set.of("id", "name", "deadline", "createdAt", "status");
 
     private final TaskRepository taskRepository;
     private final EmployeeRepository employeeRepository;
@@ -66,23 +76,25 @@ public class TaskService {
     // ------------------------------------------------------------------------------------------------------------
 
     /**
-     * Wszystkie zadania z opcjonalnymi filtrami łączonymi AND: {@code q} - fragment nazwy, {@code completed} -
-     * status, {@code employeeId} - przypisany pracownik (widok "wszystkie zadania pracownika"), {@code projectId} -
-     * projekt, {@code deadlineFrom} / {@code deadlineTo} i {@code createdFrom} / {@code createdTo} - zakresy dat
-     * (całe dni w strefie Europe/Warsaw, obie granice włącznie). Gdy podano granicę terminu, zadania bez terminu
+     * Wszystkie zadania z opcjonalnymi filtrami łączonymi AND: {@code q} - fragment nazwy, {@code statuses} -
+     * dowolny z podanych statusów ({@code null} lub pusty = wszystkie), {@code employeeId} - przypisany pracownik
+     * (widok "wszystkie zadania pracownika"), {@code projectId} - projekt, {@code deadlineFrom} / {@code deadlineTo}
+     * i {@code createdFrom} / {@code createdTo} - zakresy dat (całe dni w strefie Europe/Warsaw, obie granice
+     * włącznie). Gdy podano granicę terminu, zadania bez terminu
      * są pomijane. Niepoprawny zakres dat daje {@link pl.gg.crm.exception.InvalidRequestException} (400).
      */
     @PreAuthorize("hasAuthority('TASK_VIEW_ALL')")
-    public PageResponse<TaskResponseDTO> filterTasks(String q, Boolean completed, Integer employeeId, Integer projectId,
+    public PageResponse<TaskResponseDTO> filterTasks(String q, Collection<TaskStatus> statuses, Integer employeeId,
+                                                     Integer projectId,
                                                      LocalDate deadlineFrom, LocalDate deadlineTo,
                                                      LocalDate createdFrom, LocalDate createdTo,
                                                      @NotNull Pageable pageable) {
-        Specification<Task> spec = filter(q, completed, employeeId, projectId,
+        Specification<Task> spec = filter(q, statuses, employeeId, projectId,
                 deadlineFrom, deadlineTo, createdFrom, createdTo);
         return PageResponse.from(taskRepository.findAll(spec, pageable), taskMapper::toResponse);
     }
 
-    /** Liczba zadań dla tych samych filtrów co lista, ale bez statusu - podsumowanie pokazuje oba statusy. */
+    /** Liczba zadań dla tych samych filtrów co lista, ale bez statusu - podsumowanie pokazuje wszystkie statusy. */
     @PreAuthorize("hasAuthority('TASK_VIEW_ALL')")
     public TaskSummaryResponseDTO getSummary(String q, Integer employeeId, Integer projectId,
                                              LocalDate deadlineFrom, LocalDate deadlineTo,
@@ -90,8 +102,9 @@ public class TaskService {
         Specification<Task> spec = filter(q, null, employeeId, projectId,
                 deadlineFrom, deadlineTo, createdFrom, createdTo);
         long total = taskRepository.count(spec);
-        long done = taskRepository.count(spec.and(TaskSpecifications.hasCompleted(true)));
-        return new TaskSummaryResponseDTO(total, total - done, done);
+        long inProgress = taskRepository.count(spec.and(hasStatus(TaskStatus.IN_PROGRESS)));
+        long done = taskRepository.count(spec.and(hasStatus(TaskStatus.DONE)));
+        return new TaskSummaryResponseDTO(total, total - inProgress - done, inProgress, done);
     }
 
     @PreAuthorize("hasAuthority('TASK_VIEW_ALL')")
@@ -104,7 +117,7 @@ public class TaskService {
     public TaskResponseDTO create(@NotNull @Valid TaskRequestDTO request) {
         Task task = new Task();
         applyRequest(task, request);
-        task.setCompleted(false);
+        task.setStatus(TaskStatus.TO_DO);
         task.setCreatedAt(now());
         return taskMapper.toResponse(taskRepository.save(task));
     }
@@ -118,12 +131,12 @@ public class TaskService {
         return taskMapper.toResponse(task);
     }
 
-    /** Zmiana statusu dowolnego zadania w obie strony (TODO / DONE). */
+    /** Zmiana statusu dowolnego zadania na dowolny (TO_DO / IN_PROGRESS / DONE), także wstecz. */
     @PreAuthorize("hasAuthority('TASK_UPDATE')")
     @Transactional
     public TaskResponseDTO updateStatus(Integer id, @NotNull @Valid TaskStatusRequestDTO request) {
         Task task = getWithDetails(id);
-        task.changeStatus(request.completed(), now());
+        task.changeStatus(request.status(), now());
         return taskMapper.toResponse(task);
     }
 
@@ -142,15 +155,15 @@ public class TaskService {
 
     /**
      * Zadania zalogowanego pracownika z opcjonalnymi filtrami jak w {@link #filterTasks} (bez pracownika -
-     * zawsze ten z tokenu): {@code q}, {@code completed}, {@code projectId} i zakresy dat.
+     * zawsze ten z tokenu): {@code q}, {@code statuses}, {@code projectId} i zakresy dat.
      */
     @PreAuthorize("hasAuthority('TASK_READ')")
-    public PageResponse<TaskResponseDTO> filterMyTasks(String q, Boolean completed, Integer projectId,
+    public PageResponse<TaskResponseDTO> filterMyTasks(String q, Collection<TaskStatus> statuses, Integer projectId,
                                                        LocalDate deadlineFrom, LocalDate deadlineTo,
                                                        LocalDate createdFrom, LocalDate createdTo,
                                                        @NotNull Pageable pageable) {
         Integer employeeId = currentEmployeeResolver.currentEmployee().getId();
-        Specification<Task> spec = filter(q, completed, employeeId, projectId,
+        Specification<Task> spec = filter(q, statuses, employeeId, projectId,
                 deadlineFrom, deadlineTo, createdFrom, createdTo);
         return PageResponse.from(taskRepository.findAll(spec, pageable), taskMapper::toResponse);
     }
@@ -161,14 +174,30 @@ public class TaskService {
     }
 
     /**
-     * Oznacza własne zadanie jako zakończone. Działa tylko w jedną stronę (bez ponownego otwierania) i nie zmienia
-     * innych pól. Ponowne wywołanie dla zakończonego zadania niczego nie zmienia.
+     * Rozpoczyna własne zadanie (TO_DO -> IN_PROGRESS) i nie zmienia innych pól. Ponowne wywołanie dla zadania
+     * w trakcie niczego nie zmienia; zakończonego zadania nie da się w ten sposób cofnąć
+     * ({@link BusinessRuleViolationException}, 409).
+     */
+    @PreAuthorize("hasAuthority('TASK_COMPLETE')")
+    @Transactional
+    public TaskResponseDTO startMyTask(Integer id) {
+        Task task = getMyTask(id);
+        if (task.getStatus() == TaskStatus.DONE) {
+            throw new BusinessRuleViolationException("Task " + id + " is already done and cannot be started again");
+        }
+        task.changeStatus(TaskStatus.IN_PROGRESS, now());
+        return taskMapper.toResponse(task);
+    }
+
+    /**
+     * Oznacza własne zadanie (TO_DO albo IN_PROGRESS) jako zakończone. Działa tylko w jedną stronę (bez ponownego
+     * otwierania) i nie zmienia innych pól. Ponowne wywołanie dla zakończonego zadania niczego nie zmienia.
      */
     @PreAuthorize("hasAuthority('TASK_COMPLETE')")
     @Transactional
     public TaskResponseDTO completeMyTask(Integer id) {
         Task task = getMyTask(id);
-        task.changeStatus(true, now());
+        task.changeStatus(TaskStatus.DONE, now());
         return taskMapper.toResponse(task);
     }
 
@@ -202,7 +231,8 @@ public class TaskService {
                 .orElseThrow(() -> new ResourceNotFoundException("Project", id));
     }
 
-    private static Specification<Task> filter(String q, Boolean completed, Integer employeeId, Integer projectId,
+    private static Specification<Task> filter(String q, Collection<TaskStatus> statuses, Integer employeeId,
+                                              Integer projectId,
                                               LocalDate deadlineFrom, LocalDate deadlineTo,
                                               LocalDate createdFrom, LocalDate createdTo) {
         DayRangeValidation.validate("deadlineFrom", deadlineFrom, "deadlineTo", deadlineTo);
@@ -211,8 +241,10 @@ public class TaskService {
         if (q != null && !q.isBlank()) {
             specs.add(TaskSpecifications.nameContains(q));
         }
-        if (completed != null) {
-            specs.add(TaskSpecifications.hasCompleted(completed));
+        List<TaskStatus> requestedStatuses = statuses == null ? List.of()
+                : statuses.stream().filter(Objects::nonNull).distinct().toList();
+        if (!requestedStatuses.isEmpty()) {
+            specs.add(TaskSpecifications.hasStatusIn(requestedStatuses));
         }
         if (employeeId != null) {
             specs.add(TaskSpecifications.assignedTo(employeeId));
@@ -233,6 +265,10 @@ public class TaskService {
             specs.add(TaskSpecifications.createdTo(createdTo));
         }
         return Specification.allOf(specs);
+    }
+
+    private static Specification<Task> hasStatus(TaskStatus status) {
+        return TaskSpecifications.hasStatusIn(List.of(status));
     }
 
     /** PostgreSQL przechowuje mikrosekundy - obcinamy, żeby odpowiedź była równa temu, co zapisano. */

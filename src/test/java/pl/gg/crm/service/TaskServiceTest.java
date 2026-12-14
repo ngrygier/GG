@@ -18,6 +18,8 @@ import pl.gg.crm.dto.task.TaskSummaryResponseDTO;
 import pl.gg.crm.entity.Employee;
 import pl.gg.crm.entity.Project;
 import pl.gg.crm.entity.Task;
+import pl.gg.crm.enums.TaskStatus;
+import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.mapper.TaskMapper;
@@ -31,11 +33,13 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyChar;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -43,6 +47,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static pl.gg.crm.enums.TaskStatus.DONE;
+import static pl.gg.crm.enums.TaskStatus.IN_PROGRESS;
+import static pl.gg.crm.enums.TaskStatus.TO_DO;
 
 @ExtendWith(MockitoExtension.class)
 class TaskServiceTest {
@@ -76,7 +83,7 @@ class TaskServiceTest {
         Task task = saved.getValue();
         assertThat(task.getName()).isEqualTo("Pomiar");
         assertThat(task.getDescription()).isEqualTo("Opis");
-        assertThat(task.getCompleted()).isFalse();
+        assertThat(task.getStatus()).isEqualTo(TO_DO);
         assertThat(task.getCompletedAt()).isNull();
         assertThat(task.getCreatedAt()).isNotNull();
         assertThat(task.getDeadline()).isEqualTo(Instant.parse("2026-12-20T15:00:00.123456Z"));
@@ -119,7 +126,7 @@ class TaskServiceTest {
 
     @Test
     void updateChangesEmployeeProjectAndDeadlineButNotStatus() {
-        Task task = task(1, employee(5), true);
+        Task task = task(1, employee(5), DONE);
         task.setProject(project(3));
         Instant completedAt = task.getCompletedAt();
         given(taskRepository.findWithDetailsById(1)).willReturn(Optional.of(task));
@@ -131,7 +138,7 @@ class TaskServiceTest {
         assertThat(task.getAssignedTo().getId()).isEqualTo(6);
         assertThat(task.getProject()).isNull();
         assertThat(task.getDeadline()).isEqualTo(Instant.parse("2027-01-10T09:00:00Z"));
-        assertThat(task.getCompleted()).isTrue();
+        assertThat(task.getStatus()).isEqualTo(DONE);
         assertThat(task.getCompletedAt()).isEqualTo(completedAt);
         assertThat(response.name()).isEqualTo("Nowa");
     }
@@ -146,22 +153,31 @@ class TaskServiceTest {
     }
 
     @Test
-    void ownerCanChangeStatusBothWays() {
-        Task task = task(1, employee(5), false);
+    void ownerCanChangeStatusInAnyDirection() {
+        Task task = task(1, employee(5), TO_DO);
         given(taskRepository.findWithDetailsById(1)).willReturn(Optional.of(task));
 
-        service().updateStatus(1, new TaskStatusRequestDTO(true));
-        assertThat(task.getCompleted()).isTrue();
+        TaskResponseDTO response = service().updateStatus(1, new TaskStatusRequestDTO(IN_PROGRESS));
+        assertThat(response.status()).isEqualTo(IN_PROGRESS);
+        assertThat(task.getCompletedAt()).isNull();
+
+        service().updateStatus(1, new TaskStatusRequestDTO(DONE));
+        assertThat(task.getStatus()).isEqualTo(DONE);
         assertThat(task.getCompletedAt()).isNotNull();
 
-        service().updateStatus(1, new TaskStatusRequestDTO(false));
-        assertThat(task.getCompleted()).isFalse();
+        service().updateStatus(1, new TaskStatusRequestDTO(IN_PROGRESS));
+        assertThat(task.getStatus()).isEqualTo(IN_PROGRESS);
+        assertThat(task.getCompletedAt()).isNull();
+
+        service().updateStatus(1, new TaskStatusRequestDTO(DONE));
+        service().updateStatus(1, new TaskStatusRequestDTO(TO_DO));
+        assertThat(task.getStatus()).isEqualTo(TO_DO);
         assertThat(task.getCompletedAt()).isNull();
     }
 
     @Test
     void deleteRemovesTask() {
-        Task task = task(1, employee(5), false);
+        Task task = task(1, employee(5), TO_DO);
         given(taskRepository.findById(1)).willReturn(Optional.of(task));
 
         service().delete(1);
@@ -181,12 +197,12 @@ class TaskServiceTest {
 
     @Test
     void listMapsPageWithEmployeeAndProject() {
-        Task task = task(1, employee(5), false);
+        Task task = task(1, employee(5), TO_DO);
         task.setProject(project(3));
         given(taskRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .willReturn(new PageImpl<>(List.of(task), Pageable.ofSize(10), 1));
 
-        PageResponse<TaskResponseDTO> page = service().filterTasks("pomiar", false, 5, null,
+        PageResponse<TaskResponseDTO> page = service().filterTasks("pomiar", Set.of(TO_DO), 5, null,
                 null, null, null, null, Pageable.ofSize(10));
 
         assertThat(page.totalElements()).isEqualTo(1);
@@ -199,7 +215,7 @@ class TaskServiceTest {
     @Test
     void listShowsTaskWhoseEmployeeWasDeleted() {
         given(taskRepository.findAll(any(Specification.class), any(Pageable.class)))
-                .willReturn(new PageImpl<>(List.of(task(1, null, false))));
+                .willReturn(new PageImpl<>(List.of(task(1, null, TO_DO))));
 
         PageResponse<TaskResponseDTO> page = service().filterTasks(null, null, null, null,
                 null, null, null, null, Pageable.ofSize(10));
@@ -208,24 +224,24 @@ class TaskServiceTest {
     }
 
     @Test
-    void summaryCountsTodoAsTotalMinusDone() {
-        given(taskRepository.count(any(Specification.class))).willReturn(12L, 4L);
+    void summaryCountsTodoAsTotalMinusInProgressAndDone() {
+        given(taskRepository.count(any(Specification.class))).willReturn(12L, 3L, 4L);
 
         TaskSummaryResponseDTO summary = service().getSummary(null, 5, null, null, null, null, null);
 
-        assertThat(summary).isEqualTo(new TaskSummaryResponseDTO(12, 8, 4));
-        verify(taskRepository, times(2)).count(any(Specification.class));
+        assertThat(summary).isEqualTo(new TaskSummaryResponseDTO(12, 5, 3, 4));
+        verify(taskRepository, times(3)).count(any(Specification.class));
     }
 
     @Test
     void listCombinesNameStatusAndEmployeeFilters() {
         given(taskRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
 
-        service().filterTasks(" Blat_% ", false, 5, null, null, null, null, null, Pageable.ofSize(10));
+        service().filterTasks(" Blat_% ", Set.of(TO_DO), 5, null, null, null, null, null, Pageable.ofSize(10));
 
         CriteriaMocks<Task> criteria = applyCapturedSpecification();
         verify(criteria.cb).like(criteria.lower("name"), "%blat\\_\\%%", '\\');
-        verify(criteria.cb).equal(criteria.path("completed"), false);
+        verify(criteria.path("status")).in(List.of(TO_DO));
         verify(criteria.cb).equal(criteria.path("assignedTo.id"), 5);
     }
 
@@ -240,17 +256,29 @@ class TaskServiceTest {
         verify(criteria.cb, never()).equal(any(), any(Object.class));
         verify(criteria.cb, never()).greaterThanOrEqualTo(any(), any(Instant.class));
         verify(criteria.cb, never()).lessThan(any(), any(Instant.class));
+        verify(criteria.path("status"), never()).in(anyCollection());
     }
 
     @Test
-    void listFiltersOnlyByStatus() {
+    void emptyStatusSetMeansAllStatuses() {
         given(taskRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
 
-        service().filterTasks(null, true, null, null, null, null, null, null, Pageable.ofSize(10));
+        service().filterTasks(null, Set.of(), null, null, null, null, null, null, Pageable.ofSize(10));
+
+        CriteriaMocks<Task> criteria = applyCapturedSpecification();
+        verify(criteria.path("status"), never()).in(anyCollection());
+    }
+
+    @Test
+    void listFiltersByAnyOfSeveralStatuses() {
+        given(taskRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
+
+        service().filterTasks(null, List.of(TO_DO, IN_PROGRESS, TO_DO), null, null, null, null, null, null,
+                Pageable.ofSize(10));
 
         CriteriaMocks<Task> criteria = applyCapturedSpecification();
         Path<?> employeeId = criteria.path("assignedTo.id");
-        verify(criteria.cb).equal(criteria.path("completed"), true);
+        verify(criteria.path("status")).in(List.of(TO_DO, IN_PROGRESS));
         verify(criteria.cb, never()).equal(eq(employeeId), any(Object.class));
     }
 
@@ -321,12 +349,12 @@ class TaskServiceTest {
 
     @Test
     void summaryUsesSameProjectAndDateFiltersForBothCounts() {
-        given(taskRepository.count(any(Specification.class))).willReturn(3L, 1L);
+        given(taskRepository.count(any(Specification.class))).willReturn(3L, 1L, 1L);
 
         service().getSummary(null, 5, 3, LocalDate.of(2026, 12, 1), null, null, LocalDate.of(2026, 12, 14));
 
         ArgumentCaptor<Specification<Task>> specs = ArgumentCaptor.forClass(Specification.class);
-        verify(taskRepository, times(2)).count(specs.capture());
+        verify(taskRepository, times(3)).count(specs.capture());
         for (Specification<Task> spec : specs.getAllValues()) {
             CriteriaMocks<Task> criteria = new CriteriaMocks<>();
             criteria.apply(spec);
@@ -346,22 +374,25 @@ class TaskServiceTest {
     }
 
     @Test
-    void summaryCountsDoneWithAdditionalStatusCondition() {
-        given(taskRepository.count(any(Specification.class))).willReturn(3L, 1L);
+    void summaryCountsEachStatusWithAdditionalStatusCondition() {
+        given(taskRepository.count(any(Specification.class))).willReturn(3L, 1L, 1L);
 
         service().getSummary(null, 5, null, null, null, null, null);
 
         ArgumentCaptor<Specification<Task>> specs = ArgumentCaptor.forClass(Specification.class);
-        verify(taskRepository, times(2)).count(specs.capture());
+        verify(taskRepository, times(3)).count(specs.capture());
         CriteriaMocks<Task> total = new CriteriaMocks<>();
         total.apply(specs.getAllValues().get(0));
-        Path<?> totalCompleted = total.path("completed");
         verify(total.cb).equal(total.path("assignedTo.id"), 5);
-        verify(total.cb, never()).equal(eq(totalCompleted), any(Object.class));
+        verify(total.path("status"), never()).in(anyCollection());
+        CriteriaMocks<Task> inProgress = new CriteriaMocks<>();
+        inProgress.apply(specs.getAllValues().get(1));
+        verify(inProgress.cb).equal(inProgress.path("assignedTo.id"), 5);
+        verify(inProgress.path("status")).in(List.of(IN_PROGRESS));
         CriteriaMocks<Task> done = new CriteriaMocks<>();
-        done.apply(specs.getAllValues().get(1));
+        done.apply(specs.getAllValues().get(2));
         verify(done.cb).equal(done.path("assignedTo.id"), 5);
-        verify(done.cb).equal(done.path("completed"), true);
+        verify(done.path("status")).in(List.of(DONE));
     }
 
     // --- pracownik: tylko własne zadania ---
@@ -383,13 +414,13 @@ class TaskServiceTest {
         given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
         given(taskRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
 
-        service().filterMyTasks(null, false, 3, null, LocalDate.of(2026, 12, 31),
+        service().filterMyTasks(null, Set.of(IN_PROGRESS), 3, null, LocalDate.of(2026, 12, 31),
                 LocalDate.of(2026, 12, 1), null, Pageable.ofSize(10));
 
         CriteriaMocks<Task> criteria = applyCapturedSpecification();
         verify(criteria.cb).equal(criteria.path("assignedTo.id"), 5);
         verify(criteria.cb).equal(criteria.path("project.id"), 3);
-        verify(criteria.cb).equal(criteria.path("completed"), false);
+        verify(criteria.path("status")).in(List.of(IN_PROGRESS));
         verify(criteria.cb).lessThan(criteria.path("deadline"), Instant.parse("2026-12-31T23:00:00Z"));
         verify(criteria.cb).greaterThanOrEqualTo(criteria.path("createdAt"), Instant.parse("2026-11-30T23:00:00Z"));
     }
@@ -407,9 +438,9 @@ class TaskServiceTest {
     void myTasksUseEmployeeOfCurrentUser() {
         given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
         given(taskRepository.findAll(any(Specification.class), any(Pageable.class)))
-                .willReturn(new PageImpl<>(List.of(task(1, employee(5), false))));
+                .willReturn(new PageImpl<>(List.of(task(1, employee(5), TO_DO))));
 
-        PageResponse<TaskResponseDTO> page = service().filterMyTasks(null, false, null,
+        PageResponse<TaskResponseDTO> page = service().filterMyTasks(null, Set.of(TO_DO), null,
                 null, null, null, null, Pageable.ofSize(10));
 
         assertThat(page.content()).singleElement().extracting(response -> response.employee().id()).isEqualTo(5);
@@ -417,27 +448,76 @@ class TaskServiceTest {
     }
 
     @Test
-    void employeeCompletesOwnTask() {
-        Task task = task(1, employee(5), false);
+    void employeeStartsOwnTask() {
+        Task task = task(1, employee(5), TO_DO);
         given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
         given(taskRepository.findWithDetailsByIdAndAssignedTo_Id(1, 5)).willReturn(Optional.of(task));
 
-        TaskResponseDTO response = service().completeMyTask(1);
+        TaskResponseDTO response = service().startMyTask(1);
 
-        assertThat(response.completed()).isTrue();
-        assertThat(task.getCompletedAt()).isNotNull();
+        assertThat(response.status()).isEqualTo(IN_PROGRESS);
+        assertThat(task.getCompletedAt()).isNull();
+    }
+
+    @Test
+    void startingTaskInProgressChangesNothing() {
+        Task task = task(1, employee(5), IN_PROGRESS);
+        given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
+        given(taskRepository.findWithDetailsByIdAndAssignedTo_Id(1, 5)).willReturn(Optional.of(task));
+
+        TaskResponseDTO response = service().startMyTask(1);
+
+        assertThat(response.status()).isEqualTo(IN_PROGRESS);
+    }
+
+    @Test
+    void employeeCannotStartDoneTask() {
+        Task task = task(1, employee(5), DONE);
+        Instant completedAt = task.getCompletedAt();
+        given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
+        given(taskRepository.findWithDetailsByIdAndAssignedTo_Id(1, 5)).willReturn(Optional.of(task));
+
+        assertThatThrownBy(() -> service().startMyTask(1))
+                .isInstanceOf(BusinessRuleViolationException.class)
+                .hasMessage("Task 1 is already done and cannot be started again");
+        assertThat(task.getStatus()).isEqualTo(DONE);
+        assertThat(task.getCompletedAt()).isEqualTo(completedAt);
+    }
+
+    @Test
+    void employeeCannotStartSomeoneElsesTask() {
+        given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
+        given(taskRepository.findWithDetailsByIdAndAssignedTo_Id(7, 5)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service().startMyTask(7))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Task with id 7 not found");
+    }
+
+    @Test
+    void employeeCompletesOwnTaskFromToDoOrInProgress() {
+        Task todo = task(1, employee(5), TO_DO);
+        Task inProgress = task(2, employee(5), IN_PROGRESS);
+        given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
+        given(taskRepository.findWithDetailsByIdAndAssignedTo_Id(1, 5)).willReturn(Optional.of(todo));
+        given(taskRepository.findWithDetailsByIdAndAssignedTo_Id(2, 5)).willReturn(Optional.of(inProgress));
+
+        assertThat(service().completeMyTask(1).status()).isEqualTo(DONE);
+        assertThat(service().completeMyTask(2).status()).isEqualTo(DONE);
+        assertThat(todo.getCompletedAt()).isNotNull();
+        assertThat(inProgress.getCompletedAt()).isNotNull();
     }
 
     @Test
     void completingAlreadyCompletedTaskChangesNothing() {
-        Task task = task(1, employee(5), true);
+        Task task = task(1, employee(5), DONE);
         Instant completedAt = task.getCompletedAt();
         given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
         given(taskRepository.findWithDetailsByIdAndAssignedTo_Id(1, 5)).willReturn(Optional.of(task));
 
         TaskResponseDTO response = service().completeMyTask(1);
 
-        assertThat(response.completed()).isTrue();
+        assertThat(response.status()).isEqualTo(DONE);
         assertThat(task.getCompletedAt()).isEqualTo(completedAt);
     }
 
@@ -483,15 +563,15 @@ class TaskServiceTest {
         return project;
     }
 
-    private static Task task(int id, Employee employee, boolean completed) {
+    private static Task task(int id, Employee employee, TaskStatus status) {
         Task task = new Task();
         task.setId(id);
         task.setName("Zadanie " + id);
         task.setDescription("Opis");
         task.setAssignedTo(employee);
         task.setCreatedAt(Instant.parse("2026-12-01T10:00:00Z"));
-        task.setCompleted(completed);
-        task.setCompletedAt(completed ? Instant.parse("2026-12-05T10:00:00Z") : null);
+        task.setStatus(status);
+        task.setCompletedAt(status == DONE ? Instant.parse("2026-12-05T10:00:00Z") : null);
         return task;
     }
 }
