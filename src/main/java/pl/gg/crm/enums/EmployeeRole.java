@@ -1,8 +1,11 @@
 
 package pl.gg.crm.enums;
 
+import lombok.Getter;
+
 import java.util.Set;
 
+@Getter
 public enum EmployeeRole {
 
     OWNER(Set.of(
@@ -15,6 +18,9 @@ public enum EmployeeRole {
             Permission.CLIENT_CREATE,
             Permission.CLIENT_UPDATE,
             Permission.CLIENT_DELETE,
+            Permission.DESIGNER_READ,
+            Permission.DESIGNER_CREATE,
+            Permission.DESIGNER_UPDATE,
             Permission.PROJECT_READ,
             Permission.PROJECT_CREATE,
             Permission.PROJECT_UPDATE,
@@ -37,7 +43,4 @@ public enum EmployeeRole {
         this.permissions = permissions;
     }
 
-    public Set<Permission> getPermissions() {
-        return permissions;
-    }
 }
