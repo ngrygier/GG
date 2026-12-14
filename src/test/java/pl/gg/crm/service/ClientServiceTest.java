@@ -5,7 +5,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.client.ClientAddressRequestDTO;
 import pl.gg.crm.dto.client.ClientCreateRequestDTO;
 import pl.gg.crm.dto.client.ClientResponseDTO;
@@ -34,6 +40,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class ClientServiceTest {
+
+    private static final Pageable DEFAULT_PAGE = PageRequest.of(0, 10, ClientService.DEFAULT_SORT);
 
     @Mock
     private ClientRepository clientRepository;
@@ -102,23 +110,80 @@ class ClientServiceTest {
     }
 
     @Test
-    void filterClientsReturnsAllMatchesWithAddressesInDefaultOrder() {
-        Client first = client(1, "Jan", "Kowalski");
-        Client second = client(2, "Anna", "Nowak");
-        first.addAddress(address(10, first));
-        given(clientRepository.findAll(anySpecification(), eq(ClientService.DEFAULT_SORT))).willReturn(List.of(first, second));
+    void filterClientsReturnsPageWithAddressesInPageOrder() {
+        // Strona z pierwszego zapytania (bez adresów) w kolejności z sortowania: 2, 1.
+        Client secondOnPage = client(2, "Anna", "Nowak");
+        Client firstOnPage = client(1, "Jan", "Kowalski");
+        Pageable pageable = PageRequest.of(1, 2, ClientService.DEFAULT_SORT);
+        given(clientRepository.findAll(anySpecification(), eq(pageable)))
+                .willReturn(new PageImpl<>(List.of(secondOnPage, firstOnPage), pageable, 5));
+        // Drugie zapytanie zwraca tych samych klientów z adresami, ale w innej kolejności.
+        Client firstLoaded = client(1, "Jan", "Kowalski");
+        firstLoaded.addAddress(address(10, firstLoaded));
+        Client secondLoaded = client(2, "Anna", "Nowak");
+        secondLoaded.addAddress(address(20, secondLoaded));
+        secondLoaded.addAddress(address(21, secondLoaded));
+        given(clientRepository.findAllWithAddressesByIdIn(List.of(2, 1))).willReturn(List.of(firstLoaded, secondLoaded));
 
-        List<ClientResponseDTO> clients = noFilters();
+        PageResponse<ClientResponseDTO> result = noFilters(pageable);
 
-        assertThat(clients).extracting(ClientResponseDTO::id).containsExactly(1, 2);
-        assertThat(clients.get(0).addresses()).hasSize(1);
-        assertThat(clients.get(1).addresses()).isEmpty();
+        assertThat(result.content()).extracting(ClientResponseDTO::id).containsExactly(2, 1);
+        assertThat(result.content().get(0).addresses()).extracting("id").containsExactly(20, 21);
+        assertThat(result.content().get(1).addresses()).extracting("id").containsExactly(10);
+        assertThat(result.page()).isEqualTo(1);
+        assertThat(result.size()).isEqualTo(2);
+        assertThat(result.totalElements()).isEqualTo(5);
+        assertThat(result.totalPages()).isEqualTo(3);
+        assertThat(result.hasNext()).isTrue();
+        assertThat(result.hasPrevious()).isTrue();
+    }
+
+    @Test
+    void filterClientsPassesPageableToRepository() {
+        Pageable pageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "lastName").and(Sort.by("id")));
+        given(clientRepository.findAll(anySpecification(), any(Pageable.class))).willReturn(Page.empty(pageable));
+
+        noFilters(pageable);
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(clientRepository).findAll(anySpecification(), captor.capture());
+        assertThat(captor.getValue()).isEqualTo(pageable);
+    }
+
+    @Test
+    void filterClientsWithEmptyPageSkipsAddressQuery() {
+        Pageable pageable = PageRequest.of(3, 10, ClientService.DEFAULT_SORT);
+        given(clientRepository.findAll(anySpecification(), eq(pageable)))
+                .willReturn(new PageImpl<>(List.of(), pageable, 4));
+
+        PageResponse<ClientResponseDTO> result = noFilters(pageable);
+
+        assertThat(result.content()).isEmpty();
+        assertThat(result.totalElements()).isEqualTo(4);
+        verify(clientRepository, never()).findAllWithAddressesByIdIn(any());
+    }
+
+    @Test
+    void filterClientsKeepsClientMissingFromAddressQuery() {
+        // Klient usunięty między zapytaniami - zostaje na stronie z danymi z pierwszego zapytania.
+        Client onPage = client(1, "Jan", "Kowalski");
+        Pageable pageable = PageRequest.of(0, 10, ClientService.DEFAULT_SORT);
+        given(clientRepository.findAll(anySpecification(), eq(pageable)))
+                .willReturn(new PageImpl<>(List.of(onPage), pageable, 1));
+        given(clientRepository.findAllWithAddressesByIdIn(List.of(1))).willReturn(List.of());
+
+        PageResponse<ClientResponseDTO> result = noFilters(pageable);
+
+        assertThat(result.content()).singleElement().satisfies(client -> {
+            assertThat(client.id()).isEqualTo(1);
+            assertThat(client.addresses()).isEmpty();
+        });
     }
 
     @Test
     void filterClientsRejectsInvertedDateRange() {
         assertThatThrownBy(() -> service().filterClients(null, null, null, null, null, null, null, null,
-                LocalDate.of(2026, 12, 31), LocalDate.of(2026, 1, 1), null))
+                LocalDate.of(2026, 12, 31), LocalDate.of(2026, 1, 1), null, DEFAULT_PAGE))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessage("createdFrom must not be after createdTo");
         verifyNoInteractions(clientRepository);
@@ -127,10 +192,10 @@ class ClientServiceTest {
     @Test
     void filterClientsRejectsDatesOutsideSupportedRange() {
         assertThatThrownBy(() -> service().filterClients(null, null, null, null, null, null, null, null,
-                LocalDate.of(1800, 1, 1), null, null))
+                LocalDate.of(1800, 1, 1), null, null, DEFAULT_PAGE))
                 .isInstanceOf(InvalidRequestException.class);
         assertThatThrownBy(() -> service().filterClients(null, null, null, null, null, null, null, null,
-                null, LocalDate.MAX, null))
+                null, LocalDate.MAX, null, DEFAULT_PAGE))
                 .isInstanceOf(InvalidRequestException.class);
         verifyNoInteractions(clientRepository);
     }
@@ -168,8 +233,8 @@ class ClientServiceTest {
         verify(clientRepository, never()).hasOffers(any(Integer.class));
     }
 
-    private List<ClientResponseDTO> noFilters() {
-        return service().filterClients(null, null, null, null, null, null, null, null, null, null, null);
+    private PageResponse<ClientResponseDTO> noFilters(Pageable pageable) {
+        return service().filterClients(null, null, null, null, null, null, null, null, null, null, null, pageable);
     }
 
     @SuppressWarnings("unchecked")

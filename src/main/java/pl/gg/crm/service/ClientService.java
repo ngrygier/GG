@@ -3,12 +3,15 @@ package pl.gg.crm.service;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
+import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.client.ClientCreateRequestDTO;
 import pl.gg.crm.dto.client.ClientResponseDTO;
 import pl.gg.crm.dto.client.ClientStatusRequestDTO;
@@ -27,6 +30,10 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Logika modułu klientów. Uprawnienia i walidacja argumentów ({@code @Validated}) są sprawdzane tutaj
@@ -40,8 +47,12 @@ public class ClientService {
 
     static final String RESOURCE = "Client";
 
-    /** Kolejność listy: najnowsi klienci pierwsi, {@code id} jako drugi klucz dla stabilnej kolejności. */
-    static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id"));
+    /** Domyślna kolejność listy: najnowsi klienci pierwsi, {@code id} jako drugi klucz dla stabilnej kolejności. */
+    public static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id"));
+
+    /** Pola, po których można sortować listę parametrem {@code sort}. */
+    public static final Set<String> SORTABLE_FIELDS = Set.of("id", "createdAt", "lastName", "firstName", "companyName", "email");
+
     static final LocalDate MIN_DATE = LocalDate.of(1900, 1, 1);
     static final LocalDate MAX_DATE = LocalDate.of(9999, 12, 31);
 
@@ -65,21 +76,23 @@ public class ClientService {
     }
 
     /**
-     * Lista klientów z opcjonalnymi filtrami łączonymi AND (puste parametry są pomijane); {@code q} to wyszukiwanie
-     * tekstowe po wielu polach naraz. Zwraca wszystkich pasujących ({@link #DEFAULT_SORT}) razem z adresami.
+     * Strona listy klientów z opcjonalnymi filtrami łączonymi AND (puste parametry są pomijane); {@code q} to
+     * wyszukiwanie tekstowe po wielu polach naraz. Zwraca jedną stronę pasujących klientów razem z adresami,
+     * w kolejności z {@code pageable} (kontroler podaje {@link #DEFAULT_SORT}, gdy nie wybrano sortowania).
      */
     @PreAuthorize("hasAuthority('CLIENT_READ')")
-    public List<ClientResponseDTO> filterClients(String name,
-                                                 ClientType type,
-                                                 Boolean active,
-                                                 String email,
-                                                 String phone,
-                                                 String city,
-                                                 String street,
-                                                 String postalCode,
-                                                 LocalDate createdFrom,
-                                                 LocalDate createdTo,
-                                                 String q) {
+    public PageResponse<ClientResponseDTO> filterClients(String name,
+                                                         ClientType type,
+                                                         Boolean active,
+                                                         String email,
+                                                         String phone,
+                                                         String city,
+                                                         String street,
+                                                         String postalCode,
+                                                         LocalDate createdFrom,
+                                                         LocalDate createdTo,
+                                                         String q,
+                                                         @NotNull Pageable pageable) {
         validateCreatedRange(createdFrom, createdTo);
 
         Specification<Client> spec = Specification.unrestricted();
@@ -111,9 +124,27 @@ public class ClientService {
             spec = spec.and(ClientSpecifications.matchesQuery(q));
         }
 
-        return clientRepository.findAll(spec, DEFAULT_SORT).stream()
-                .map(client -> clientMapper.toResponse(client, client.getAddresses()))
-                .toList();
+        Page<Client> page = clientRepository.findAll(spec, pageable);
+        Map<Integer, Client> withAddresses = loadWithAddresses(page.getContent());
+        return PageResponse.from(page, client -> {
+            // getOrDefault: klient usunięty między zapytaniami zostaje na stronie (jego adresy dociągnie lazy loading).
+            Client loaded = withAddresses.getOrDefault(client.getId(), client);
+            return clientMapper.toResponse(loaded, loaded.getAddresses());
+        });
+    }
+
+    /**
+     * Drugi krok listy: adresy klientów ze strony jednym zapytaniem. Paginacja razem z JOIN FETCH kolekcji
+     * odbywałaby się w pamięci (HHH90003004), więc najpierw pobieramy stronę klientów, a potem ich adresy.
+     * Kolejność strony bierzemy z pierwszego zapytania - tu zwracamy tylko mapę po {@code id}.
+     */
+    private Map<Integer, Client> loadWithAddresses(List<Client> clients) {
+        if (clients.isEmpty()) {
+            return Map.of();
+        }
+        List<Integer> ids = clients.stream().map(Client::getId).toList();
+        return clientRepository.findAllWithAddressesByIdIn(ids).stream()
+                .collect(Collectors.toMap(Client::getId, Function.identity(), (first, duplicate) -> first));
     }
 
     @PreAuthorize("hasAuthority('CLIENT_UPDATE')")
