@@ -6,6 +6,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.gg.crm.dto.employee.EmployeeCreateRequestDTO;
+import pl.gg.crm.dto.employee.EmployeeCreatedResponseDTO;
 import pl.gg.crm.dto.employee.EmployeeResponseDTO;
 import pl.gg.crm.dto.employee.EmployeeUpdateRequestDTO;
 import pl.gg.crm.entity.Employee;
@@ -32,6 +33,7 @@ public class EmployeeService {
 
     private final EmployeeRepository employeeRepository;
     private final UserRepository userRepository;
+    private final UserService userService;
 
 
     @Transactional(readOnly = true)
@@ -72,23 +74,20 @@ public class EmployeeService {
     }
 
 
-    public EmployeeResponseDTO createEmployee(EmployeeCreateRequestDTO dto) {
-        User user = userRepository.findById(dto.userId())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-
-        if (!Boolean.TRUE.equals(user.getIsActive())) {
-            throw new BusinessRuleViolationException("User is set as inactive");
-        }
-
-        if (employeeRepository.existsByUser_Id(user.getId())) {
-            throw new BusinessRuleViolationException("Employee already exists for this user");
-        }
+    /**
+     * Tworzy pracownika razem z kontem użytkownika w jednej transakcji: niepowodzenie którejkolwiek części
+     * wycofuje obie.
+     */
+    public EmployeeCreatedResponseDTO createEmployee(EmployeeCreateRequestDTO dto) {
+        UserService.NewAccount account = userService.createEmployeeAccount(dto.firstName(), dto.lastName(), dto.email());
 
         Employee employee = new Employee();
-        employee.setUser(user);
+        employee.setUser(account.user());
         applyDetails(employee, dto.firstName(), dto.lastName(), dto.phoneNumber(), dto.hireDate(), dto.position());
 
-        return toDTO(employeeRepository.save(employee));
+        // saveAndFlush: naruszenie ograniczeń (np. równoległe utworzenie tego samego loginu) wychodzi tutaj, nie przy commicie.
+        Employee saved = employeeRepository.saveAndFlush(employee);
+        return new EmployeeCreatedResponseDTO(toDTO(saved), account.user().getUsername(), account.temporaryPassword());
     }
 
 
