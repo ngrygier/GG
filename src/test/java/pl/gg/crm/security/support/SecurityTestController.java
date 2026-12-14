@@ -28,6 +28,11 @@ public class SecurityTestController {
         return "login";
     }
 
+    @PostMapping("/auth/change-password")
+    public String changePassword() {
+        return "changed";
+    }
+
     @GetMapping("/api/secure/ping")
     public String securePing() {
         return "secure";

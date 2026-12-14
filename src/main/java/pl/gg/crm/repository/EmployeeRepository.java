@@ -18,14 +18,12 @@ public interface EmployeeRepository
         extends JpaRepository<Employee, Integer>,
         JpaSpecificationExecutor<Employee> {
 
-    boolean existsByUser_Id(Integer userId);
-
     /** Profil pracownika konta użytkownika (id użytkownika to {@code sub} z JWT, nie id pracownika). */
     Optional<Employee> findByUser_Id(Integer userId);
 
     /**
      * Loads an employee and locks its row until the end of the transaction,
-     * so its position cannot change concurrently (used when deleting).
+     * so its position cannot change concurrently (used when updating and deleting).
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from Employee e where e.id = :id")

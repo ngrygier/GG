@@ -9,6 +9,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import pl.gg.crm.repository.AnnouncementRepository;
 import pl.gg.crm.repository.ClientAddressRepository;
 import pl.gg.crm.repository.ClientRepository;
+import pl.gg.crm.repository.DesignerRepository;
 import pl.gg.crm.repository.EmployeeRepository;
 import pl.gg.crm.repository.TaskRepository;
 import pl.gg.crm.repository.UserRepository;
@@ -43,6 +44,9 @@ class CrmApplicationTests {
 
 	@MockitoBean
 	private ClientAddressRepository clientAddressRepository;
+
+	@MockitoBean
+	private DesignerRepository designerRepository;
 
 	@MockitoBean
 	private TaskRepository taskRepository;
