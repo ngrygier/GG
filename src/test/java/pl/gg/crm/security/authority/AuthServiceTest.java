@@ -68,7 +68,7 @@ class AuthServiceTest {
         assertThat(claims.getSubject()).isEqualTo("7");
         assertThat(claims.<List<String>>getClaim("roles")).containsExactly("PRODUCTION_WORKER");
         assertThat(claims.<List<String>>getClaim("permissions"))
-                .containsExactlyInAnyOrder("PROJECT_READ", "TASK_READ", "TASK_UPDATE");
+                .containsExactlyInAnyOrder("PROJECT_READ", "TASK_READ", "TASK_COMPLETE", "ANNOUNCEMENT_READ");
     }
 
     @Test

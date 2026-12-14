@@ -18,6 +18,9 @@ public interface EmployeeRepository
         extends JpaRepository<Employee, Integer>,
         JpaSpecificationExecutor<Employee> {
 
+    /** Profil pracownika konta użytkownika (id użytkownika to {@code sub} z JWT, nie id pracownika). */
+    Optional<Employee> findByUser_Id(Integer userId);
+
     /**
      * Loads an employee and locks its row until the end of the transaction,
      * so its position cannot change concurrently (used when updating and deleting).
