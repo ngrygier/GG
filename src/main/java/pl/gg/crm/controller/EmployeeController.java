@@ -2,6 +2,7 @@ package pl.gg.crm.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -15,6 +16,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import pl.gg.crm.common.pagination.PageRequests;
+import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.employee.EmployeeCreateRequestDTO;
 import pl.gg.crm.dto.employee.EmployeeCreatedResponseDTO;
 import pl.gg.crm.dto.employee.EmployeeResponseDTO;
@@ -23,7 +26,6 @@ import pl.gg.crm.enums.EmployeeRole;
 import pl.gg.crm.service.EmployeeService;
 
 import java.net.URI;
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/employees")
@@ -34,12 +36,17 @@ public class EmployeeController {
 
     @GetMapping
     @PreAuthorize("hasAuthority('EMPLOYEE_READ')")
-    public List<EmployeeResponseDTO> getEmployees(
+    public PageResponse<EmployeeResponseDTO> getEmployees(
             @RequestParam(required = false) String firstName,
             @RequestParam(required = false) String lastName,
-            @RequestParam(required = false) EmployeeRole position
+            @RequestParam(required = false) EmployeeRole position,
+            @RequestParam(defaultValue = PageRequests.DEFAULT_PAGE) int page,
+            @RequestParam(defaultValue = PageRequests.DEFAULT_SIZE) int size,
+            @RequestParam(required = false) String sort
     ) {
-        return employeeService.filterEmployees(firstName, lastName, position);
+        Pageable pageable = PageRequests.of(
+                page, size, sort, EmployeeService.DEFAULT_SORT, EmployeeService.SORTABLE_FIELDS);
+        return employeeService.filterEmployees(firstName, lastName, position, pageable);
     }
 
     @GetMapping("/{id}")
