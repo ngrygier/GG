@@ -42,12 +42,12 @@ class EmployeeControllerTest {
 
     private static final String VALID_CREATE_BODY = """
             {"userId": 7, "firstName": "Ada", "lastName": "Lovelace",
-             "phoneNumber": "111", "hireDate": "2020-01-01", "position": "OFFICE_WORKER"}
+             "phoneNumber": "600111111", "hireDate": "2020-01-01", "position": "OFFICE_WORKER"}
             """;
 
     private static final String VALID_UPDATE_BODY = """
             {"firstName": "Grace", "lastName": "Hopper",
-             "phoneNumber": "222", "hireDate": "2020-02-02", "position": "PRODUCTION_WORKER"}
+             "phoneNumber": "600222222", "hireDate": "2020-02-02", "position": "PRODUCTION_WORKER"}
             """;
 
     @Autowired
@@ -153,7 +153,7 @@ class EmployeeControllerTest {
                 .andExpect(jsonPath("$.id").value(11));
 
         verify(employeeService).createEmployee(new EmployeeCreateRequestDTO(
-                7, "Ada", "Lovelace", "111", LocalDate.of(2020, 1, 1), EmployeeRole.OFFICE_WORKER));
+                7, "Ada", "Lovelace", "600111111", LocalDate.of(2020, 1, 1), EmployeeRole.OFFICE_WORKER));
     }
 
     @Test
@@ -161,7 +161,7 @@ class EmployeeControllerTest {
     void rejectsInvalidCreateRequest() throws Exception {
         String body = """
                 {"userId": null, "firstName": "  ", "lastName": "Lovelace",
-                 "phoneNumber": "111", "position": "OFFICE_WORKER"}
+                 "phoneNumber": "600111111", "position": "OFFICE_WORKER"}
                 """;
 
         mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON).content(body))
@@ -175,7 +175,7 @@ class EmployeeControllerTest {
     @Test
     @WithMockUser(authorities = "EMPLOYEE_CREATE")
     void rejectsTooLongFields() throws Exception {
-        String body = VALID_CREATE_BODY.replace("\"111\"", "\"" + "1".repeat(21) + "\"");
+        String body = VALID_CREATE_BODY.replace("\"600111111\"", "\"" + "1".repeat(21) + "\"");
 
         mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
@@ -227,7 +227,7 @@ class EmployeeControllerTest {
                 .andExpect(jsonPath("$.id").value(11));
 
         verify(employeeService).updateEmployee(11, new EmployeeUpdateRequestDTO(
-                "Grace", "Hopper", "222", LocalDate.of(2020, 2, 2), EmployeeRole.PRODUCTION_WORKER));
+                "Grace", "Hopper", "600222222", LocalDate.of(2020, 2, 2), EmployeeRole.PRODUCTION_WORKER));
     }
 
     @Test
@@ -334,7 +334,7 @@ class EmployeeControllerTest {
     // ---------- Fixtures ----------
 
     private static EmployeeResponseDTO employee(Integer id) {
-        return new EmployeeResponseDTO(id, 7, "Ada", "Lovelace", "111",
+        return new EmployeeResponseDTO(id, 7, "Ada", "Lovelace", "600111111",
                 LocalDate.of(2020, 1, 1), EmployeeRole.OFFICE_WORKER);
     }
 }
