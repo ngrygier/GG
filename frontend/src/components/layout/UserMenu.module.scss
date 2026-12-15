@@ -1,0 +1,75 @@
+@use '@/styles/abstracts' as *;
+
+.container {
+  position: relative;
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: $space-2;
+  padding: $space-1 $space-3 $space-1 $space-2;
+  border: 1px solid var(--color-border);
+  border-radius: $radius-md;
+  background-color: var(--color-surface);
+  cursor: pointer;
+  text-align: left;
+}
+
+.identity {
+  display: none;
+  flex-direction: column;
+  line-height: 1.25;
+
+  @include respond-from(sm) {
+    display: flex;
+  }
+}
+
+.name {
+  max-width: 12rem;
+  overflow: hidden;
+  font-size: $font-size-xs;
+  font-weight: $font-weight-semibold;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.role {
+  font-size: $font-size-2xs;
+  color: var(--color-text-muted);
+}
+
+.chevron {
+  color: var(--color-text-muted);
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + #{$space-1});
+  right: 0;
+  z-index: $z-popover;
+  min-width: 100%;
+  padding: $space-1;
+  border: 1px solid var(--color-border);
+  border-radius: $radius-md;
+  background-color: var(--color-surface);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: $space-2;
+  width: 100%;
+  padding: $space-2 $space-3;
+  border: none;
+  border-radius: $radius-sm;
+  background: transparent;
+  font-size: $font-size-sm;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover {
+    background-color: var(--color-surface-hover);
+  }
+}

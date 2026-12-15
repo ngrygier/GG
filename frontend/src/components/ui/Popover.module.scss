@@ -1,0 +1,17 @@
+@use '@/styles/abstracts' as *;
+
+.container {
+  position: relative;
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + #{$space-2});
+  right: 0;
+  z-index: $z-popover;
+  width: min(22rem, calc(100vw - #{$space-8}));
+  padding: $space-5;
+  border: 1px solid var(--color-border);
+  border-radius: $radius-md;
+  background-color: var(--color-surface);
+}
