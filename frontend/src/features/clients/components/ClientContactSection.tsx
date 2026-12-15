@@ -1,7 +1,8 @@
 import { Mail, Map as MapIcon, MapPin, Phone, User, UserRound } from 'lucide-react';
 import { InfoTile } from '@/components/ui/InfoTile';
 import { SectionCard } from '@/components/ui/SectionCard';
-import { formatCity, formatPhone, formatStreet, getContactPerson } from '../format';
+import { formatPhone } from '@/utils/format';
+import { formatCity, formatStreet, getContactPerson } from '../format';
 import type { Client } from '../types';
 import styles from './ClientContactSection.module.scss';
 

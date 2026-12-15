@@ -8,6 +8,7 @@ import { BackLink } from '@/components/ui/BackLink';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { StateMessage } from '@/components/ui/StateMessage';
+import { parseEntityId } from '@/utils/entityId';
 import {
   toFormValues,
   toSubmitResult,
@@ -19,7 +20,7 @@ import { ClientNotFound } from '../components/ClientNotFound';
 import { ClientStatusBadge } from '../components/ClientStatusBadge';
 import { DeleteClientSection } from '../components/DeleteClientSection';
 import { getClientName } from '../format';
-import { parseClientId, useClient } from '../hooks/useClient';
+import { useClient } from '../hooks/useClient';
 import { useUpdateClient } from '../hooks/useUpdateClient';
 import { getListBackTarget, isFromProfile, type ClientsNavigationState } from '../navigation';
 import styles from './ClientFormPage.module.scss';
@@ -35,7 +36,7 @@ export function ClientEditPage() {
   const { session } = useAuth();
   const canDelete = hasPermission(session, Permissions.CLIENT_DELETE);
 
-  const clientId = parseClientId(id);
+  const clientId = parseEntityId(id);
   const listBackTo = getListBackTarget(location.state);
   const profileState: ClientsNavigationState = { from: listBackTo };
 

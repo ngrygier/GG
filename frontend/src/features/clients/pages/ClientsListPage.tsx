@@ -13,7 +13,7 @@ import { ClientsTable } from '../components/ClientsTable';
 import { ClientsToolbar } from '../components/ClientsToolbar';
 import { useClientListParams } from '../hooks/useClientListParams';
 import { useClients } from '../hooks/useClients';
-import { useSearchText } from '../hooks/useSearchText';
+import { useSearchText } from '@/hooks/useSearchText';
 import type { ClientsNavigationState } from '../navigation';
 import styles from './ClientsListPage.module.scss';
 

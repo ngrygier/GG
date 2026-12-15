@@ -9,11 +9,13 @@ import { BackLink } from '@/components/ui/BackLink';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { StateMessage } from '@/components/ui/StateMessage';
+import { parseEntityId } from '@/utils/entityId';
+import { formatDate } from '@/utils/format';
 import { ClientContactSection } from '../components/ClientContactSection';
 import { ClientNotFound } from '../components/ClientNotFound';
 import { ClientStatusBadge } from '../components/ClientStatusBadge';
-import { formatDate, getClientName } from '../format';
-import { parseClientId, useClient } from '../hooks/useClient';
+import { getClientName } from '../format';
+import { useClient } from '../hooks/useClient';
 import { getListBackTarget, type ClientsNavigationState } from '../navigation';
 import styles from './ClientProfilePage.module.scss';
 
@@ -25,7 +27,7 @@ export function ClientProfilePage() {
   const { session } = useAuth();
   const canEdit = hasPermission(session, Permissions.CLIENT_UPDATE);
 
-  const clientId = parseClientId(id);
+  const clientId = parseEntityId(id);
   const listBackTo = getListBackTarget(location.state);
   const clientQuery = useClient(clientId);
   const client = clientQuery.data;

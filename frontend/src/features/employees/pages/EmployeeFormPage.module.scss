@@ -1,0 +1,23 @@
+@use '@/styles/abstracts' as *;
+
+// Wspólne style stron formularza pracownika (dodawanie i edycja).
+
+.card {
+  gap: $space-4;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: $space-1;
+}
+
+.title {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+}
+
+.meta {
+  font-size: $font-size-sm;
+  color: var(--color-text-muted);
+}

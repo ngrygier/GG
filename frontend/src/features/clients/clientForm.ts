@@ -1,5 +1,11 @@
 import { isApiError } from '@/api/ApiError';
 import { getErrorDetail, getErrorMessage } from '@/api/errorMessages';
+import {
+  validateEmail,
+  validatePhoneNumber,
+  validateText,
+  VALIDATION_SUMMARY,
+} from '@/utils/validation';
 import type {
   Client,
   ClientAddressRequest,
@@ -96,15 +102,11 @@ export function isAddressErrorKey(key: string): boolean {
   return key.startsWith('addresses[');
 }
 
-const REQUIRED = 'To pole jest wymagane.';
-const tooLong = (max: number) => `Maksymalnie ${max} znaków.`;
-
-/** Te same znaki co `PhoneNumberValidator.ALLOWED` i ten sam zakres cyfr (6-15, jak E.164). */
-const PHONE_ALLOWED = /^\s*\+?[0-9 ()-]+$/;
-const PHONE_MIN_DIGITS = 6;
-const PHONE_MAX_DIGITS = 15;
-/** Minimalna kontrola formatu - pełną walidację (`@Email`) wykonuje backend. */
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/;
+function setError(errors: ClientFormErrors, key: string, message: string | undefined): void {
+  if (message) {
+    errors[key] = message;
+  }
+}
 
 function checkText(
   errors: ClientFormErrors,
@@ -113,32 +115,7 @@ function checkText(
   max: number,
   required: boolean,
 ): void {
-  const trimmed = value.trim();
-  if (required && trimmed === '') {
-    errors[key] = REQUIRED;
-  } else if (trimmed.length > max) {
-    errors[key] = tooLong(max);
-  }
-}
-
-function validatePhone(errors: ClientFormErrors, value: string): void {
-  const trimmed = value.trim();
-  if (trimmed === '') {
-    errors.phoneNumber = REQUIRED;
-    return;
-  }
-  if (trimmed.length > CLIENT_LIMITS.phoneNumber) {
-    errors.phoneNumber = tooLong(CLIENT_LIMITS.phoneNumber);
-    return;
-  }
-  if (!PHONE_ALLOWED.test(trimmed)) {
-    errors.phoneNumber = 'Dozwolone są cyfry, spacje, myślniki, nawiasy i znak + na początku.';
-    return;
-  }
-  const digits = trimmed.replace(/\D/g, '').length;
-  if (digits < PHONE_MIN_DIGITS || digits > PHONE_MAX_DIGITS) {
-    errors.phoneNumber = `Numer musi mieć od ${PHONE_MIN_DIGITS} do ${PHONE_MAX_DIGITS} cyfr.`;
-  }
+  setError(errors, key, validateText(value, max, required));
 }
 
 export function validateClientForm(values: ClientFormValues): ClientFormErrors {
@@ -153,12 +130,12 @@ export function validateClientForm(values: ClientFormValues): ClientFormErrors {
   checkText(errors, 'firstName', values.firstName, CLIENT_LIMITS.firstName, !isCompany);
   checkText(errors, 'lastName', values.lastName, CLIENT_LIMITS.lastName, !isCompany);
 
-  checkText(errors, 'email', values.email, CLIENT_LIMITS.email, true);
-  if (!errors.email && !EMAIL_PATTERN.test(values.email.trim())) {
-    errors.email = 'Podaj poprawny adres e-mail.';
-  }
-
-  validatePhone(errors, values.phoneNumber);
+  setError(errors, 'email', validateEmail(values.email, CLIENT_LIMITS.email));
+  setError(
+    errors,
+    'phoneNumber',
+    validatePhoneNumber(values.phoneNumber, CLIENT_LIMITS.phoneNumber),
+  );
 
   if (values.addresses.length > CLIENT_LIMITS.addresses) {
     errors.addresses = `Klient może mieć maksymalnie ${CLIENT_LIMITS.addresses} adresów.`;
@@ -270,9 +247,6 @@ function mapServerFieldErrors(
   }
   return errors;
 }
-
-/** Komunikat ogólny, gdy formularz ma błędy pól (z walidacji w przeglądarce albo z odpowiedzi 400). */
-export const VALIDATION_SUMMARY = 'Popraw zaznaczone pola i spróbuj ponownie.';
 
 /** Wynik nieudanego zapisu do pokazania w formularzu: błędy pól (400) albo komunikat ogólny. */
 export function toSubmitResult(error: unknown, kind: ClientKind): ClientFormSubmitResult {
