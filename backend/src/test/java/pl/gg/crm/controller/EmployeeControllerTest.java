@@ -4,12 +4,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.employee.EmployeeCreateRequestDTO;
+import pl.gg.crm.dto.employee.EmployeeCreatedResponseDTO;
 import pl.gg.crm.dto.employee.EmployeeResponseDTO;
 import pl.gg.crm.dto.employee.EmployeeUpdateRequestDTO;
 import pl.gg.crm.enums.EmployeeRole;
@@ -41,13 +47,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class EmployeeControllerTest {
 
     private static final String VALID_CREATE_BODY = """
-            {"userId": 7, "firstName": "Ada", "lastName": "Lovelace",
-             "phoneNumber": "111", "hireDate": "2020-01-01", "position": "OFFICE_WORKER"}
+            {"firstName": "Ada", "lastName": "Lovelace", "email": "ada@example.com",
+             "phoneNumber": "600111111", "hireDate": "2020-01-01", "position": "OFFICE_WORKER"}
             """;
 
     private static final String VALID_UPDATE_BODY = """
             {"firstName": "Grace", "lastName": "Hopper",
-             "phoneNumber": "222", "hireDate": "2020-02-02", "position": "PRODUCTION_WORKER"}
+             "phoneNumber": "600222222", "hireDate": "2020-02-02", "position": "PRODUCTION_WORKER"}
             """;
 
     @Autowired
@@ -60,44 +66,56 @@ class EmployeeControllerTest {
 
     @Test
     @WithMockUser(authorities = "EMPLOYEE_READ")
-    void listsAllEmployeesWhenNoFiltersGiven() throws Exception {
-        when(employeeService.filterEmployees(null, null, null)).thenReturn(List.of(employee(11)));
+    void listsFirstPageWithDefaultSortWhenNoParamsGiven() throws Exception {
+        Pageable expected = PageRequest.of(0, 10, EmployeeService.DEFAULT_SORT);
+        when(employeeService.filterEmployees(null, null, null, expected)).thenReturn(page(expected, employee(11)));
 
         mvc.perform(get("/api/employees"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(11))
-                .andExpect(jsonPath("$[0].userId").value(7))
-                .andExpect(jsonPath("$[0].firstName").value("Ada"))
-                .andExpect(jsonPath("$[0].hireDate").value("2020-01-01"))
-                .andExpect(jsonPath("$[0].position").value("OFFICE_WORKER"))
-                .andExpect(jsonPath("$[0].passwordHash").doesNotExist())
-                .andExpect(jsonPath("$[0].user").doesNotExist());
+                .andExpect(jsonPath("$.content[0].id").value(11))
+                .andExpect(jsonPath("$.content[0].userId").value(7))
+                .andExpect(jsonPath("$.content[0].firstName").value("Ada"))
+                .andExpect(jsonPath("$.content[0].hireDate").value("2020-01-01"))
+                .andExpect(jsonPath("$.content[0].position").value("OFFICE_WORKER"))
+                .andExpect(jsonPath("$.content[0].passwordHash").doesNotExist())
+                .andExpect(jsonPath("$.content[0].user").doesNotExist())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1));
     }
 
     @Test
     @WithMockUser(authorities = "EMPLOYEE_READ")
-    void passesCombinedFiltersToService() throws Exception {
-        when(employeeService.filterEmployees("ad", "love", EmployeeRole.OFFICE_WORKER))
-                .thenReturn(List.of(employee(11)));
+    void passesCombinedFiltersAndPagingToService() throws Exception {
+        Pageable expected = PageRequest.of(2, 5, Sort.by(Sort.Direction.DESC, "hireDate").and(Sort.by("id")));
+        when(employeeService.filterEmployees("ad", "love", EmployeeRole.OFFICE_WORKER, expected))
+                .thenReturn(page(expected, employee(11)));
 
         mvc.perform(get("/api/employees")
                         .param("firstName", "ad")
                         .param("lastName", "love")
-                        .param("position", "OFFICE_WORKER"))
+                        .param("position", "OFFICE_WORKER")
+                        .param("page", "2")
+                        .param("size", "5")
+                        .param("sort", "hireDate,desc"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1));
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.page").value(2))
+                .andExpect(jsonPath("$.size").value(5));
 
-        verify(employeeService).filterEmployees("ad", "love", EmployeeRole.OFFICE_WORKER);
+        verify(employeeService).filterEmployees("ad", "love", EmployeeRole.OFFICE_WORKER, expected);
     }
 
     @Test
     @WithMockUser(authorities = "EMPLOYEE_READ")
     void searchesByLastNameOnly() throws Exception {
-        when(employeeService.filterEmployees(null, "LOVE", null)).thenReturn(List.of(employee(11)));
+        Pageable expected = PageRequest.of(0, 10, EmployeeService.DEFAULT_SORT);
+        when(employeeService.filterEmployees(null, "LOVE", null, expected)).thenReturn(page(expected, employee(11)));
 
         mvc.perform(get("/api/employees").param("lastName", "LOVE"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(11));
+                .andExpect(jsonPath("$.content[0].id").value(11));
     }
 
     @Test
@@ -108,7 +126,16 @@ class EmployeeControllerTest {
         verifyNoInteractions(employeeService);
     }
 
-
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_READ")
+    void rejectsInvalidPagingParams() throws Exception {
+        mvc.perform(get("/api/employees").param("page", "-1")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/employees").param("size", "0")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/employees").param("size", "101")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/employees").param("sort", "phoneNumber")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/employees").param("sort", "lastName,up")).andExpect(status().isBadRequest());
+        verifyNoInteractions(employeeService);
+    }
 
     @Test
     @WithMockUser(authorities = "EMPLOYEE_READ")
@@ -145,28 +172,33 @@ class EmployeeControllerTest {
     @Test
     @WithMockUser(authorities = "EMPLOYEE_CREATE")
     void createsEmployee() throws Exception {
-        when(employeeService.createEmployee(any(EmployeeCreateRequestDTO.class))).thenReturn(employee(11));
+        when(employeeService.createEmployee(any(EmployeeCreateRequestDTO.class)))
+                .thenReturn(new EmployeeCreatedResponseDTO(employee(11), "alovelace", "Tmp-Pass-1234"));
 
         mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON).content(VALID_CREATE_BODY))
                 .andExpect(status().isCreated())
                 .andExpect(header().string(HttpHeaders.LOCATION, "http://localhost/api/employees/11"))
-                .andExpect(jsonPath("$.id").value(11));
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                .andExpect(jsonPath("$.employee.id").value(11))
+                .andExpect(jsonPath("$.employee.passwordHash").doesNotExist())
+                .andExpect(jsonPath("$.username").value("alovelace"))
+                .andExpect(jsonPath("$.temporaryPassword").value("Tmp-Pass-1234"));
 
         verify(employeeService).createEmployee(new EmployeeCreateRequestDTO(
-                7, "Ada", "Lovelace", "111", LocalDate.of(2020, 1, 1), EmployeeRole.OFFICE_WORKER));
+                "Ada", "Lovelace", "ada@example.com", "600111111", LocalDate.of(2020, 1, 1), EmployeeRole.OFFICE_WORKER));
     }
 
     @Test
     @WithMockUser(authorities = "EMPLOYEE_CREATE")
     void rejectsInvalidCreateRequest() throws Exception {
         String body = """
-                {"userId": null, "firstName": "  ", "lastName": "Lovelace",
-                 "phoneNumber": "111", "position": "OFFICE_WORKER"}
+                {"email": "not-an-email", "firstName": "  ", "lastName": "Lovelace",
+                 "phoneNumber": "600111111", "position": "OFFICE_WORKER"}
                 """;
 
         mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.userId").exists())
+                .andExpect(jsonPath("$.errors.email").exists())
                 .andExpect(jsonPath("$.errors.firstName").exists())
                 .andExpect(jsonPath("$.errors.hireDate").exists());
         verifyNoInteractions(employeeService);
@@ -175,7 +207,7 @@ class EmployeeControllerTest {
     @Test
     @WithMockUser(authorities = "EMPLOYEE_CREATE")
     void rejectsTooLongFields() throws Exception {
-        String body = VALID_CREATE_BODY.replace("\"111\"", "\"" + "1".repeat(21) + "\"");
+        String body = VALID_CREATE_BODY.replace("\"600111111\"", "\"" + "1".repeat(21) + "\"");
 
         mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
@@ -196,23 +228,13 @@ class EmployeeControllerTest {
 
     @Test
     @WithMockUser(authorities = "EMPLOYEE_CREATE")
-    void returns409WhenUserAlreadyHasEmployee() throws Exception {
+    void returns409WhenUsernameCannotBeGenerated() throws Exception {
         when(employeeService.createEmployee(any(EmployeeCreateRequestDTO.class)))
-                .thenThrow(new BusinessRuleViolationException("Employee already exists for this user"));
+                .thenThrow(new BusinessRuleViolationException("Cannot generate a unique username for this employee"));
 
         mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON).content(VALID_CREATE_BODY))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Employee already exists for this user"));
-    }
-
-    @Test
-    @WithMockUser(authorities = "EMPLOYEE_CREATE")
-    void returns404WhenUserDoesNotExist() throws Exception {
-        when(employeeService.createEmployee(any(EmployeeCreateRequestDTO.class)))
-                .thenThrow(new ResourceNotFoundException("User not found"));
-
-        mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON).content(VALID_CREATE_BODY))
-                .andExpect(status().isNotFound());
+                .andExpect(jsonPath("$.detail").value("Cannot generate a unique username for this employee"));
     }
 
     // ---------- PUT /api/employees/{id} ----------
@@ -227,7 +249,7 @@ class EmployeeControllerTest {
                 .andExpect(jsonPath("$.id").value(11));
 
         verify(employeeService).updateEmployee(11, new EmployeeUpdateRequestDTO(
-                "Grace", "Hopper", "222", LocalDate.of(2020, 2, 2), EmployeeRole.PRODUCTION_WORKER));
+                "Grace", "Hopper", "600222222", LocalDate.of(2020, 2, 2), EmployeeRole.PRODUCTION_WORKER));
     }
 
     @Test
@@ -334,7 +356,11 @@ class EmployeeControllerTest {
     // ---------- Fixtures ----------
 
     private static EmployeeResponseDTO employee(Integer id) {
-        return new EmployeeResponseDTO(id, 7, "Ada", "Lovelace", "111",
+        return new EmployeeResponseDTO(id, 7, "Ada", "Lovelace", "600111111",
                 LocalDate.of(2020, 1, 1), EmployeeRole.OFFICE_WORKER);
+    }
+
+    private static PageResponse<EmployeeResponseDTO> page(Pageable pageable, EmployeeResponseDTO... employees) {
+        return PageResponse.from(new PageImpl<>(List.of(employees), pageable, employees.length));
     }
 }

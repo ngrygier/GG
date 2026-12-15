@@ -1,11 +1,14 @@
 package pl.gg.crm.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.employee.EmployeeCreateRequestDTO;
+import pl.gg.crm.dto.employee.EmployeeCreatedResponseDTO;
 import pl.gg.crm.dto.employee.EmployeeResponseDTO;
 import pl.gg.crm.dto.employee.EmployeeUpdateRequestDTO;
 import pl.gg.crm.entity.Employee;
@@ -15,22 +18,28 @@ import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.repository.EmployeeRepository;
 import pl.gg.crm.repository.UserRepository;
+import pl.gg.crm.validation.PhoneNumbers;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 @Service
 @Transactional
 @RequiredArgsConstructor
 public class EmployeeService {
 
-    static final Sort DEFAULT_SORT = Sort.by("lastName", "firstName", "id");
+    public static final Sort DEFAULT_SORT = Sort.by("lastName", "firstName", "id");
+
+    /** Fields the employee list may be sorted by ({@code sort} request parameter). */
+    public static final Set<String> SORTABLE_FIELDS = Set.of("id", "firstName", "lastName", "hireDate", "position");
 
     private static final char LIKE_ESCAPE = '\\';
 
     private final EmployeeRepository employeeRepository;
     private final UserRepository userRepository;
+    private final UserService userService;
 
 
     @Transactional(readOnly = true)
@@ -47,10 +56,11 @@ public class EmployeeService {
     }
 
     @Transactional(readOnly = true)
-    public List<EmployeeResponseDTO> filterEmployees(
+    public PageResponse<EmployeeResponseDTO> filterEmployees(
             String firstName,
             String lastName,
-            EmployeeRole position
+            EmployeeRole position,
+            Pageable pageable
     ) {
         Specification<Employee> spec = Specification.unrestricted();
 
@@ -64,35 +74,30 @@ public class EmployeeService {
             spec = spec.and((root, query, cb) -> cb.equal(root.get("position"), position));
         }
 
-        return employeeRepository.findAll(spec, DEFAULT_SORT)
-                .stream()
-                .map(this::toDTO)
-                .toList();
+        return PageResponse.from(employeeRepository.findAll(spec, pageable), this::toDTO);
     }
 
 
-    public EmployeeResponseDTO createEmployee(EmployeeCreateRequestDTO dto) {
-        User user = userRepository.findById(dto.userId())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-
-        if(!user.getIsActive()){
-            throw new BusinessRuleViolationException("User is set as inactive");
-        }
-
-        if (employeeRepository.existsByUser_Id(user.getId())) {
-            throw new BusinessRuleViolationException("Employee already exists for this user");
-        }
+    /**
+     * Tworzy pracownika razem z kontem użytkownika w jednej transakcji: niepowodzenie którejkolwiek części
+     * wycofuje obie.
+     */
+    public EmployeeCreatedResponseDTO createEmployee(EmployeeCreateRequestDTO dto) {
+        UserService.NewAccount account = userService.createEmployeeAccount(dto.firstName(), dto.lastName(), dto.email());
 
         Employee employee = new Employee();
-        employee.setUser(user);
+        employee.setUser(account.user());
         applyDetails(employee, dto.firstName(), dto.lastName(), dto.phoneNumber(), dto.hireDate(), dto.position());
 
-        return toDTO(employeeRepository.save(employee));
+        // saveAndFlush: naruszenie ograniczeń (np. równoległe utworzenie tego samego loginu) wychodzi tutaj, nie przy commicie.
+        Employee saved = employeeRepository.saveAndFlush(employee);
+        return new EmployeeCreatedResponseDTO(toDTO(saved), account.user().getUsername(), account.temporaryPassword());
     }
 
 
     public EmployeeResponseDTO updateEmployee(Integer id, EmployeeUpdateRequestDTO dto) {
-        Employee employee = findEmployeeOrThrow(id);
+        Employee employee = employeeRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Employee not found"));
 
         if (employee.getPosition() == EmployeeRole.OWNER && dto.position() != EmployeeRole.OWNER) {
             ensureOwnersRemain();
@@ -126,8 +131,8 @@ public class EmployeeService {
     }
 
     private void ensureOwnersRemain() {
-        if (employeeRepository.findAllByPositionForUpdate(EmployeeRole.OWNER).size() <= 2) {
-            throw new BusinessRuleViolationException("Cannot demote the owner");
+        if (employeeRepository.findAllByPositionForUpdate(EmployeeRole.OWNER).size() <= 1) {
+            throw new BusinessRuleViolationException("Cannot demote the last owner");
         }
     }
 
@@ -141,7 +146,7 @@ public class EmployeeService {
     ) {
         employee.setFirstName(firstName.trim());
         employee.setLastName(lastName.trim());
-        employee.setPhoneNumber(phoneNumber.trim());
+        employee.setPhoneNumber(PhoneNumbers.normalize(phoneNumber));
         employee.setHireDate(hireDate);
         employee.setPosition(position);
     }

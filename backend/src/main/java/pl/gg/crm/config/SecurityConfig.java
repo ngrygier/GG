@@ -4,7 +4,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authorization.AuthenticatedAuthorizationManager;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -19,6 +24,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
 import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import pl.gg.crm.security.authority.AuthorityMapper;
 import org.springframework.security.core.userdetails.UserDetailsService;
 
 /**
@@ -41,6 +48,17 @@ public class SecurityConfig {
             // Strona błędów Spring Boot - bez tego wyjątek na publicznym endpoincie kończyłby się 401 zamiast właściwym statusem.
             "/error"
     };
+
+    static final String PASSWORD_CHANGE_ENDPOINT = "/auth/change-password";
+
+    /**
+     * Uwierzytelniony użytkownik, który nie musi już zmienić hasła tymczasowego. Token konta z hasłem tymczasowym
+     * niesie {@link AuthorityMapper#PASSWORD_CHANGE_REQUIRED} i do czasu zmiany hasła dostaje 403 na każdym innym endpoincie.
+     */
+    private static final AuthorizationManager<RequestAuthorizationContext> AUTHENTICATED_WITHOUT_PENDING_PASSWORD_CHANGE =
+            AuthorizationManagers.allOf(
+                    AuthenticatedAuthorizationManager.authenticated(),
+                    AuthorizationManagers.not(AuthorityAuthorizationManager.hasAuthority(AuthorityMapper.PASSWORD_CHANGE_REQUIRED)));
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -89,7 +107,9 @@ public class SecurityConfig {
                         .accessDeniedHandler(new BearerTokenAccessDeniedHandler()))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
-                        .anyRequest().authenticated());
+                        // Jedyny endpoint dostępny z tokenem wydanym dla hasła tymczasowego.
+                        .requestMatchers(HttpMethod.POST, PASSWORD_CHANGE_ENDPOINT).authenticated()
+                        .anyRequest().access(AUTHENTICATED_WITHOUT_PENDING_PASSWORD_CHANGE));
 
         configureJwtResourceServer(http, jwtDecoderProvider.getIfAvailable(), jwtAuthenticationConverter);
         return http.build();
