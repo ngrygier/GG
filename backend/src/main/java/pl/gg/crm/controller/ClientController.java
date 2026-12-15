@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -17,6 +18,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import pl.gg.crm.common.pagination.PageRequests;
+import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.client.ClientCreateRequestDTO;
 import pl.gg.crm.dto.client.ClientResponseDTO;
 import pl.gg.crm.dto.client.ClientStatusRequestDTO;
@@ -26,7 +29,6 @@ import pl.gg.crm.service.ClientService;
 
 import java.net.URI;
 import java.time.LocalDate;
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/clients")
@@ -60,13 +62,16 @@ public class ClientController {
     }
 
     /**
-     * Lista klientów z opcjonalnymi filtrami łączonymi AND, np. {@code ?name=kow&city=krak&type=INDIVIDUAL&active=true}.
+     * Lista klientów z paginacją i opcjonalnymi filtrami łączonymi AND, np.
+     * {@code ?name=kow&city=krak&type=INDIVIDUAL&active=true&page=0&size=20&sort=lastName,desc}.
      * Tekst - fragment bez rozróżniania wielkości liter, {@code postalCode} - prefiks, {@code phone} - po cyfrach,
      * daty {@code yyyy-MM-dd} włącznie (Europe/Warsaw). Kryteria adresowe dotyczą tego samego adresu.
      * {@code designerId} - klienci poleceni przez projektanta.
+     * Zwraca jedną stronę ({@link PageResponse}); bez {@code sort} najnowsi klienci pierwsi
+     * ({@link ClientService#DEFAULT_SORT}), sortować można po {@link ClientService#SORTABLE_FIELDS}.
      */
     @GetMapping
-    public List<ClientResponseDTO> getClients(
+    public PageResponse<ClientResponseDTO> getClients(
             @RequestParam(required = false) @Size(max = 100) String name,
             @RequestParam(required = false) ClientType type,
             @RequestParam(required = false) Boolean active,
@@ -79,17 +84,21 @@ public class ClientController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdFrom,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdTo,
             @RequestParam(required = false) @Size(max = 100) String q,
-            @RequestParam(required = false) Integer designerId) {
+            @RequestParam(required = false) Integer designerId,
+            @RequestParam(defaultValue = PageRequests.DEFAULT_PAGE) int page,
+            @RequestParam(defaultValue = PageRequests.DEFAULT_SIZE) int size,
+            @RequestParam(required = false) String sort) {
         return clientService.filterClients(name, type, active, email, phone, city, street, postalCode,
-                createdFrom, createdTo, q, designerId);
+                createdFrom, createdTo, q, designerId, pageable(page, size, sort));
     }
 
     /**
      * Wyszukiwanie tekstowe po imieniu, nazwisku, firmie, emailu, telefonie i adresie. Przyjmuje też wszystkie
-     * filtry listy - działa jak lista z obowiązkowym {@code q} (min. 2 znaki).
+     * filtry listy oraz {@code page}, {@code size} i {@code sort} - działa jak lista z obowiązkowym {@code q}
+     * (min. 2 znaki) i zwraca jedną stronę wyników.
      */
     @GetMapping("/search")
-    public List<ClientResponseDTO> searchClients(
+    public PageResponse<ClientResponseDTO> searchClients(
             @RequestParam @Size(max = 100)
             @Pattern(regexp = MIN_TWO_CHARACTERS, message = "must contain at least 2 non-whitespace characters") String q,
             @RequestParam(required = false) @Size(max = 100) String name,
@@ -103,9 +112,12 @@ public class ClientController {
             @RequestParam(required = false) @Size(max = 10) String postalCode,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdFrom,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdTo,
-            @RequestParam(required = false) Integer designerId) {
+            @RequestParam(required = false) Integer designerId,
+            @RequestParam(defaultValue = PageRequests.DEFAULT_PAGE) int page,
+            @RequestParam(defaultValue = PageRequests.DEFAULT_SIZE) int size,
+            @RequestParam(required = false) String sort) {
         return clientService.filterClients(name, type, active, email, phone, city, street, postalCode,
-                createdFrom, createdTo, q, designerId);
+                createdFrom, createdTo, q, designerId, pageable(page, size, sort));
     }
 
     @PutMapping("/{id}")
@@ -125,4 +137,7 @@ public class ClientController {
         return ResponseEntity.noContent().build();
     }
 
+    private static Pageable pageable(int page, int size, String sort) {
+        return PageRequests.of(page, size, sort, ClientService.DEFAULT_SORT, ClientService.SORTABLE_FIELDS);
+    }
 }

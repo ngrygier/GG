@@ -5,12 +5,17 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.client.ClientDesignerDTO;
 import pl.gg.crm.dto.client.ClientResponseDTO;
 import pl.gg.crm.dto.client.ClientStatusRequestDTO;
@@ -56,6 +61,9 @@ class ClientControllerTest {
             {"firstName":"Jan","lastName":"Kowalski","email":"jan@example.com","phoneNumber":"600 123 456",
              "addresses":[{"street":"Długa","buildingNumber":"5","postalCode":"00-001","city":"Kraków"}]}
             """;
+
+    /** Pageable, który kontroler buduje bez parametrów {@code page}, {@code size} i {@code sort}. */
+    private static final Pageable DEFAULT_PAGE = PageRequest.of(0, 10, ClientService.DEFAULT_SORT);
 
     @Autowired
     private MockMvc mvc;
@@ -114,17 +122,62 @@ class ClientControllerTest {
     }
 
     @Test
-    void listReturnsPlainListWithoutPaging() throws Exception {
-        given(filterClients()).willReturn(List.of(response(1)));
+    void listReturnsFirstPageWithDefaultSort() throws Exception {
+        given(filterClients()).willReturn(page(List.of(response(1)), DEFAULT_PAGE, 1));
 
         mvc.perform(get("/api/clients"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(1))
-                .andExpect(jsonPath("$[0].designer.id").value(3))
-                .andExpect(jsonPath("$[0].designer.lastName").value("Projektant"))
-                .andExpect(jsonPath("$.length()").value(1));
+                .andExpect(jsonPath("$.content[0].id").value(1))
+                .andExpect(jsonPath("$.content[0].designer.id").value(3))
+                .andExpect(jsonPath("$.content[0].designer.lastName").value("Projektant"))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true))
+                .andExpect(jsonPath("$.hasNext").value(false))
+                .andExpect(jsonPath("$.hasPrevious").value(false));
 
-        verify(clientService).filterClients(null, null, null, null, null, null, null, null, null, null, null, null);
+        verify(clientService).filterClients(null, null, null, null, null, null, null, null, null, null, null, null,
+                DEFAULT_PAGE);
+    }
+
+    @Test
+    void listPassesPageSizeAndCustomSort() throws Exception {
+        Pageable expected = PageRequest.of(2, 5, Sort.by(Sort.Direction.DESC, "lastName").and(Sort.by("id")));
+        given(filterClients()).willReturn(page(List.of(response(11)), expected, 11));
+
+        mvc.perform(get("/api/clients").param("page", "2").param("size", "5").param("sort", "lastName,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(11))
+                .andExpect(jsonPath("$.page").value(2))
+                .andExpect(jsonPath("$.size").value(5))
+                .andExpect(jsonPath("$.totalElements").value(11))
+                .andExpect(jsonPath("$.totalPages").value(3))
+                .andExpect(jsonPath("$.last").value(true))
+                .andExpect(jsonPath("$.hasPrevious").value(true));
+
+        verify(clientService).filterClients(null, null, null, null, null, null, null, null, null, null, null, null,
+                expected);
+    }
+
+    @Test
+    void listRejectsInvalidPaging() throws Exception {
+        mvc.perform(get("/api/clients").param("page", "-1")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/clients").param("page", "abc")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/clients").param("size", "0")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/clients").param("size", "101")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/clients").param("sort", "phoneNumber"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Cannot sort by: phoneNumber"));
+        mvc.perform(get("/api/clients").param("sort", "lastName,up")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/clients/search").param("q", "kow").param("sort", "addresses"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/clients/search").param("q", "kow").param("size", "1000"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(clientService);
     }
 
     @Test
@@ -199,7 +252,7 @@ class ClientControllerTest {
 
     @Test
     void listBindsAllFilters() throws Exception {
-        given(filterClients()).willReturn(List.of());
+        given(filterClients()).willReturn(page(List.of(), DEFAULT_PAGE, 0));
 
         mvc.perform(get("/api/clients")
                         .param("name", "kow").param("type", "COMPANY").param("active", "false").param("email", "acme")
@@ -209,7 +262,7 @@ class ClientControllerTest {
                 .andExpect(status().isOk());
 
         verify(clientService).filterClients("kow", ClientType.COMPANY, false, "acme", "600-123", "Krak", "Dług", "30-",
-                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), "x", 3);
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), "x", 3, DEFAULT_PAGE);
     }
 
     @Test
@@ -229,7 +282,7 @@ class ClientControllerTest {
 
     @Test
     void emptyFiltersFromFormAreAccepted() throws Exception {
-        given(filterClients()).willReturn(List.of());
+        given(filterClients()).willReturn(page(List.of(), DEFAULT_PAGE, 0));
 
         mvc.perform(get("/api/clients")
                         .param("name", "kow").param("phone", "").param("city", "").param("type", "").param("createdFrom", ""))
@@ -237,7 +290,7 @@ class ClientControllerTest {
         mvc.perform(get("/api/clients/search").param("q", "kow").param("phone", " "))
                 .andExpect(status().isOk());
 
-        verify(clientService).filterClients("kow", null, null, null, "", "", null, null, null, null, null, null);
+        verify(clientService).filterClients("kow", null, null, null, "", "", null, null, null, null, null, null, DEFAULT_PAGE);
     }
 
     @Test
@@ -251,14 +304,35 @@ class ClientControllerTest {
 
     @Test
     void searchPassesQueryTogetherWithFilters() throws Exception {
-        given(filterClients()).willReturn(List.of(response(1)));
+        given(filterClients()).willReturn(page(List.of(response(1)), DEFAULT_PAGE, 1));
 
         mvc.perform(get("/api/clients/search").param("q", "kowalski kraków").param("type", "INDIVIDUAL"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(1));
+                .andExpect(jsonPath("$.content[0].id").value(1))
+                .andExpect(jsonPath("$.totalElements").value(1));
 
         verify(clientService).filterClients(null, ClientType.INDIVIDUAL, null, null, null, null, null, null,
-                null, null, "kowalski kraków", null);
+                null, null, "kowalski kraków", null, DEFAULT_PAGE);
+    }
+
+    @Test
+    void searchIsPagedAndSorted() throws Exception {
+        Pageable expected = PageRequest.of(1, 20, Sort.by(Sort.Direction.ASC, "companyName").and(Sort.by("id")));
+        given(filterClients()).willReturn(page(List.of(response(21), response(22)), expected, 42));
+
+        mvc.perform(get("/api/clients/search").param("q", "acme")
+                        .param("page", "1").param("size", "20").param("sort", "companyName"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(21))
+                .andExpect(jsonPath("$.content[1].id").value(22))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalElements").value(42))
+                .andExpect(jsonPath("$.totalPages").value(3))
+                .andExpect(jsonPath("$.hasNext").value(true));
+
+        verify(clientService).filterClients(null, null, null, null, null, null, null, null, null, null, "acme", null,
+                expected);
     }
 
     @Test
@@ -276,8 +350,13 @@ class ClientControllerTest {
     }
 
     /** Dowolne wywołanie filterClients - do stubowania. */
-    private List<ClientResponseDTO> filterClients() {
-        return clientService.filterClients(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any());
+    private PageResponse<ClientResponseDTO> filterClients() {
+        return clientService.filterClients(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                any(), any());
+    }
+
+    private static PageResponse<ClientResponseDTO> page(List<ClientResponseDTO> content, Pageable pageable, long total) {
+        return PageResponse.from(new PageImpl<>(content, pageable, total));
     }
 
     private static ClientResponseDTO response(int id) {
