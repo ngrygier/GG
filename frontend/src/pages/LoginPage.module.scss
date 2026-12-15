@@ -1,0 +1,58 @@
+@use '@/styles/abstracts' as *;
+
+// Tymczasowy, neutralny wygląd - docelowy projekt strony logowania powstanie w kolejnym etapie.
+
+.page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: $space-6 $space-4;
+}
+
+.panel {
+  width: 100%;
+  max-width: 24rem;
+  padding: $space-8 $space-6;
+  border-radius: $radius-lg;
+  background-color: var(--color-surface);
+}
+
+.brand {
+  display: flex;
+  justify-content: center;
+  margin-bottom: $space-6;
+  padding: $space-4;
+  border-radius: $radius-md;
+  background-color: var(--color-sidebar-bg);
+}
+
+.title {
+  margin-bottom: $space-6;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  text-align: center;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+}
+
+.error,
+.info {
+  padding: $space-2 $space-3;
+  border-radius: $radius-sm;
+  font-size: $font-size-sm;
+}
+
+.error {
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+.info {
+  background-color: var(--color-surface-muted);
+  color: var(--color-text);
+}

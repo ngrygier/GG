@@ -1,0 +1,35 @@
+@use '@/styles/abstracts' as *;
+
+.dialog {
+  width: min(28rem, calc(100vw - #{$space-8}));
+  padding: $space-6;
+  border: none;
+  border-radius: $radius-lg;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+
+  &::backdrop {
+    background-color: rgb(0 0 0 / 35%);
+  }
+}
+
+.title {
+  margin-bottom: $space-3;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+  font-size: $font-size-sm;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: $space-3;
+  margin-top: $space-6;
+}

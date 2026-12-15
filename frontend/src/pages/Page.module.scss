@@ -1,0 +1,29 @@
+@use '@/styles/abstracts' as *;
+
+// Wspólne style prostych stron (start, 404, błąd trasy, moduły w przygotowaniu).
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+  max-width: 40rem;
+}
+
+.standalone {
+  margin: 0 auto;
+  padding: $space-8 $space-4;
+}
+
+.title {
+  font-size: $font-size-xl;
+  font-weight: $font-weight-semibold;
+}
+
+.card-title {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
