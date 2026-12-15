@@ -60,7 +60,7 @@ export function ClientEditPage() {
     try {
       await updateClientMutation.mutateAsync({
         id: current.id,
-        request: toUpdateRequest(values, current.active),
+        request: toUpdateRequest(values, current.active, current.designer?.id ?? null),
       });
       returnToProfile(current.id);
       return undefined;

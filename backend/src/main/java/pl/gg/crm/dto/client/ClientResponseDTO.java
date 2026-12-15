@@ -9,6 +9,7 @@ import java.util.List;
  * Klient w API (szczegóły i listy).
  *
  * @param displayName nazwa firmy albo "Imię Nazwisko" - gotowa etykieta dla UI
+ * @param designer    projektant, który polecił klienta, albo {@code null}
  */
 public record ClientResponseDTO(
         Integer id,
@@ -21,6 +22,7 @@ public record ClientResponseDTO(
         String phoneNumber,
         Boolean active,
         Instant createdAt,
-        List<ClientAddressResponseDTO> addresses
+        List<ClientAddressResponseDTO> addresses,
+        ClientDesignerDTO designer
 ) {
 }

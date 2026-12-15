@@ -11,6 +11,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import pl.gg.crm.dto.client.ClientDesignerDTO;
 import pl.gg.crm.dto.client.ClientResponseDTO;
 import pl.gg.crm.dto.client.ClientStatusRequestDTO;
 import pl.gg.crm.enums.ClientType;
@@ -119,9 +120,11 @@ class ClientControllerTest {
         mvc.perform(get("/api/clients"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].designer.id").value(3))
+                .andExpect(jsonPath("$[0].designer.lastName").value("Projektant"))
                 .andExpect(jsonPath("$.length()").value(1));
 
-        verify(clientService).filterClients(null, null, null, null, null, null, null, null, null, null, null);
+        verify(clientService).filterClients(null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     @Test
@@ -202,11 +205,11 @@ class ClientControllerTest {
                         .param("name", "kow").param("type", "COMPANY").param("active", "false").param("email", "acme")
                         .param("phone", "600-123").param("city", "Krak").param("street", "Dług")
                         .param("postalCode", "30-").param("createdFrom", "2026-01-01").param("createdTo", "2026-12-31")
-                        .param("q", "x"))
+                        .param("q", "x").param("designerId", "3"))
                 .andExpect(status().isOk());
 
         verify(clientService).filterClients("kow", ClientType.COMPANY, false, "acme", "600-123", "Krak", "Dług", "30-",
-                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), "x");
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), "x", 3);
     }
 
     @Test
@@ -234,7 +237,7 @@ class ClientControllerTest {
         mvc.perform(get("/api/clients/search").param("q", "kow").param("phone", " "))
                 .andExpect(status().isOk());
 
-        verify(clientService).filterClients("kow", null, null, null, "", "", null, null, null, null, null);
+        verify(clientService).filterClients("kow", null, null, null, "", "", null, null, null, null, null, null);
     }
 
     @Test
@@ -255,7 +258,7 @@ class ClientControllerTest {
                 .andExpect(jsonPath("$[0].id").value(1));
 
         verify(clientService).filterClients(null, ClientType.INDIVIDUAL, null, null, null, null, null, null,
-                null, null, "kowalski kraków");
+                null, null, "kowalski kraków", null);
     }
 
     @Test
@@ -274,11 +277,12 @@ class ClientControllerTest {
 
     /** Dowolne wywołanie filterClients - do stubowania. */
     private List<ClientResponseDTO> filterClients() {
-        return clientService.filterClients(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any());
+        return clientService.filterClients(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     private static ClientResponseDTO response(int id) {
         return new ClientResponseDTO(id, ClientType.INDIVIDUAL, "Jan", "Kowalski", null, "Jan Kowalski",
-                "jan@example.com", "600123456", true, Instant.parse("2026-11-28T10:00:00Z"), List.of());
+                "jan@example.com", "600123456", true, Instant.parse("2026-11-28T10:00:00Z"), List.of(),
+                new ClientDesignerDTO(3, "Anna", "Projektant"));
     }
 }

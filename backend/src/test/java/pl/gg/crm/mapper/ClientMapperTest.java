@@ -3,9 +3,11 @@ package pl.gg.crm.mapper;
 import org.junit.jupiter.api.Test;
 import pl.gg.crm.dto.client.ClientAddressRequestDTO;
 import pl.gg.crm.dto.client.ClientCreateRequestDTO;
+import pl.gg.crm.dto.client.ClientDesignerDTO;
 import pl.gg.crm.dto.client.ClientResponseDTO;
 import pl.gg.crm.dto.client.ClientUpdateRequestDTO;
 import pl.gg.crm.entity.Client;
+import pl.gg.crm.entity.Designer;
 import pl.gg.crm.enums.ClientType;
 
 import java.util.List;
@@ -20,7 +22,7 @@ class ClientMapperTest {
     void toEntityNormalizesInputAndLinksAddresses() {
         ClientCreateRequestDTO request = new ClientCreateRequestDTO(" Jan ", " Kowalski ", "  ", " Jan@Example.COM ",
                 "+48 600-123-456",
-                List.of(new ClientAddressRequestDTO(" Długa ", " 5 ", " ", " 00-001 ", " Kraków ")), null);
+                List.of(new ClientAddressRequestDTO(" Długa ", " 5 ", " ", " 00-001 ", " Kraków ")), null, null);
 
         Client client = mapper.toEntity(request);
 
@@ -39,13 +41,13 @@ class ClientMapperTest {
 
     @Test
     void toEntityWithoutAddressesGivesEmptyList() {
-        Client client = mapper.toEntity(new ClientCreateRequestDTO(null, null, "ACME", "a@acme.pl", "600123456", null, null));
+        Client client = mapper.toEntity(new ClientCreateRequestDTO(null, null, "ACME", "a@acme.pl", "600123456", null, null, null));
         assertThat(client.getAddresses()).isEmpty();
     }
 
     @Test
     void blankCompanyNameFromDatabaseMeansIndividual() {
-        Client client = mapper.toEntity(new ClientCreateRequestDTO("Jan", "Kowalski", null, "j@x.pl", "600123456", null, null));
+        Client client = mapper.toEntity(new ClientCreateRequestDTO("Jan", "Kowalski", null, "j@x.pl", "600123456", null, null, null));
         client.setCompanyName("  ");
 
         ClientResponseDTO response = mapper.toResponse(client, client.getAddresses());
@@ -56,8 +58,8 @@ class ClientMapperTest {
 
     @Test
     void newClientIsActiveUnlessStatedOtherwise() {
-        Client defaulted = mapper.toEntity(new ClientCreateRequestDTO(null, null, "ACME", "a@acme.pl", "600123456", null, null));
-        Client inactive = mapper.toEntity(new ClientCreateRequestDTO(null, null, "ACME", "a@acme.pl", "600123456", null, false));
+        Client defaulted = mapper.toEntity(new ClientCreateRequestDTO(null, null, "ACME", "a@acme.pl", "600123456", null, null, null));
+        Client inactive = mapper.toEntity(new ClientCreateRequestDTO(null, null, "ACME", "a@acme.pl", "600123456", null, false, null));
 
         assertThat(defaulted.getIsActive()).isTrue();
         assertThat(inactive.getIsActive()).isFalse();
@@ -66,9 +68,9 @@ class ClientMapperTest {
 
     @Test
     void applyUpdateReplacesAllClientFields() {
-        Client client = mapper.toEntity(new ClientCreateRequestDTO("Jan", "Kowalski", "ACME", "a@acme.pl", "600123456", null, null));
+        Client client = mapper.toEntity(new ClientCreateRequestDTO("Jan", "Kowalski", "ACME", "a@acme.pl", "600123456", null, null, null));
 
-        mapper.applyUpdate(client, new ClientUpdateRequestDTO("Anna", "Nowak", null, "anna@example.com", "700 000 000", false));
+        mapper.applyUpdate(client, new ClientUpdateRequestDTO("Anna", "Nowak", null, "anna@example.com", "700 000 000", false, null));
 
         assertThat(client.getFirstName()).isEqualTo("Anna");
         assertThat(client.getCompanyName()).isNull();
@@ -78,8 +80,8 @@ class ClientMapperTest {
 
     @Test
     void responseHasDerivedTypeAndDisplayName() {
-        Client person = mapper.toEntity(new ClientCreateRequestDTO("Jan", "Kowalski", null, "j@x.pl", "600123456", null, null));
-        Client company = mapper.toEntity(new ClientCreateRequestDTO("Jan", "Kowalski", "ACME", "j@x.pl", "600123456", null, null));
+        Client person = mapper.toEntity(new ClientCreateRequestDTO("Jan", "Kowalski", null, "j@x.pl", "600123456", null, null, null));
+        Client company = mapper.toEntity(new ClientCreateRequestDTO("Jan", "Kowalski", "ACME", "j@x.pl", "600123456", null, null, null));
 
         ClientResponseDTO personResponse = mapper.toResponse(person, person.getAddresses());
         ClientResponseDTO companyResponse = mapper.toResponse(company, company.getAddresses());
@@ -88,5 +90,20 @@ class ClientMapperTest {
         assertThat(personResponse.displayName()).isEqualTo("Jan Kowalski");
         assertThat(companyResponse.type()).isEqualTo(ClientType.COMPANY);
         assertThat(companyResponse.displayName()).isEqualTo("ACME");
+    }
+
+    @Test
+    void responseHasDesignerWhenSet() {
+        Client client = mapper.toEntity(new ClientCreateRequestDTO("Jan", "Kowalski", null, "j@x.pl", "600123456", null, null, null));
+        Designer designer = new Designer();
+        designer.setId(3);
+        designer.setFirstName("Anna");
+        designer.setLastName("Projektant");
+
+        assertThat(mapper.toResponse(client, client.getAddresses()).designer()).isNull();
+
+        client.setDesigner(designer);
+        assertThat(mapper.toResponse(client, client.getAddresses()).designer())
+                .isEqualTo(new ClientDesignerDTO(3, "Anna", "Projektant"));
     }
 }

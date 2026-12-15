@@ -47,6 +47,11 @@ public final class ClientSpecifications {
         return (root, query, cb) -> cb.equal(root.get("isActive"), active);
     }
 
+    /** Klienci poleceni przez projektanta (porównanie klucza obcego, bez JOIN). */
+    public static Specification<Client> hasDesigner(Integer designerId) {
+        return (root, query, cb) -> cb.equal(root.get("designer").get("id"), designerId);
+    }
+
     public static Specification<Client> emailContains(String value) {
         return (root, query, cb) -> contains(cb, root.get("email"), value);
     }

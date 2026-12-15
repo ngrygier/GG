@@ -15,6 +15,7 @@ import pl.gg.crm.dto.client.ClientStatusRequestDTO;
 import pl.gg.crm.dto.client.ClientUpdateRequestDTO;
 import pl.gg.crm.mapper.ClientMapper;
 import pl.gg.crm.repository.ClientRepository;
+import pl.gg.crm.repository.DesignerRepository;
 
 import java.util.List;
 import java.util.Optional;
@@ -42,12 +43,15 @@ class ClientServiceSecurityTest {
     @MockitoBean
     private ClientRepository clientRepository;
 
+    @MockitoBean
+    private DesignerRepository designerRepository;
+
     @Test
     @WithMockUser(authorities = "CLIENT_READ")
     void readPermissionAllowsReadingOnly() {
         given(clientRepository.findAll(any(Specification.class), any(Sort.class))).willReturn(List.of());
 
-        assertThatCode(() -> clientService.filterClients(null, null, null, null, null, null, null, null, null, null, null)).doesNotThrowAnyException();
+        assertThatCode(() -> clientService.filterClients(null, null, null, null, null, null, null, null, null, null, null, null)).doesNotThrowAnyException();
         assertThatThrownBy(() -> clientService.delete(1)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> clientService.create(null)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> clientService.update(1, update())).isInstanceOf(AccessDeniedException.class);
@@ -59,7 +63,7 @@ class ClientServiceSecurityTest {
     @WithMockUser(authorities = {"TASK_READ", "PROJECT_READ", "TASK_UPDATE"})
     void productionWorkerPermissionsDoNotGrantClientAccess() {
         assertThatThrownBy(() -> clientService.getById(1)).isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> clientService.filterClients(null, null, null, null, null, null, null, null, null, null, null)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> clientService.filterClients(null, null, null, null, null, null, null, null, null, null, null, null)).isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
@@ -90,6 +94,6 @@ class ClientServiceSecurityTest {
     }
 
     private static ClientUpdateRequestDTO update() {
-        return new ClientUpdateRequestDTO(null, null, "ACME", "a@acme.pl", "600123456", true);
+        return new ClientUpdateRequestDTO(null, null, "ACME", "a@acme.pl", "600123456", true, null);
     }
 }

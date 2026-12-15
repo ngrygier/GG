@@ -15,6 +15,13 @@ export interface ClientAddress {
   city: string;
 }
 
+/** `ClientDesignerDTO` - projektant, który polecił klienta firmie. */
+export interface ClientDesigner {
+  id: number;
+  firstName: string;
+  lastName: string;
+}
+
 /** `ClientResponseDTO` - ten sam kształt w liście (`GET /api/clients`) i szczegółach (`GET /api/clients/{id}`). */
 export interface Client {
   id: number;
@@ -30,6 +37,8 @@ export interface Client {
   /** `Instant` jako tekst ISO-8601. */
   createdAt: string;
   addresses: ClientAddress[];
+  /** Projektant, który polecił klienta; `null` = brak. */
+  designer: ClientDesigner | null;
 }
 
 /**
@@ -77,6 +86,8 @@ export interface ClientCreateRequest {
    * nie udostępnia - do tego czasu nowy klient jest zapisywany jako nieaktywny (`false`).
    */
   active: boolean;
+  /** Projektant, który polecił klienta; `null` = brak. Formularz jeszcze go nie wybiera. */
+  designerId: number | null;
 }
 
 /**
@@ -91,4 +102,9 @@ export interface ClientUpdateRequest {
   phoneNumber: string;
   /** Wymagane przez backend. Formularz nie zmienia statusu - wysyła bieżącą wartość pobraną z API. */
   active: boolean;
+  /**
+   * Formularz nie zmienia projektanta - wysyła bieżącą wartość pobraną z API (jak `active`).
+   * Pominięcie pola wyczyściłoby projektanta, bo PUT zastępuje cały stan klienta.
+   */
+  designerId: number | null;
 }

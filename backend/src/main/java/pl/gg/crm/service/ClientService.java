@@ -14,12 +14,14 @@ import pl.gg.crm.dto.client.ClientResponseDTO;
 import pl.gg.crm.dto.client.ClientStatusRequestDTO;
 import pl.gg.crm.dto.client.ClientUpdateRequestDTO;
 import pl.gg.crm.entity.Client;
+import pl.gg.crm.entity.Designer;
 import pl.gg.crm.enums.ClientType;
 import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.mapper.ClientMapper;
 import pl.gg.crm.repository.ClientRepository;
+import pl.gg.crm.repository.DesignerRepository;
 import pl.gg.crm.repository.specification.ClientSpecifications;
 
 import java.time.Instant;
@@ -46,12 +48,14 @@ public class ClientService {
     static final LocalDate MAX_DATE = LocalDate.of(9999, 12, 31);
 
     private final ClientRepository clientRepository;
+    private final DesignerRepository designerRepository;
     private final ClientMapper clientMapper;
 
     @PreAuthorize("hasAuthority('CLIENT_CREATE')")
     @Transactional
     public ClientResponseDTO create(@NotNull @Valid ClientCreateRequestDTO request) {
         Client client = clientMapper.toEntity(request);
+        client.setDesigner(findDesignerOrNull(request.designerId()));
         // PostgreSQL przechowuje mikrosekundy - obcinamy, żeby odpowiedź była równa temu, co zapisano.
         client.setCreatedAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
         Client saved = clientRepository.save(client);
@@ -79,7 +83,8 @@ public class ClientService {
                                                  String postalCode,
                                                  LocalDate createdFrom,
                                                  LocalDate createdTo,
-                                                 String q) {
+                                                 String q,
+                                                 Integer designerId) {
         validateCreatedRange(createdFrom, createdTo);
 
         Specification<Client> spec = Specification.unrestricted();
@@ -110,6 +115,9 @@ public class ClientService {
         if (hasText(q)) {
             spec = spec.and(ClientSpecifications.matchesQuery(q));
         }
+        if (designerId != null) {
+            spec = spec.and(ClientSpecifications.hasDesigner(designerId));
+        }
 
         return clientRepository.findAll(spec, DEFAULT_SORT).stream()
                 .map(client -> clientMapper.toResponse(client, client.getAddresses()))
@@ -120,8 +128,20 @@ public class ClientService {
     @Transactional
     public ClientResponseDTO update(Integer id, @NotNull @Valid ClientUpdateRequestDTO request) {
         Client client = getWithAddresses(id);
+        // projektanta sprawdzamy przed zmianą klienta - przy 404 klient zostaje nietknięty
+        Designer designer = findDesignerOrNull(request.designerId());
         clientMapper.applyUpdate(client, request);
+        client.setDesigner(designer);
         return clientMapper.toResponse(client, client.getAddresses());
+    }
+
+    /** {@code null} = klient bez projektanta; nieistniejący projektant daje 404. */
+    private Designer findDesignerOrNull(Integer designerId) {
+        if (designerId == null) {
+            return null;
+        }
+        return designerRepository.findById(designerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Designer", designerId));
     }
 
     /** Zmienia tylko status; pozostałe dane klienta zostają bez zmian. */

@@ -63,6 +63,7 @@ public class ClientController {
      * Lista klientów z opcjonalnymi filtrami łączonymi AND, np. {@code ?name=kow&city=krak&type=INDIVIDUAL&active=true}.
      * Tekst - fragment bez rozróżniania wielkości liter, {@code postalCode} - prefiks, {@code phone} - po cyfrach,
      * daty {@code yyyy-MM-dd} włącznie (Europe/Warsaw). Kryteria adresowe dotyczą tego samego adresu.
+     * {@code designerId} - klienci poleceni przez projektanta.
      */
     @GetMapping
     public List<ClientResponseDTO> getClients(
@@ -77,9 +78,10 @@ public class ClientController {
             @RequestParam(required = false) @Size(max = 10) String postalCode,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdFrom,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdTo,
-            @RequestParam(required = false) @Size(max = 100) String q) {
+            @RequestParam(required = false) @Size(max = 100) String q,
+            @RequestParam(required = false) Integer designerId) {
         return clientService.filterClients(name, type, active, email, phone, city, street, postalCode,
-                createdFrom, createdTo, q);
+                createdFrom, createdTo, q, designerId);
     }
 
     /**
@@ -100,9 +102,10 @@ public class ClientController {
             @RequestParam(required = false) @Size(max = 100) String street,
             @RequestParam(required = false) @Size(max = 10) String postalCode,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdFrom,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdTo) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdTo,
+            @RequestParam(required = false) Integer designerId) {
         return clientService.filterClients(name, type, active, email, phone, city, street, postalCode,
-                createdFrom, createdTo, q);
+                createdFrom, createdTo, q, designerId);
     }
 
     @PutMapping("/{id}")

@@ -16,13 +16,13 @@ import java.util.Optional;
 
 public interface ClientRepository extends JpaRepository<Client, Integer>, JpaSpecificationExecutor<Client> {
 
-    /** Lista z filtrami razem z adresami w jednym zapytaniu (JOIN FETCH) - bez N+1. */
+    /** Lista z filtrami razem z adresami i projektantem w jednym zapytaniu (JOIN FETCH) - bez N+1. */
     @Override
-    @EntityGraph(attributePaths = "addresses")
+    @EntityGraph(attributePaths = {"addresses", "designer"})
     List<Client> findAll(Specification<Client> spec, Sort sort);
 
-    /** Klient razem z adresami w jednym zapytaniu (JOIN FETCH). */
-    @EntityGraph(attributePaths = "addresses")
+    /** Klient razem z adresami i projektantem w jednym zapytaniu (JOIN FETCH). */
+    @EntityGraph(attributePaths = {"addresses", "designer"})
     Optional<Client> findWithAddressesById(Integer id);
 
     /**
