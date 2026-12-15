@@ -1,0 +1,44 @@
+@use '@/styles/abstracts' as *;
+
+.wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.icon {
+  position: absolute;
+  left: $space-3;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.input {
+  width: 100%;
+  height: $control-height;
+  padding: 0 $space-3 0 calc(#{$space-3} + 16px + #{$space-3});
+  border: 1px solid transparent;
+  border-radius: $radius-sm;
+  background-color: var(--color-surface-muted);
+  font-size: $font-size-sm;
+
+  &::placeholder {
+    color: var(--color-text-muted);
+  }
+
+  &:focus {
+    outline: none;
+    border-color: var(--color-border);
+    background-color: var(--color-surface);
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+
+  // Natywny przycisk czyszczenia w Chromium - zostaje, ale bez domyślnego wyglądu przeglądarki.
+  &::-webkit-search-cancel-button {
+    cursor: pointer;
+  }
+}
