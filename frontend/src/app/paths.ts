@@ -12,6 +12,9 @@ export const paths = {
   clientDetails: '/clients/:id',
   clientEdit: '/clients/:id/edit',
   designers: '/designers',
+  designerNew: '/designers/new',
+  designerDetails: '/designers/:id',
+  designerEdit: '/designers/:id/edit',
   offers: '/offers',
   projects: '/projects',
   contracts: '/contracts',
@@ -27,6 +30,14 @@ export function clientPath(id: number): string {
 
 export function clientEditPath(id: number): string {
   return `${clientPath(id)}/edit`;
+}
+
+export function designerPath(id: number): string {
+  return `${paths.designers}/${id}`;
+}
+
+export function designerEditPath(id: number): string {
+  return `${designerPath(id)}/edit`;
 }
 
 const REDIRECT_PARAM = 'redirect';

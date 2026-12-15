@@ -1,0 +1,12 @@
+@use '@/styles/abstracts' as *;
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: $space-2;
+
+  @include respond-from(md) {
+    grid-template-columns: 1fr 1fr;
+    column-gap: $space-8;
+  }
+}

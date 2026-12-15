@@ -6,6 +6,10 @@ export const Permissions = {
   CLIENT_CREATE: 'CLIENT_CREATE',
   CLIENT_UPDATE: 'CLIENT_UPDATE',
   CLIENT_DELETE: 'CLIENT_DELETE',
+  DESIGNER_READ: 'DESIGNER_READ',
+  DESIGNER_CREATE: 'DESIGNER_CREATE',
+  DESIGNER_UPDATE: 'DESIGNER_UPDATE',
+  DESIGNER_DELETE: 'DESIGNER_DELETE',
 } as const;
 
 export type PermissionName = (typeof Permissions)[keyof typeof Permissions];

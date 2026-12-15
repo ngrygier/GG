@@ -8,6 +8,10 @@ import { ClientCreatePage } from '@/features/clients/pages/ClientCreatePage';
 import { ClientEditPage } from '@/features/clients/pages/ClientEditPage';
 import { ClientProfilePage } from '@/features/clients/pages/ClientProfilePage';
 import { ClientsListPage } from '@/features/clients/pages/ClientsListPage';
+import { DesignerCreatePage } from '@/features/designers/pages/DesignerCreatePage';
+import { DesignerEditPage } from '@/features/designers/pages/DesignerEditPage';
+import { DesignerProfilePage } from '@/features/designers/pages/DesignerProfilePage';
+import { DesignersListPage } from '@/features/designers/pages/DesignersListPage';
 import { HomePage } from '@/pages/HomePage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
@@ -60,6 +64,34 @@ export const router = createBrowserRouter([
             element: (
               <RequirePermission permission={Permissions.CLIENT_UPDATE}>
                 <ClientEditPage />
+              </RequirePermission>
+            ),
+          },
+        ],
+      },
+      {
+        path: paths.designers,
+        element: (
+          <RequirePermission permission={Permissions.DESIGNER_READ}>
+            <Outlet />
+          </RequirePermission>
+        ),
+        children: [
+          { index: true, element: <DesignersListPage /> },
+          {
+            path: paths.designerNew,
+            element: (
+              <RequirePermission permission={Permissions.DESIGNER_CREATE}>
+                <DesignerCreatePage />
+              </RequirePermission>
+            ),
+          },
+          { path: paths.designerDetails, element: <DesignerProfilePage /> },
+          {
+            path: paths.designerEdit,
+            element: (
+              <RequirePermission permission={Permissions.DESIGNER_UPDATE}>
+                <DesignerEditPage />
               </RequirePermission>
             ),
           },
