@@ -1,0 +1,23 @@
+# Ignorowane w całym repozytorium (backend/ i frontend/ mają dodatkowo własne .gitignore).
+
+# Sekrety: klucze JWT i inne pliki kluczy - nigdy nie commitować.
+secrets/
+*.pem
+*.key
+
+# Lokalne pliki środowiskowe (hasła do bazy itp.) - commitujemy tylko szablony .env.example.
+.env
+.env.*
+!.env.example
+
+# Wyniki buildów (m.in. stary target/ w katalogu głównym sprzed przeniesienia backendu do backend/).
+target/
+node_modules/
+dist/
+
+# Lokalne narzędzia deweloperskie (np. skrypt zakładający konto w lokalnej bazie) - tylko na tej maszynie.
+.local/
+
+# IDE
+.idea/
+*.iml
