@@ -1,14 +1,24 @@
 import { http } from '@/api/httpClient';
+import type { PageResponse } from '@/api/types';
 import type { Client, ClientCreateRequest, ClientListFilters, ClientUpdateRequest } from './types';
 
 const CLIENTS_PATH = '/api/clients';
 
+/** Maksymalny rozmiar strony w backendzie (`PageRequests`). */
+const MAX_PAGE_SIZE = 100;
+
 /**
- * `GET /api/clients` - wszyscy pasujący klienci z adresami (backend nie ma paginacji ani parametrów sortowania;
- * kolejność: najnowsi pierwsi). Wymaga uprawnienia `CLIENT_READ`.
+ * `GET /api/clients` - pasujący klienci z adresami (kolejność: najnowsi pierwsi). Wymaga uprawnienia `CLIENT_READ`.
+ * Backend zwraca jedną stronę (`PageResponse`); lista nie ma jeszcze przycisków stron, więc pobieramy pierwszą
+ * stronę w maksymalnym rozmiarze i zwracamy samą listę. Filtry działają w backendzie na wszystkich klientach.
+ * TODO: obsługa stron na liście klientów - wtedy zwracać całe `PageResponse` i zdjąć limit 100.
  */
-export function fetchClients(filters: ClientListFilters, signal?: AbortSignal): Promise<Client[]> {
-  return http.get<Client[]>(CLIENTS_PATH, { query: { ...filters }, signal });
+export async function fetchClients(filters: ClientListFilters, signal?: AbortSignal): Promise<Client[]> {
+  const page = await http.get<PageResponse<Client>>(CLIENTS_PATH, {
+    query: { ...filters, size: MAX_PAGE_SIZE },
+    signal,
+  });
+  return page.content;
 }
 
 /** `GET /api/clients/{id}` - szczegóły klienta z adresami; 404, gdy klient nie istnieje. */
