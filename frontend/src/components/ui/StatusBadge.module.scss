@@ -1,0 +1,23 @@
+@use '@/styles/abstracts' as *;
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-2;
+  font-size: $font-size-sm;
+  white-space: nowrap;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: $radius-full;
+}
+
+.success {
+  background-color: var(--color-success);
+}
+
+.neutral {
+  background-color: var(--color-neutral);
+}

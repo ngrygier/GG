@@ -1,0 +1,91 @@
+// Style globalne: zmienne kolorów, reset i style bazowe. Importowane raz, w main.tsx.
+// Style komponentów piszemy w plikach *.module.scss obok komponentu.
+//
+// Paleta odczytana ze zrzutów ekranu Figmy - do podmiany na dokładne wartości z pliku Figmy (jedno miejsce).
+@use 'abstracts' as *;
+
+:root {
+  // Obszar roboczy
+  --color-bg: #eceeef;
+  --color-surface: #ffffff;
+  --color-surface-muted: #eef0f1; // pola wyszukiwania, kafelki danych
+  --color-surface-hover: #f6f7f8;
+  --color-border: #e3e6e8;
+  --color-text: #24272b;
+  --color-text-muted: #8a8f96;
+
+  // Sidebar
+  --color-sidebar-bg: #24272c;
+  --color-sidebar-active: #33373d;
+  --color-sidebar-hover: #2c3035;
+  --color-sidebar-text: #d4d7db;
+  --color-sidebar-text-active: #ffffff;
+  --color-sidebar-divider: #3a3e44;
+
+  // Akcenty
+  --color-accent: #c9a46c; // złoty - identyfikacja Grygier Granit
+  --color-accent-hover: #bd975e;
+  --color-accent-text: #24272b;
+  --color-dark: #2f3338; // awatar, ciemne przyciski
+
+  // Statusy i komunikaty
+  --color-success: #3aa76d;
+  --color-neutral: #a3a8ae;
+  --color-danger: #b42318;
+  --color-danger-hover: #912018;
+  --color-danger-bg: #fef3f2;
+  --color-focus: #3b82f6;
+
+  // Zachowane dla zgodności ze szkieletem
+  --color-primary: var(--color-dark);
+  --color-primary-contrast: #ffffff;
+
+  color-scheme: light;
+  font-family: $font-family-base;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--color-text);
+  background-color: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--color-bg);
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  @include focus-ring;
+}
+
+#root {
+  min-height: 100vh;
+}

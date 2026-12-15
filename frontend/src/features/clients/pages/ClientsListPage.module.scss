@@ -1,0 +1,6 @@
+@use '@/styles/abstracts' as *;
+
+.title {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+}

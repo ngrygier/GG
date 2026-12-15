@@ -1,0 +1,27 @@
+import type { AuthSession } from './types';
+
+/** Uprawnienia używane przez frontend - nazwy z enumu `pl.gg.crm.enums.Permission` backendu. */
+export const Permissions = {
+  CLIENT_READ: 'CLIENT_READ',
+  CLIENT_CREATE: 'CLIENT_CREATE',
+  CLIENT_UPDATE: 'CLIENT_UPDATE',
+  CLIENT_DELETE: 'CLIENT_DELETE',
+} as const;
+
+export type PermissionName = (typeof Permissions)[keyof typeof Permissions];
+
+export function hasPermission(session: AuthSession | null, permission: PermissionName): boolean {
+  return session?.claims.permissions.includes(permission) ?? false;
+}
+
+/** Nazwy ról z `pl.gg.crm.enums.EmployeeRole` -> etykiety w interfejsie. */
+const ROLE_LABELS: Readonly<Record<string, string>> = {
+  OWNER: 'Administrator',
+  OFFICE_WORKER: 'Pracownik biura',
+  PRODUCTION_WORKER: 'Pracownik produkcji',
+};
+
+export function getRoleLabel(roles: readonly string[]): string {
+  const role = roles[0];
+  return role ? (ROLE_LABELS[role] ?? role) : '';
+}

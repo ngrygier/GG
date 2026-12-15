@@ -1,0 +1,32 @@
+@use 'sass:map';
+@use 'tokens';
+
+/// Media query "od szerokości" dla breakpointu z mapy tokens.$breakpoints, np. `@include respond-from(md) { ... }`.
+@mixin respond-from($breakpoint) {
+  @if not map.has-key(tokens.$breakpoints, $breakpoint) {
+    @error 'Unknown breakpoint `#{$breakpoint}`. Available: #{map.keys(tokens.$breakpoints)}';
+  }
+
+  @media (min-width: map.get(tokens.$breakpoints, $breakpoint)) {
+    @content;
+  }
+}
+
+/// Wspólny, widoczny wskaźnik fokusu klawiatury.
+@mixin focus-ring {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/// Ukrywa element wizualnie, zostawiając go dla czytników ekranu.
+@mixin visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
