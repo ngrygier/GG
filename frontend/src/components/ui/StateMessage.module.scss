@@ -1,0 +1,44 @@
+@use '@/styles/abstracts' as *;
+
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $space-2;
+  padding: $space-10 $space-4;
+  text-align: center;
+}
+
+.title {
+  font-size: $font-size-base;
+  font-weight: $font-weight-semibold;
+}
+
+.description {
+  max-width: 32rem;
+  font-size: $font-size-sm;
+  color: var(--color-text-muted);
+}
+
+.error .title {
+  color: var(--color-danger);
+}
+
+.action {
+  margin-top: $space-2;
+}
+
+.spinner {
+  color: var(--color-text-muted);
+  animation: spin 0.9s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

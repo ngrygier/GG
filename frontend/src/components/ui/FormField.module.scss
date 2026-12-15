@@ -1,0 +1,47 @@
+@use '@/styles/abstracts' as *;
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: $space-1;
+  min-width: 0;
+}
+
+.label {
+  font-size: $font-size-xs;
+  font-weight: $font-weight-medium;
+  color: var(--color-text-muted);
+}
+
+.required {
+  color: var(--color-danger);
+}
+
+.control {
+  width: 100%;
+  height: $control-height;
+  padding: 0 $space-3;
+  border: 1px solid transparent;
+  border-radius: $radius-sm;
+  background-color: var(--color-surface-muted);
+  font-size: $font-size-sm;
+
+  &:focus {
+    outline: none;
+    border-color: var(--color-border);
+    background-color: var(--color-surface);
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.invalid {
+  border-color: var(--color-danger);
+}
+
+.error {
+  font-size: $font-size-xs;
+  color: var(--color-danger);
+}
