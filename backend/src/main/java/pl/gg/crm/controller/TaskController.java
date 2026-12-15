@@ -1,0 +1,115 @@
+package pl.gg.crm.controller;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import pl.gg.crm.common.pagination.PageRequests;
+import pl.gg.crm.common.pagination.PageResponse;
+import pl.gg.crm.dto.task.TaskRequestDTO;
+import pl.gg.crm.dto.task.TaskResponseDTO;
+import pl.gg.crm.dto.task.TaskStatusRequestDTO;
+import pl.gg.crm.dto.task.TaskSummaryResponseDTO;
+import pl.gg.crm.service.TaskService;
+
+import java.net.URI;
+
+/**
+ * Zakładka "Zadania". {@code /api/tasks/**} - widok właściciela (wszystkie zadania),
+ * {@code /api/tasks/my/**} - zadania zalogowanego pracownika. Uprawnienia sprawdza {@link TaskService}.
+ */
+@RestController
+@RequestMapping("/api/tasks")
+@RequiredArgsConstructor
+public class TaskController {
+
+    private final TaskService taskService;
+
+    /** Lista z filtrami łączonymi AND, np. {@code ?q=blat&completed=false&employeeId=5}. */
+    @GetMapping
+    public PageResponse<TaskResponseDTO> getTasks(
+            @RequestParam(required = false) @Size(max = 100) String q,
+            @RequestParam(required = false) Boolean completed,
+            @RequestParam(required = false) Integer employeeId,
+            @RequestParam(defaultValue = PageRequests.DEFAULT_PAGE) int page,
+            @RequestParam(defaultValue = PageRequests.DEFAULT_SIZE) int size,
+            @RequestParam(required = false) String sort) {
+        Pageable pageable = PageRequests.of(page, size, sort, TaskService.DEFAULT_SORT, TaskService.SORTABLE_FIELDS);
+        return taskService.filterTasks(q, completed, employeeId, pageable);
+    }
+
+    /** Liczba wszystkich, niezakończonych i zakończonych zadań (opcjonalnie dla nazwy i pracownika). */
+    @GetMapping("/summary")
+    public TaskSummaryResponseDTO getSummary(
+            @RequestParam(required = false) @Size(max = 100) String q,
+            @RequestParam(required = false) Integer employeeId) {
+        return taskService.getSummary(q, employeeId);
+    }
+
+    @GetMapping("/{id}")
+    public TaskResponseDTO getById(@PathVariable Integer id) {
+        return taskService.getById(id);
+    }
+
+    @PostMapping
+    public ResponseEntity<TaskResponseDTO> create(@Valid @RequestBody TaskRequestDTO request) {
+        TaskResponseDTO created = taskService.create(request);
+        URI location = ServletUriComponentsBuilder.fromCurrentRequestUri()
+                .path("/{id}")
+                .buildAndExpand(created.id())
+                .toUri();
+        return ResponseEntity.created(location).body(created);
+    }
+
+    @PutMapping("/{id}")
+    public TaskResponseDTO update(@PathVariable Integer id, @Valid @RequestBody TaskRequestDTO request) {
+        return taskService.update(id, request);
+    }
+
+    /** Zmiana statusu przez właściciela, body: {@code {"completed": true}}. */
+    @PatchMapping("/{id}/status")
+    public TaskResponseDTO updateStatus(@PathVariable Integer id, @Valid @RequestBody TaskStatusRequestDTO request) {
+        return taskService.updateStatus(id, request);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Integer id) {
+        taskService.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Zadania zalogowanego pracownika, np. {@code ?completed=false}. Pracownika ustala serwer z tokenu. */
+    @GetMapping("/my")
+    public PageResponse<TaskResponseDTO> getMyTasks(
+            @RequestParam(required = false) @Size(max = 100) String q,
+            @RequestParam(required = false) Boolean completed,
+            @RequestParam(defaultValue = PageRequests.DEFAULT_PAGE) int page,
+            @RequestParam(defaultValue = PageRequests.DEFAULT_SIZE) int size,
+            @RequestParam(required = false) String sort) {
+        Pageable pageable = PageRequests.of(page, size, sort, TaskService.DEFAULT_SORT, TaskService.SORTABLE_FIELDS);
+        return taskService.filterMyTasks(q, completed, pageable);
+    }
+
+    @GetMapping("/my/{id}")
+    public TaskResponseDTO getMyTask(@PathVariable Integer id) {
+        return taskService.getMyTaskById(id);
+    }
+
+    /** Oznaczenie własnego zadania jako zakończonego (bez body - nie da się nim zmienić niczego innego). */
+    @PatchMapping("/my/{id}/complete")
+    public TaskResponseDTO completeMyTask(@PathVariable Integer id) {
+        return taskService.completeMyTask(id);
+    }
+}

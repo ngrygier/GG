@@ -1,0 +1,146 @@
+package pl.gg.crm.service;
+
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import pl.gg.crm.dto.task.TaskRequestDTO;
+import pl.gg.crm.dto.task.TaskStatusRequestDTO;
+import pl.gg.crm.entity.Employee;
+import pl.gg.crm.enums.EmployeeRole;
+import pl.gg.crm.exception.ResourceNotFoundException;
+import pl.gg.crm.mapper.TaskMapper;
+import pl.gg.crm.repository.EmployeeRepository;
+import pl.gg.crm.repository.TaskRepository;
+import pl.gg.crm.security.user.CurrentEmployeeResolver;
+
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+
+/**
+ * Uprawnienia na metodach {@link TaskService} dla prawdziwych ról z {@link EmployeeRole}: właściciel zarządza
+ * wszystkimi zadaniami, pracownicy mają wyłącznie widok własnych zadań i ich kończenie.
+ */
+@SpringJUnitConfig(TaskServiceSecurityTest.Config.class)
+class TaskServiceSecurityTest {
+
+    @Configuration
+    @EnableMethodSecurity
+    @Import({TaskService.class, TaskMapper.class})
+    static class Config {
+    }
+
+    private static final TaskRequestDTO REQUEST = new TaskRequestDTO("Pomiar", "Opis", 5, null, null);
+
+    @Autowired
+    private TaskService taskService;
+
+    @MockitoBean
+    private TaskRepository taskRepository;
+
+    @MockitoBean
+    private EmployeeRepository employeeRepository;
+
+    @MockitoBean
+    private CurrentEmployeeResolver currentEmployeeResolver;
+
+    @BeforeEach
+    void setUp() {
+        given(taskRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
+        Employee me = new Employee();
+        me.setId(5);
+        given(currentEmployeeResolver.currentEmployee()).willReturn(me);
+    }
+
+    @AfterEach
+    void clearContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void ownerCanManageAllTasks() {
+        runAs(EmployeeRole.OWNER);
+
+        assertAllowed(() -> taskService.filterTasks(null, null, null, Pageable.unpaged()));
+        assertAllowed(() -> taskService.getSummary(null, null));
+        assertAllowed(() -> taskService.getById(1));
+        assertAllowed(() -> taskService.create(REQUEST));
+        assertAllowed(() -> taskService.update(1, REQUEST));
+        assertAllowed(() -> taskService.updateStatus(1, new TaskStatusRequestDTO(false)));
+        assertAllowed(() -> taskService.delete(1));
+        assertAllowed(() -> taskService.filterMyTasks(null, null, Pageable.unpaged()));
+        assertAllowed(() -> taskService.completeMyTask(1));
+    }
+
+    @Test
+    void officeWorkerSeesAndCompletesOnlyOwnTasks() {
+        runAs(EmployeeRole.OFFICE_WORKER);
+        assertEmployeeAccessOnly();
+    }
+
+    @Test
+    void productionWorkerSeesAndCompletesOnlyOwnTasks() {
+        runAs(EmployeeRole.PRODUCTION_WORKER);
+        assertEmployeeAccessOnly();
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER")
+    void roleWithoutPermissionsIsDenied() {
+        assertThatThrownBy(() -> taskService.filterTasks(null, null, null, Pageable.unpaged()))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> taskService.filterMyTasks(null, null, Pageable.unpaged()))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    private void assertEmployeeAccessOnly() {
+        assertAllowed(() -> taskService.filterMyTasks(null, null, Pageable.unpaged()));
+        assertAllowed(() -> taskService.getMyTaskById(1));
+        assertAllowed(() -> taskService.completeMyTask(1));
+
+        assertDenied(() -> taskService.filterTasks(null, null, null, Pageable.unpaged()));
+        assertDenied(() -> taskService.filterTasks(null, null, 5, Pageable.unpaged()));
+        assertDenied(() -> taskService.getSummary(null, null));
+        assertDenied(() -> taskService.getById(1));
+        assertDenied(() -> taskService.create(REQUEST));
+        assertDenied(() -> taskService.update(1, REQUEST));
+        assertDenied(() -> taskService.updateStatus(1, new TaskStatusRequestDTO(false)));
+        assertDenied(() -> taskService.delete(1));
+    }
+
+    private static void runAs(EmployeeRole role) {
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("user", null,
+                role.getPermissions().stream().map(permission -> new SimpleGrantedAuthority(permission.name())).toList()));
+    }
+
+    /** Wywołanie przechodzi przez {@code @PreAuthorize}; brak rekordu (404) nie ma tu znaczenia. */
+    private static void assertAllowed(ThrowingCallable call) {
+        assertThatCode(() -> {
+            try {
+                call.call();
+            } catch (ResourceNotFoundException ignored) {
+                // doszło do logiki serwisu
+            }
+        }).doesNotThrowAnyException();
+    }
+
+    private static void assertDenied(ThrowingCallable call) {
+        assertThatThrownBy(call).isInstanceOf(AccessDeniedException.class);
+    }
+}
