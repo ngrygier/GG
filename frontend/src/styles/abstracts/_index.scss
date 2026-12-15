@@ -1,0 +1,5 @@
+// Punkt wejścia dla stałych i mixinów. W pliku *.module.scss:
+//   @use '@/styles/abstracts' as *;
+// Ten moduł nie generuje żadnego CSS, więc można go importować w dowolnej liczbie plików.
+@forward 'tokens';
+@forward 'mixins';
