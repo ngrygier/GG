@@ -1,0 +1,30 @@
+@use '@/styles/abstracts' as *;
+
+.card {
+  gap: $space-4;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: $space-1;
+}
+
+.name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-2 $space-3;
+}
+
+.name {
+  font-size: $font-size-xl;
+  font-weight: $font-weight-bold;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.since {
+  font-size: $font-size-xs;
+  color: var(--color-text);
+}

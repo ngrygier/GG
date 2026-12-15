@@ -1,0 +1,58 @@
+/**
+ * Ścieżki aplikacji (SPA) w jednym miejscu - linki i router korzystają z tych stałych.
+ *
+ * WAŻNE: ścieżki SPA nie mogą zaczynać się od `/api/` ani `/auth/` - te prefiksy należą do backendu
+ * (proxy Vite, a docelowo reverse proxy). Stąd strona logowania to `/login`, a nie `/auth/login`.
+ */
+export const paths = {
+  home: '/',
+  login: '/login',
+  clients: '/clients',
+  clientNew: '/clients/new',
+  clientDetails: '/clients/:id',
+  clientEdit: '/clients/:id/edit',
+  designers: '/designers',
+  offers: '/offers',
+  projects: '/projects',
+  contracts: '/contracts',
+  calendar: '/calendar',
+  employees: '/employees',
+  tasks: '/tasks',
+  settings: '/settings',
+} as const;
+
+export function clientPath(id: number): string {
+  return `${paths.clients}/${id}`;
+}
+
+export function clientEditPath(id: number): string {
+  return `${clientPath(id)}/edit`;
+}
+
+const REDIRECT_PARAM = 'redirect';
+
+/** Adres strony logowania z zapamiętanym miejscem powrotu (np. `/login?redirect=%2Fclients`). */
+export function loginPath(returnTo?: string): string {
+  if (!returnTo || returnTo === paths.home) {
+    return paths.login;
+  }
+  return `${paths.login}?${new URLSearchParams({ [REDIRECT_PARAM]: returnTo }).toString()}`;
+}
+
+/**
+ * Miejsce powrotu po zalogowaniu. Akceptuje wyłącznie ścieżki wewnętrzne aplikacji, żeby parametr `redirect`
+ * nie mógł przekierować użytkownika na obcą stronę (`//evil.example`, `https://...`).
+ */
+export function getSafeRedirect(searchParams: URLSearchParams): string {
+  const target = searchParams.get(REDIRECT_PARAM);
+  if (
+    !target ||
+    !target.startsWith('/') ||
+    target.startsWith('//') ||
+    target.startsWith('/\\') ||
+    target.startsWith(paths.login)
+  ) {
+    return paths.home;
+  }
+  return target;
+}

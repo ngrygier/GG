@@ -1,0 +1,2 @@
+# Pliki frontendu zawsze z końcami linii LF (zgodnie z .prettierrc.json), niezależnie od systemu.
+* text=auto eol=lf
