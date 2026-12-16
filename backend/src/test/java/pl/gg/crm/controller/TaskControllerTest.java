@@ -19,6 +19,8 @@ import pl.gg.crm.dto.task.TaskRequestDTO;
 import pl.gg.crm.dto.task.TaskResponseDTO;
 import pl.gg.crm.dto.task.TaskStatusRequestDTO;
 import pl.gg.crm.dto.task.TaskSummaryResponseDTO;
+import pl.gg.crm.enums.TaskStatus;
+import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.security.support.SecurityTestConfig;
@@ -27,6 +29,7 @@ import pl.gg.crm.service.TaskService;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.endsWith;
@@ -77,7 +80,7 @@ class TaskControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(header().string(HttpHeaders.LOCATION, endsWith("/api/tasks/1")))
                 .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.completed").value(false))
+                .andExpect(jsonPath("$.status").value("TO_DO"))
                 .andExpect(jsonPath("$.employee.id").value(5));
 
         ArgumentCaptor<TaskRequestDTO> request = ArgumentCaptor.forClass(TaskRequestDTO.class);
@@ -111,14 +114,15 @@ class TaskControllerTest {
     void listPassesFiltersAndDefaultPaging() throws Exception {
         given(filterTasks()).willReturn(page(response(1)));
 
-        mvc.perform(get("/api/tasks").param("q", "blat").param("completed", "false").param("employeeId", "5"))
+        mvc.perform(get("/api/tasks").param("q", "blat").param("status", "TO_DO").param("status", "IN_PROGRESS")
+                        .param("employeeId", "5"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].id").value(1))
                 .andExpect(jsonPath("$.totalElements").value(1));
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        verify(taskService).filterTasks(eq("blat"), eq(false), eq(5), eq(null), eq(null), eq(null), eq(null), eq(null),
-                pageable.capture());
+        verify(taskService).filterTasks(eq("blat"), eq(Set.of(TaskStatus.TO_DO, TaskStatus.IN_PROGRESS)), eq(5),
+                eq(null), eq(null), eq(null), eq(null), eq(null), pageable.capture());
         assertThat(pageable.getValue().getPageNumber()).isZero();
         assertThat(pageable.getValue().getPageSize()).isEqualTo(10);
         assertThat(pageable.getValue().getSort()).isEqualTo(TaskService.DEFAULT_SORT);
@@ -151,6 +155,57 @@ class TaskControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.q").exists());
         verifyNoInteractions(taskService);
+    }
+
+    @Test
+    void listAcceptsCommaSeparatedStatuses() throws Exception {
+        given(filterTasks()).willReturn(page());
+
+        mvc.perform(get("/api/tasks").param("status", "DONE,IN_PROGRESS")).andExpect(status().isOk());
+
+        verify(taskService).filterTasks(eq(null), eq(Set.of(TaskStatus.DONE, TaskStatus.IN_PROGRESS)), eq(null),
+                eq(null), eq(null), eq(null), eq(null), eq(null), any(Pageable.class));
+    }
+
+    @Test
+    void listRejectsUnknownStatus() throws Exception {
+        mvc.perform(get("/api/tasks").param("status", "DONE").param("status", "PAUSED"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/tasks/my").param("status", "true")).andExpect(status().isBadRequest());
+        verifyNoInteractions(taskService);
+    }
+
+    @Test
+    void emptyStatusFromFormMeansAllStatuses() throws Exception {
+        given(filterTasks()).willReturn(page());
+
+        mvc.perform(get("/api/tasks").param("status", "")).andExpect(status().isOk());
+
+        // Pusty zbiór - serwis traktuje go jak brak filtra (TaskServiceTest.emptyStatusSetMeansAllStatuses).
+        verify(taskService).filterTasks(eq(null), eq(Set.of()), eq(null), eq(null), eq(null), eq(null), eq(null),
+                eq(null), any(Pageable.class));
+    }
+
+    @Test
+    void oldCompletedParameterIsIgnored() throws Exception {
+        given(filterTasks()).willReturn(page());
+
+        mvc.perform(get("/api/tasks").param("completed", "true")).andExpect(status().isOk());
+
+        verify(taskService).filterTasks(eq(null), eq(null), eq(null), eq(null), eq(null), eq(null), eq(null), eq(null),
+                any(Pageable.class));
+    }
+
+    @Test
+    void listSortsByStatus() throws Exception {
+        given(filterTasks()).willReturn(page());
+
+        mvc.perform(get("/api/tasks").param("sort", "status,asc")).andExpect(status().isOk());
+        mvc.perform(get("/api/tasks").param("sort", "completed")).andExpect(status().isBadRequest());
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(taskService).filterTasks(any(), any(), any(), any(), any(), any(), any(), any(), pageable.capture());
+        assertThat(pageable.getValue().getSort()).isEqualTo(Sort.by("status").and(Sort.by("id")));
     }
 
     @Test
@@ -199,9 +254,10 @@ class TaskControllerTest {
     @Test
     void summaryPassesSameFiltersAsList() throws Exception {
         given(taskService.getSummary(any(), any(), any(), any(), any(), any(), any()))
-                .willReturn(new TaskSummaryResponseDTO(3, 2, 1));
+                .willReturn(new TaskSummaryResponseDTO(3, 1, 1, 1));
 
         mvc.perform(get("/api/tasks/summary").param("q", "blat").param("employeeId", "5").param("projectId", "3")
+                        .param("status", "DONE")
                         .param("deadlineFrom", "2026-12-01").param("deadlineTo", "2026-12-31")
                         .param("createdFrom", "2026-11-01").param("createdTo", "2026-11-30"))
                 .andExpect(status().isOk())
@@ -214,12 +270,13 @@ class TaskControllerTest {
     @Test
     void summaryReturnsCounts() throws Exception {
         given(taskService.getSummary(null, 5, null, null, null, null, null))
-                .willReturn(new TaskSummaryResponseDTO(12, 8, 4));
+                .willReturn(new TaskSummaryResponseDTO(12, 5, 3, 4));
 
         mvc.perform(get("/api/tasks/summary").param("employeeId", "5"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(12))
-                .andExpect(jsonPath("$.todo").value(8))
+                .andExpect(jsonPath("$.todo").value(5))
+                .andExpect(jsonPath("$.inProgress").value(3))
                 .andExpect(jsonPath("$.done").value(4));
     }
 
@@ -242,10 +299,21 @@ class TaskControllerTest {
     }
 
     @Test
-    void updateStatusRequiresCompletedFlag() throws Exception {
+    void updateStatusRequiresStatus() throws Exception {
         mvc.perform(patch("/api/tasks/1/status").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.completed").exists());
+                .andExpect(jsonPath("$.errors.status").exists());
+        verifyNoInteractions(taskService);
+    }
+
+    @Test
+    void updateStatusRejectsUnknownOrOldFormat() throws Exception {
+        mvc.perform(patch("/api/tasks/1/status").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"PAUSED\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(patch("/api/tasks/1/status").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"completed\":true}"))
+                .andExpect(status().isBadRequest());
         verifyNoInteractions(taskService);
     }
 
@@ -253,10 +321,11 @@ class TaskControllerTest {
     void updateStatusPassesFlag() throws Exception {
         given(taskService.updateStatus(eq(1), any())).willReturn(response(1));
 
-        mvc.perform(patch("/api/tasks/1/status").contentType(MediaType.APPLICATION_JSON).content("{\"completed\":true}"))
+        mvc.perform(patch("/api/tasks/1/status").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"IN_PROGRESS\"}"))
                 .andExpect(status().isOk());
 
-        verify(taskService).updateStatus(1, new TaskStatusRequestDTO(true));
+        verify(taskService).updateStatus(1, new TaskStatusRequestDTO(TaskStatus.IN_PROGRESS));
     }
 
     @Test
@@ -269,12 +338,12 @@ class TaskControllerTest {
     void myTasksDoNotTakeEmployeeFromRequest() throws Exception {
         given(filterMyTasks()).willReturn(page(response(1)));
 
-        mvc.perform(get("/api/tasks/my").param("completed", "false").param("employeeId", "99"))
+        mvc.perform(get("/api/tasks/my").param("status", "TO_DO").param("employeeId", "99"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].id").value(1));
 
-        verify(taskService).filterMyTasks(eq(null), eq(false), eq(null), eq(null), eq(null), eq(null), eq(null),
-                any(Pageable.class));
+        verify(taskService).filterMyTasks(eq(null), eq(Set.of(TaskStatus.TO_DO)), eq(null),
+                eq(null), eq(null), eq(null), eq(null), any(Pageable.class));
     }
 
     @Test
@@ -301,11 +370,39 @@ class TaskControllerTest {
     }
 
     @Test
+    void startMyTaskIgnoresBody() throws Exception {
+        given(taskService.startMyTask(4)).willReturn(response(4));
+
+        mvc.perform(patch("/api/tasks/my/4/start").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"DONE\",\"name\":\"inna\"}"))
+                .andExpect(status().isOk());
+
+        verify(taskService).startMyTask(4);
+    }
+
+    @Test
+    void startingDoneTaskReturns409() throws Exception {
+        given(taskService.startMyTask(4))
+                .willThrow(new BusinessRuleViolationException("Task 4 is already done and cannot be started again"));
+
+        mvc.perform(patch("/api/tasks/my/4/start"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Task 4 is already done and cannot be started again"));
+    }
+
+    @Test
+    void startingForeignTaskReturns404() throws Exception {
+        given(taskService.startMyTask(7)).willThrow(new ResourceNotFoundException("Task", 7));
+
+        mvc.perform(patch("/api/tasks/my/7/start")).andExpect(status().isNotFound());
+    }
+
+    @Test
     void completeMyTaskIgnoresBody() throws Exception {
         given(taskService.completeMyTask(4)).willReturn(response(4));
 
         mvc.perform(patch("/api/tasks/my/4/complete").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"completed\":false,\"name\":\"inna\"}"))
+                        .content("{\"status\":\"TO_DO\",\"name\":\"inna\"}"))
                 .andExpect(status().isOk());
 
         verify(taskService).completeMyTask(4);
@@ -333,7 +430,7 @@ class TaskControllerTest {
     }
 
     private static TaskResponseDTO response(int id) {
-        return new TaskResponseDTO(id, "Pomiar blatu", "Pomiar u klienta", false, null,
+        return new TaskResponseDTO(id, "Pomiar blatu", "Pomiar u klienta", TaskStatus.TO_DO, null,
                 Instant.parse("2026-12-20T15:00:00Z"), Instant.parse("2026-12-01T10:00:00Z"),
                 new TaskEmployeeDTO(5, "Anna", "Nowak"), null);
     }

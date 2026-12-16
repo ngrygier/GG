@@ -23,10 +23,12 @@ import pl.gg.crm.dto.task.TaskRequestDTO;
 import pl.gg.crm.dto.task.TaskResponseDTO;
 import pl.gg.crm.dto.task.TaskStatusRequestDTO;
 import pl.gg.crm.dto.task.TaskSummaryResponseDTO;
+import pl.gg.crm.enums.TaskStatus;
 import pl.gg.crm.service.TaskService;
 
 import java.net.URI;
 import java.time.LocalDate;
+import java.util.Set;
 
 /**
  * Zakładka "Zadania". {@code /api/tasks/**} - widok właściciela (wszystkie zadania),
@@ -40,13 +42,14 @@ public class TaskController {
     private final TaskService taskService;
 
     /**
-     * Lista z filtrami łączonymi AND, np. {@code ?q=blat&completed=false&employeeId=5&projectId=3
-     * &deadlineFrom=2026-12-01&deadlineTo=2026-12-31}. Daty to całe dni (Europe/Warsaw), granice włącznie.
+     * Lista z filtrami łączonymi AND, np. {@code ?q=blat&status=TO_DO&status=IN_PROGRESS&employeeId=5&projectId=3
+     * &deadlineFrom=2026-12-01&deadlineTo=2026-12-31}. {@code status} można powtórzyć (dowolny z podanych; brak =
+     * wszystkie). Daty to całe dni (Europe/Warsaw), granice włącznie.
      */
     @GetMapping
     public PageResponse<TaskResponseDTO> getTasks(
             @RequestParam(required = false) @Size(max = 100) String q,
-            @RequestParam(required = false) Boolean completed,
+            @RequestParam(name = "status", required = false) Set<TaskStatus> statuses,
             @RequestParam(required = false) Integer employeeId,
             @RequestParam(required = false) Integer projectId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate deadlineFrom,
@@ -57,11 +60,11 @@ public class TaskController {
             @RequestParam(defaultValue = PageRequests.DEFAULT_SIZE) int size,
             @RequestParam(required = false) String sort) {
         Pageable pageable = PageRequests.of(page, size, sort, TaskService.DEFAULT_SORT, TaskService.SORTABLE_FIELDS);
-        return taskService.filterTasks(q, completed, employeeId, projectId,
+        return taskService.filterTasks(q, statuses, employeeId, projectId,
                 deadlineFrom, deadlineTo, createdFrom, createdTo, pageable);
     }
 
-    /** Liczba wszystkich, niezakończonych i zakończonych zadań dla tych samych filtrów co lista (bez statusu). */
+    /** Liczba wszystkich zadań i zadań w każdym statusie dla tych samych filtrów co lista (bez statusu). */
     @GetMapping("/summary")
     public TaskSummaryResponseDTO getSummary(
             @RequestParam(required = false) @Size(max = 100) String q,
@@ -94,7 +97,7 @@ public class TaskController {
         return taskService.update(id, request);
     }
 
-    /** Zmiana statusu przez właściciela, body: {@code {"completed": true}}. */
+    /** Zmiana statusu przez właściciela na dowolny, body: {@code {"status": "IN_PROGRESS"}}. */
     @PatchMapping("/{id}/status")
     public TaskResponseDTO updateStatus(@PathVariable Integer id, @Valid @RequestBody TaskStatusRequestDTO request) {
         return taskService.updateStatus(id, request);
@@ -107,13 +110,13 @@ public class TaskController {
     }
 
     /**
-     * Zadania zalogowanego pracownika, np. {@code ?completed=false&deadlineTo=2026-12-31}. Pracownika ustala serwer
-     * z tokenu - parametru {@code employeeId} tu nie ma.
+     * Zadania zalogowanego pracownika, np. {@code ?status=TO_DO&status=IN_PROGRESS&deadlineTo=2026-12-31}.
+     * Pracownika ustala serwer z tokenu - parametru {@code employeeId} tu nie ma.
      */
     @GetMapping("/my")
     public PageResponse<TaskResponseDTO> getMyTasks(
             @RequestParam(required = false) @Size(max = 100) String q,
-            @RequestParam(required = false) Boolean completed,
+            @RequestParam(name = "status", required = false) Set<TaskStatus> statuses,
             @RequestParam(required = false) Integer projectId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate deadlineFrom,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate deadlineTo,
@@ -123,13 +126,19 @@ public class TaskController {
             @RequestParam(defaultValue = PageRequests.DEFAULT_SIZE) int size,
             @RequestParam(required = false) String sort) {
         Pageable pageable = PageRequests.of(page, size, sort, TaskService.DEFAULT_SORT, TaskService.SORTABLE_FIELDS);
-        return taskService.filterMyTasks(q, completed, projectId,
+        return taskService.filterMyTasks(q, statuses, projectId,
                 deadlineFrom, deadlineTo, createdFrom, createdTo, pageable);
     }
 
     @GetMapping("/my/{id}")
     public TaskResponseDTO getMyTask(@PathVariable Integer id) {
         return taskService.getMyTaskById(id);
+    }
+
+    /** Rozpoczęcie własnego zadania: TO_DO -> IN_PROGRESS (bez body). Zakończone zadanie daje 409. */
+    @PatchMapping("/my/{id}/start")
+    public TaskResponseDTO startMyTask(@PathVariable Integer id) {
+        return taskService.startMyTask(id);
     }
 
     /** Oznaczenie własnego zadania jako zakończonego (bez body - nie da się nim zmienić niczego innego). */

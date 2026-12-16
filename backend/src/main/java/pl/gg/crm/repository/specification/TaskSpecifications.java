@@ -2,8 +2,11 @@ package pl.gg.crm.repository.specification;
 
 import org.springframework.data.jpa.domain.Specification;
 import pl.gg.crm.entity.Task;
+import pl.gg.crm.enums.TaskStatus;
 
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 
 /**
  * Warunki filtrowania zadań. Łączy je AND {@code TaskService}; puste kryteria nie dodają warunku.
@@ -18,9 +21,10 @@ public final class TaskSpecifications {
         return (root, query, cb) -> LikePatterns.containsIgnoreCase(cb, root.get("name"), value);
     }
 
-    /** {@code false} = TODO, {@code true} = DONE. */
-    public static Specification<Task> hasCompleted(boolean completed) {
-        return (root, query, cb) -> cb.equal(root.get("completed"), completed);
+    /** Zadania w jednym z podanych statusów ({@code status IN (...)}); zbiór nie może być pusty. */
+    public static Specification<Task> hasStatusIn(Collection<TaskStatus> statuses) {
+        List<TaskStatus> values = List.copyOf(statuses);
+        return (root, query, cb) -> root.get("status").in(values);
     }
 
     /** Zadania przypisane do pracownika (porównanie klucza obcego, bez JOIN). */

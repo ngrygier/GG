@@ -6,6 +6,7 @@ import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import pl.gg.crm.enums.TaskStatus;
 
 import java.time.Instant;
 import java.util.Set;
@@ -51,6 +52,7 @@ class TaskRequestValidationTest {
     @Test
     void statusIsRequired() {
         assertThat(VALIDATOR.validate(new TaskStatusRequestDTO(null))).hasSize(1);
+        assertThat(VALIDATOR.validate(new TaskStatusRequestDTO(TaskStatus.IN_PROGRESS))).isEmpty();
     }
 
     private static Set<String> paths(TaskRequestDTO request) {
