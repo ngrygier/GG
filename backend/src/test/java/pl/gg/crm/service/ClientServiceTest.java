@@ -14,16 +14,19 @@ import org.springframework.data.jpa.domain.Specification;
 import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.client.ClientAddressRequestDTO;
 import pl.gg.crm.dto.client.ClientCreateRequestDTO;
+import pl.gg.crm.dto.client.ClientDesignerDTO;
 import pl.gg.crm.dto.client.ClientResponseDTO;
 import pl.gg.crm.dto.client.ClientStatusRequestDTO;
 import pl.gg.crm.dto.client.ClientUpdateRequestDTO;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.ClientAddress;
+import pl.gg.crm.entity.Designer;
 import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.mapper.ClientMapper;
 import pl.gg.crm.repository.ClientRepository;
+import pl.gg.crm.repository.DesignerRepository;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -46,8 +49,11 @@ class ClientServiceTest {
     @Mock
     private ClientRepository clientRepository;
 
+    @Mock
+    private DesignerRepository designerRepository;
+
     private ClientService service() {
-        return new ClientService(clientRepository, new ClientMapper());
+        return new ClientService(clientRepository, designerRepository, new ClientMapper());
     }
 
     @Test
@@ -56,7 +62,7 @@ class ClientServiceTest {
 
         ClientResponseDTO response = service().create(new ClientCreateRequestDTO("Jan", "Kowalski", null,
                 "jan@example.com", "600123456",
-                List.of(new ClientAddressRequestDTO("Długa", "5", null, "00-001", "Kraków")), null));
+                List.of(new ClientAddressRequestDTO("Długa", "5", null, "00-001", "Kraków")), null, null));
 
         ArgumentCaptor<Client> saved = ArgumentCaptor.forClass(Client.class);
         verify(clientRepository).save(saved.capture());
@@ -81,7 +87,7 @@ class ClientServiceTest {
         given(clientRepository.findWithAddressesById(1)).willReturn(Optional.of(client));
 
         ClientResponseDTO response = service().update(1,
-                new ClientUpdateRequestDTO(null, null, "ACME", "biuro@acme.pl", "700 000 000", true));
+                new ClientUpdateRequestDTO(null, null, "ACME", "biuro@acme.pl", "700 000 000", true, null));
 
         assertThat(response.companyName()).isEqualTo("ACME");
         assertThat(client.getPhoneNumber()).isEqualTo("700000000");
@@ -183,7 +189,7 @@ class ClientServiceTest {
     @Test
     void filterClientsRejectsInvertedDateRange() {
         assertThatThrownBy(() -> service().filterClients(null, null, null, null, null, null, null, null,
-                LocalDate.of(2026, 12, 31), LocalDate.of(2026, 1, 1), null, DEFAULT_PAGE))
+                LocalDate.of(2026, 12, 31), LocalDate.of(2026, 1, 1), null, null, DEFAULT_PAGE))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessage("createdFrom must not be after createdTo");
         verifyNoInteractions(clientRepository);
@@ -192,10 +198,10 @@ class ClientServiceTest {
     @Test
     void filterClientsRejectsDatesOutsideSupportedRange() {
         assertThatThrownBy(() -> service().filterClients(null, null, null, null, null, null, null, null,
-                LocalDate.of(1800, 1, 1), null, null, DEFAULT_PAGE))
+                LocalDate.of(1800, 1, 1), null, null, null, DEFAULT_PAGE))
                 .isInstanceOf(InvalidRequestException.class);
         assertThatThrownBy(() -> service().filterClients(null, null, null, null, null, null, null, null,
-                null, LocalDate.MAX, null, DEFAULT_PAGE))
+                null, LocalDate.MAX, null, null, DEFAULT_PAGE))
                 .isInstanceOf(InvalidRequestException.class);
         verifyNoInteractions(clientRepository);
     }
@@ -233,8 +239,97 @@ class ClientServiceTest {
         verify(clientRepository, never()).hasOffers(any(Integer.class));
     }
 
+    // ---------- Designer ----------
+
+    @Test
+    void createLinksDesignerWhoIntroducedClient() {
+        given(designerRepository.findById(3)).willReturn(Optional.of(designer(3)));
+        given(clientRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
+
+        ClientResponseDTO response = service().create(new ClientCreateRequestDTO("Jan", "Kowalski", null,
+                "jan@example.com", "600123456", null, null, 3));
+
+        assertThat(response.designer()).isEqualTo(new ClientDesignerDTO(3, "Anna", "Projektant"));
+    }
+
+    @Test
+    void createWithoutDesignerLeavesItEmpty() {
+        given(clientRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
+
+        ClientResponseDTO response = service().create(new ClientCreateRequestDTO("Jan", "Kowalski", null,
+                "jan@example.com", "600123456", null, null, null));
+
+        assertThat(response.designer()).isNull();
+        verifyNoInteractions(designerRepository);
+    }
+
+    @Test
+    void createWithUnknownDesignerThrowsNotFound() {
+        given(designerRepository.findById(99)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service().create(new ClientCreateRequestDTO("Jan", "Kowalski", null,
+                "jan@example.com", "600123456", null, null, 99)))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Designer with id 99 not found");
+        verify(clientRepository, never()).save(any());
+    }
+
+    @Test
+    void updateChangesAndClearsDesigner() {
+        Client client = client(1, "Jan", "Kowalski");
+        client.setDesigner(designer(3));
+        given(clientRepository.findWithAddressesById(1)).willReturn(Optional.of(client));
+        given(designerRepository.findById(4)).willReturn(Optional.of(designer(4)));
+
+        assertThat(service().update(1, new ClientUpdateRequestDTO("Jan", "Kowalski", null, "jan@example.com",
+                "600123456", true, 4)).designer().id()).isEqualTo(4);
+        assertThat(service().update(1, new ClientUpdateRequestDTO("Jan", "Kowalski", null, "jan@example.com",
+                "600123456", true, null)).designer()).isNull();
+        assertThat(client.getDesigner()).isNull();
+    }
+
+    @Test
+    void updateWithUnknownDesignerThrowsNotFoundAndLeavesClientUnchanged() {
+        Client client = client(1, "Jan", "Kowalski");
+        client.setDesigner(designer(3));
+        given(clientRepository.findWithAddressesById(1)).willReturn(Optional.of(client));
+        given(designerRepository.findById(99)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service().update(1, new ClientUpdateRequestDTO(null, null, "ACME", "biuro@acme.pl",
+                "700 000 000", true, 99)))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Designer with id 99 not found");
+        assertThat(client.getCompanyName()).isNull();
+        assertThat(client.getDesigner().getId()).isEqualTo(3);
+    }
+
+    @Test
+    void filterClientsByDesignerReturnsDesignerFromSecondQuery() {
+        // Projektant przychodzi z drugiego zapytania (razem z adresami), tak jak adresy w liście z paginacją.
+        Client onPage = client(1, "Jan", "Kowalski");
+        given(clientRepository.findAll(anySpecification(), eq(DEFAULT_PAGE)))
+                .willReturn(new PageImpl<>(List.of(onPage), DEFAULT_PAGE, 1));
+        Client loaded = client(1, "Jan", "Kowalski");
+        loaded.setDesigner(designer(3));
+        given(clientRepository.findAllWithAddressesByIdIn(List.of(1))).willReturn(List.of(loaded));
+
+        PageResponse<ClientResponseDTO> result = service().filterClients(null, null, null, null, null, null, null,
+                null, null, null, null, 3, DEFAULT_PAGE);
+
+        assertThat(result.content()).singleElement().extracting(ClientResponseDTO::designer)
+                .isEqualTo(new ClientDesignerDTO(3, "Anna", "Projektant"));
+    }
+
+    private static Designer designer(int id) {
+        Designer designer = new Designer();
+        designer.setId(id);
+        designer.setFirstName("Anna");
+        designer.setLastName("Projektant");
+        return designer;
+    }
+
     private PageResponse<ClientResponseDTO> noFilters(Pageable pageable) {
-        return service().filterClients(null, null, null, null, null, null, null, null, null, null, null, pageable);
+        return service().filterClients(null, null, null, null, null, null, null, null, null, null, null, null, pageable);
     }
 
     @SuppressWarnings("unchecked")

@@ -85,21 +85,21 @@ class ClientRequestValidationTest {
 
     @Test
     void updateRequestUsesTheSameNameRule() {
-        ClientUpdateRequestDTO request = new ClientUpdateRequestDTO(null, "Kowalski", null, "jan@example.com", "600123456", true);
+        ClientUpdateRequestDTO request = new ClientUpdateRequestDTO(null, "Kowalski", null, "jan@example.com", "600123456", true, null);
         assertThat(VALIDATOR.validate(request)).extracting(v -> v.getPropertyPath().toString())
                 .containsExactly("nameProvided");
     }
 
     @Test
     void updateRequiresActive() {
-        ClientUpdateRequestDTO request = new ClientUpdateRequestDTO(null, null, "ACME", "a@acme.pl", "600123456", null);
+        ClientUpdateRequestDTO request = new ClientUpdateRequestDTO(null, null, "ACME", "a@acme.pl", "600123456", null, null);
         assertThat(VALIDATOR.validate(request)).extracting(v -> v.getPropertyPath().toString())
                 .containsExactly("active");
     }
 
     private static ClientCreateRequestDTO create(String firstName, String lastName, String companyName,
                                               String email, String phone, List<ClientAddressRequestDTO> addresses) {
-        return new ClientCreateRequestDTO(firstName, lastName, companyName, email, phone, addresses, null);
+        return new ClientCreateRequestDTO(firstName, lastName, companyName, email, phone, addresses, null, null);
     }
 
     private static Set<ConstraintViolation<ClientCreateRequestDTO>> violations(ClientCreateRequestDTO request) {

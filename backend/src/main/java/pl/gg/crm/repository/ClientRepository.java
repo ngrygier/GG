@@ -16,15 +16,16 @@ import java.util.Optional;
 public interface ClientRepository extends JpaRepository<Client, Integer>, JpaSpecificationExecutor<Client> {
 
     /**
-     * Klienci o podanych {@code id} razem z adresami w jednym zapytaniu (JOIN FETCH) - drugi krok listy z paginacją.
-     * Strona klientów jest pobierana osobno przez {@code findAll(spec, pageable)} bez adresów, bo paginacja razem
-     * z JOIN FETCH kolekcji odbywałaby się w pamięci (HHH90003004). Kolejność wyniku nie jest gwarantowana.
+     * Klienci o podanych {@code id} razem z adresami i projektantem w jednym zapytaniu (JOIN FETCH) - drugi krok
+     * listy z paginacją. Strona klientów jest pobierana osobno przez {@code findAll(spec, pageable)} bez adresów, bo
+     * paginacja razem z JOIN FETCH kolekcji odbywałaby się w pamięci (HHH90003004). Kolejność wyniku nie jest
+     * gwarantowana.
      */
-    @EntityGraph(attributePaths = "addresses")
+    @EntityGraph(attributePaths = {"addresses", "designer"})
     List<Client> findAllWithAddressesByIdIn(Collection<Integer> ids);
 
-    /** Klient razem z adresami w jednym zapytaniu (JOIN FETCH). */
-    @EntityGraph(attributePaths = "addresses")
+    /** Klient razem z adresami i projektantem w jednym zapytaniu (JOIN FETCH). */
+    @EntityGraph(attributePaths = {"addresses", "designer"})
     Optional<Client> findWithAddressesById(Integer id);
 
     /**

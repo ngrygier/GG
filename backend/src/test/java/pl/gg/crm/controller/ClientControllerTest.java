@@ -16,6 +16,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pl.gg.crm.common.pagination.PageResponse;
+import pl.gg.crm.dto.client.ClientDesignerDTO;
 import pl.gg.crm.dto.client.ClientResponseDTO;
 import pl.gg.crm.dto.client.ClientStatusRequestDTO;
 import pl.gg.crm.enums.ClientType;
@@ -127,6 +128,8 @@ class ClientControllerTest {
         mvc.perform(get("/api/clients"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].id").value(1))
+                .andExpect(jsonPath("$.content[0].designer.id").value(3))
+                .andExpect(jsonPath("$.content[0].designer.lastName").value("Projektant"))
                 .andExpect(jsonPath("$.content.length()").value(1))
                 .andExpect(jsonPath("$.page").value(0))
                 .andExpect(jsonPath("$.size").value(10))
@@ -137,7 +140,7 @@ class ClientControllerTest {
                 .andExpect(jsonPath("$.hasNext").value(false))
                 .andExpect(jsonPath("$.hasPrevious").value(false));
 
-        verify(clientService).filterClients(null, null, null, null, null, null, null, null, null, null, null,
+        verify(clientService).filterClients(null, null, null, null, null, null, null, null, null, null, null, null,
                 DEFAULT_PAGE);
     }
 
@@ -156,7 +159,7 @@ class ClientControllerTest {
                 .andExpect(jsonPath("$.last").value(true))
                 .andExpect(jsonPath("$.hasPrevious").value(true));
 
-        verify(clientService).filterClients(null, null, null, null, null, null, null, null, null, null, null,
+        verify(clientService).filterClients(null, null, null, null, null, null, null, null, null, null, null, null,
                 expected);
     }
 
@@ -255,11 +258,11 @@ class ClientControllerTest {
                         .param("name", "kow").param("type", "COMPANY").param("active", "false").param("email", "acme")
                         .param("phone", "600-123").param("city", "Krak").param("street", "Dług")
                         .param("postalCode", "30-").param("createdFrom", "2026-01-01").param("createdTo", "2026-12-31")
-                        .param("q", "x"))
+                        .param("q", "x").param("designerId", "3"))
                 .andExpect(status().isOk());
 
         verify(clientService).filterClients("kow", ClientType.COMPANY, false, "acme", "600-123", "Krak", "Dług", "30-",
-                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), "x", DEFAULT_PAGE);
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), "x", 3, DEFAULT_PAGE);
     }
 
     @Test
@@ -287,7 +290,7 @@ class ClientControllerTest {
         mvc.perform(get("/api/clients/search").param("q", "kow").param("phone", " "))
                 .andExpect(status().isOk());
 
-        verify(clientService).filterClients("kow", null, null, null, "", "", null, null, null, null, null, DEFAULT_PAGE);
+        verify(clientService).filterClients("kow", null, null, null, "", "", null, null, null, null, null, null, DEFAULT_PAGE);
     }
 
     @Test
@@ -309,7 +312,7 @@ class ClientControllerTest {
                 .andExpect(jsonPath("$.totalElements").value(1));
 
         verify(clientService).filterClients(null, ClientType.INDIVIDUAL, null, null, null, null, null, null,
-                null, null, "kowalski kraków", DEFAULT_PAGE);
+                null, null, "kowalski kraków", null, DEFAULT_PAGE);
     }
 
     @Test
@@ -328,7 +331,7 @@ class ClientControllerTest {
                 .andExpect(jsonPath("$.totalPages").value(3))
                 .andExpect(jsonPath("$.hasNext").value(true));
 
-        verify(clientService).filterClients(null, null, null, null, null, null, null, null, null, null, "acme",
+        verify(clientService).filterClients(null, null, null, null, null, null, null, null, null, null, "acme", null,
                 expected);
     }
 
@@ -349,7 +352,7 @@ class ClientControllerTest {
     /** Dowolne wywołanie filterClients - do stubowania. */
     private PageResponse<ClientResponseDTO> filterClients() {
         return clientService.filterClients(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
-                any());
+                any(), any());
     }
 
     private static PageResponse<ClientResponseDTO> page(List<ClientResponseDTO> content, Pageable pageable, long total) {
@@ -358,6 +361,7 @@ class ClientControllerTest {
 
     private static ClientResponseDTO response(int id) {
         return new ClientResponseDTO(id, ClientType.INDIVIDUAL, "Jan", "Kowalski", null, "Jan Kowalski",
-                "jan@example.com", "600123456", true, Instant.parse("2026-11-28T10:00:00Z"), List.of());
+                "jan@example.com", "600123456", true, Instant.parse("2026-11-28T10:00:00Z"), List.of(),
+                new ClientDesignerDTO(3, "Anna", "Projektant"));
     }
 }

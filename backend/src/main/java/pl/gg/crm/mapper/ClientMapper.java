@@ -4,10 +4,12 @@ import org.springframework.stereotype.Component;
 import pl.gg.crm.dto.client.ClientAddressRequestDTO;
 import pl.gg.crm.dto.client.ClientAddressResponseDTO;
 import pl.gg.crm.dto.client.ClientCreateRequestDTO;
+import pl.gg.crm.dto.client.ClientDesignerDTO;
 import pl.gg.crm.dto.client.ClientResponseDTO;
 import pl.gg.crm.dto.client.ClientUpdateRequestDTO;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.ClientAddress;
+import pl.gg.crm.entity.Designer;
 import pl.gg.crm.enums.ClientType;
 import pl.gg.crm.validation.PhoneNumbers;
 
@@ -69,7 +71,14 @@ public class ClientMapper {
                 client.getPhoneNumber(),
                 client.getIsActive(),
                 client.getCreatedAt(),
-                addresses.stream().map(this::toAddressResponse).toList());
+                addresses.stream().map(this::toAddressResponse).toList(),
+                toDesigner(client.getDesigner()));
+    }
+
+    private static ClientDesignerDTO toDesigner(Designer designer) {
+        return designer == null
+                ? null
+                : new ClientDesignerDTO(designer.getId(), designer.getFirstName(), designer.getLastName());
     }
 
     public ClientAddressResponseDTO toAddressResponse(ClientAddress address) {

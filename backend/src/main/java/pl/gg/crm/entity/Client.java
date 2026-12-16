@@ -7,6 +7,8 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -63,6 +65,14 @@ public class Client {
     @ColumnDefault("true")
     @Column(name = "is_active", nullable = false)
     private Boolean isActive = true;
+
+    /**
+     * Projektant, który polecił klienta firmie (opcjonalny). Po usunięciu projektanta pole jest zerowane (migracja V8).
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    @JoinColumn(name = "designer_id")
+    private Designer designer;
 
     /**
      * Strona odwrotna relacji {@link ClientAddress#getClient()} - bez zmian w schemacie (kolumna {@code client_id}

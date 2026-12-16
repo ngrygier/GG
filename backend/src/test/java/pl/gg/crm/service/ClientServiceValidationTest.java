@@ -16,6 +16,7 @@ import pl.gg.crm.dto.client.ClientUpdateRequestDTO;
 import pl.gg.crm.mapper.ClientMapper;
 import pl.gg.crm.repository.ClientAddressRepository;
 import pl.gg.crm.repository.ClientRepository;
+import pl.gg.crm.repository.DesignerRepository;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -51,6 +52,9 @@ class ClientServiceValidationTest {
     private ClientRepository clientRepository;
 
     @MockitoBean
+    private DesignerRepository designerRepository;
+
+    @MockitoBean
     private ClientAddressRepository clientAddressRepository;
 
     @Test
@@ -58,7 +62,7 @@ class ClientServiceValidationTest {
         assertThatThrownBy(() -> clientService.updateStatus(1, new ClientStatusRequestDTO(null)))
                 .isInstanceOf(ConstraintViolationException.class);
         assertThatThrownBy(() -> clientService.update(1,
-                new ClientUpdateRequestDTO(null, null, "ACME", "a@acme.pl", "600123456", null)))
+                new ClientUpdateRequestDTO(null, null, "ACME", "a@acme.pl", "600123456", null, null)))
                 .isInstanceOf(ConstraintViolationException.class);
         verifyNoInteractions(clientRepository);
     }
@@ -66,7 +70,7 @@ class ClientServiceValidationTest {
     @Test
     void nullPageableIsRejectedBeforeTouchingTheDatabase() {
         assertThatThrownBy(() -> clientService.filterClients(null, null, null, null, null, null, null, null,
-                null, null, null, null))
+                null, null, null, null, null))
                 .isInstanceOf(ConstraintViolationException.class);
         verifyNoInteractions(clientRepository);
     }
