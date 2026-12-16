@@ -28,6 +28,8 @@ import pl.gg.crm.repository.EmployeeRepository;
 import pl.gg.crm.repository.TaskRepository;
 import pl.gg.crm.security.user.CurrentEmployeeResolver;
 
+import java.time.LocalDate;
+
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -77,14 +79,14 @@ class TaskServiceSecurityTest {
     void ownerCanManageAllTasks() {
         runAs(EmployeeRole.OWNER);
 
-        assertAllowed(() -> taskService.filterTasks(null, null, null, Pageable.unpaged()));
-        assertAllowed(() -> taskService.getSummary(null, null));
+        assertAllowed(() -> taskService.filterTasks(null, null, null, null, null, null, null, null, Pageable.unpaged()));
+        assertAllowed(() -> taskService.getSummary(null, null, null, null, null, null, null));
         assertAllowed(() -> taskService.getById(1));
         assertAllowed(() -> taskService.create(REQUEST));
         assertAllowed(() -> taskService.update(1, REQUEST));
         assertAllowed(() -> taskService.updateStatus(1, new TaskStatusRequestDTO(false)));
         assertAllowed(() -> taskService.delete(1));
-        assertAllowed(() -> taskService.filterMyTasks(null, null, Pageable.unpaged()));
+        assertAllowed(() -> taskService.filterMyTasks(null, null, null, null, null, null, null, Pageable.unpaged()));
         assertAllowed(() -> taskService.completeMyTask(1));
     }
 
@@ -103,20 +105,25 @@ class TaskServiceSecurityTest {
     @Test
     @WithMockUser(roles = "OWNER")
     void roleWithoutPermissionsIsDenied() {
-        assertThatThrownBy(() -> taskService.filterTasks(null, null, null, Pageable.unpaged()))
+        assertThatThrownBy(() -> taskService.filterTasks(null, null, null, null, null, null, null, null, Pageable.unpaged()))
                 .isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> taskService.filterMyTasks(null, null, Pageable.unpaged()))
+        assertThatThrownBy(() -> taskService.filterMyTasks(null, null, null, null, null, null, null, Pageable.unpaged()))
                 .isInstanceOf(AccessDeniedException.class);
     }
 
     private void assertEmployeeAccessOnly() {
-        assertAllowed(() -> taskService.filterMyTasks(null, null, Pageable.unpaged()));
+        assertAllowed(() -> taskService.filterMyTasks(null, null, null, null, null, null, null, Pageable.unpaged()));
+        assertAllowed(() -> taskService.filterMyTasks("blat", false, 3, LocalDate.of(2026, 12, 1),
+                LocalDate.of(2026, 12, 31), LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), Pageable.unpaged()));
         assertAllowed(() -> taskService.getMyTaskById(1));
         assertAllowed(() -> taskService.completeMyTask(1));
 
-        assertDenied(() -> taskService.filterTasks(null, null, null, Pageable.unpaged()));
-        assertDenied(() -> taskService.filterTasks(null, null, 5, Pageable.unpaged()));
-        assertDenied(() -> taskService.getSummary(null, null));
+        assertDenied(() -> taskService.filterTasks(null, null, null, null, null, null, null, null, Pageable.unpaged()));
+        assertDenied(() -> taskService.filterTasks(null, null, 5, null, null, null, null, null, Pageable.unpaged()));
+        assertDenied(() -> taskService.filterTasks(null, null, null, 3, LocalDate.of(2026, 12, 1), null, null, null,
+                Pageable.unpaged()));
+        assertDenied(() -> taskService.getSummary(null, null, null, null, null, null, null));
+        assertDenied(() -> taskService.getSummary(null, 5, 3, LocalDate.of(2026, 12, 1), null, null, null));
         assertDenied(() -> taskService.getById(1));
         assertDenied(() -> taskService.create(REQUEST));
         assertDenied(() -> taskService.update(1, REQUEST));

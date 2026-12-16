@@ -24,6 +24,8 @@ import pl.gg.crm.mapper.AnnouncementMapper;
 import pl.gg.crm.repository.AnnouncementRepository;
 import pl.gg.crm.security.user.CurrentEmployeeResolver;
 
+import java.time.LocalDate;
+
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -67,8 +69,10 @@ class AnnouncementServiceSecurityTest {
     void ownerCanManageAnnouncementsAndSeeExpiredOnes() {
         runAs(EmployeeRole.OWNER);
 
-        assertAllowed(() -> announcementService.filterAnnouncements(null, false, Pageable.unpaged()));
-        assertAllowed(() -> announcementService.filterAnnouncements(null, true, Pageable.unpaged()));
+        assertAllowed(() -> announcementService.filterAnnouncements(null, false, null, null, null, Pageable.unpaged()));
+        assertAllowed(() -> announcementService.filterAnnouncements(null, true, null, null, null, Pageable.unpaged()));
+        assertAllowed(() -> announcementService.filterAnnouncements(null, true, LocalDate.of(2026, 12, 1),
+                LocalDate.of(2026, 12, 31), 1, Pageable.unpaged()));
         assertAllowed(() -> announcementService.getById(1));
         assertAllowed(() -> announcementService.update(1, REQUEST));
         assertAllowed(() -> announcementService.delete(1));
@@ -88,10 +92,14 @@ class AnnouncementServiceSecurityTest {
     }
 
     private void assertReadOnly() {
-        assertAllowed(() -> announcementService.filterAnnouncements("urlop", false, Pageable.unpaged()));
+        assertAllowed(() -> announcementService.filterAnnouncements("urlop", false, null, null, null, Pageable.unpaged()));
         assertAllowed(() -> announcementService.getById(1));
 
-        assertDenied(() -> announcementService.filterAnnouncements(null, true, Pageable.unpaged()));
+        assertAllowed(() -> announcementService.filterAnnouncements(null, false, LocalDate.of(2026, 12, 1),
+                LocalDate.of(2026, 12, 31), 1, Pageable.unpaged()));
+        assertDenied(() -> announcementService.filterAnnouncements(null, true, null, null, null, Pageable.unpaged()));
+        assertDenied(() -> announcementService.filterAnnouncements(null, true, LocalDate.of(2026, 12, 1),
+                null, 1, Pageable.unpaged()));
         assertDenied(() -> announcementService.create(REQUEST));
         assertDenied(() -> announcementService.update(1, REQUEST));
         assertDenied(() -> announcementService.delete(1));
