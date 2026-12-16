@@ -9,7 +9,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.project.ProjectResponseDTO;
 import pl.gg.crm.dto.project.ProjectStatusRequestDTO;
@@ -28,6 +28,8 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -50,12 +52,14 @@ class ProjectServiceTest {
     // ---------- List ----------
 
     @Test
-    void returnsPageOfProjects() {
-        Pageable expected = PageRequest.of(1, 2, Sort.by(Sort.Direction.DESC, "startDate").and(Sort.by("id")));
-        when(projectRepository.findAll(expected))
-                .thenReturn(new PageImpl<>(List.of(project(3), project(4)), expected, 5));
+    @SuppressWarnings("unchecked")
+    void returnsPageOfFilteredProjects() {
+        Pageable pageable = PageRequest.of(1, 2, ProjectService.DEFAULT_SORT);
+        when(projectRepository.findAll(any(Specification.class), eq(pageable)))
+                .thenReturn(new PageImpl<>(List.of(project(3), project(4)), pageable, 5));
 
-        PageResponse<ProjectResponseDTO> result = projectService.getProjects(1, 2, "startDate,desc");
+        PageResponse<ProjectResponseDTO> result = projectService.filterProjects("kowalski blat", 5, "IN_PROGRESS",
+                "krak", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30), pageable);
 
         assertThat(result.content()).extracting(ProjectResponseDTO::id).containsExactly(3, 4);
         assertThat(result.page()).isEqualTo(1);
@@ -64,21 +68,34 @@ class ProjectServiceTest {
     }
 
     @Test
-    void usesDefaultSortWhenSortIsMissing() {
-        Pageable expected = PageRequest.of(0, 10, ProjectService.DEFAULT_SORT);
-        when(projectRepository.findAll(expected)).thenReturn(Page.empty(expected));
+    @SuppressWarnings("unchecked")
+    void returnsAllProjectsWhenNoFiltersGiven() {
+        Pageable pageable = PageRequest.of(0, 10, ProjectService.DEFAULT_SORT);
+        when(projectRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(Page.empty(pageable));
 
-        PageResponse<ProjectResponseDTO> result = projectService.getProjects(0, 10, null);
+        PageResponse<ProjectResponseDTO> result = projectService.filterProjects(" ", null, "", null, null, null,
+                pageable);
 
         assertThat(result.content()).isEmpty();
         assertThat(result.totalElements()).isZero();
     }
 
     @Test
-    void rejectsSortByNotAllowedField() {
-        assertThatThrownBy(() -> projectService.getProjects(0, 10, "description"))
+    @SuppressWarnings("unchecked")
+    void acceptsSameDayEndDateRange() {
+        Pageable pageable = PageRequest.of(0, 10);
+        LocalDate day = LocalDate.of(2026, 3, 1);
+        when(projectRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(Page.empty(pageable));
+
+        assertThat(projectService.filterProjects(null, null, null, null, day, day, pageable).content()).isEmpty();
+    }
+
+    @Test
+    void rejectsEndDateFromAfterEndDateTo() {
+        assertThatThrownBy(() -> projectService.filterProjects(null, null, null, null,
+                LocalDate.of(2026, 6, 1), LocalDate.of(2026, 1, 1), PageRequest.of(0, 10)))
                 .isInstanceOf(InvalidRequestException.class)
-                .hasMessage("Cannot sort by: description");
+                .hasMessage("endDateFrom must not be after endDateTo");
         verifyNoInteractions(projectRepository);
     }
 
