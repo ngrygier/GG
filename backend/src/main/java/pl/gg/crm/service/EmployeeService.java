@@ -11,6 +11,7 @@ import pl.gg.crm.dto.employee.EmployeeCreateRequestDTO;
 import pl.gg.crm.dto.employee.EmployeeCreatedResponseDTO;
 import pl.gg.crm.dto.employee.EmployeeResponseDTO;
 import pl.gg.crm.dto.employee.EmployeeUpdateRequestDTO;
+import pl.gg.crm.dto.employee.PasswordResetResponseDTO;
 import pl.gg.crm.entity.Employee;
 import pl.gg.crm.entity.User;
 import pl.gg.crm.enums.EmployeeRole;
@@ -108,6 +109,22 @@ public class EmployeeService {
         return toDTO(employee);
     }
 
+
+    /**
+     * Właściciel nadaje pracownikowi nowe hasło tymczasowe, np. gdy ten zapomniał hasła.
+     * Własne hasło zmienia się przez {@code POST /auth/change-password}.
+     */
+    public PasswordResetResponseDTO resetPassword(Integer id, Integer currentUserId) {
+        Employee employee = findEmployeeOrThrow(id);
+        User user = employee.getUser();
+
+        if (user.getId().equals(currentUserId)) {
+            throw new BusinessRuleViolationException("Use change password to change your own password");
+        }
+
+        String temporaryPassword = userService.resetPassword(user);
+        return new PasswordResetResponseDTO(user.getUsername(), temporaryPassword);
+    }
 
     public void deleteEmployee(Integer id) {
         Employee employee = employeeRepository.findByIdForUpdate(id)

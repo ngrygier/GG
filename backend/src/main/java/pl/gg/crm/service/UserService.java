@@ -71,6 +71,21 @@ public class UserService {
         return user;
     }
 
+    /**
+     * Reset hasła przez właściciela: ustawia nowe hasło tymczasowe i znowu wymaga zmiany hasła przy logowaniu.
+     * W bazie zapisywany jest tylko hash; jawne hasło wraca wyłącznie w wyniku tej metody.
+     */
+    public String resetPassword(User user) {
+        if (!Boolean.TRUE.equals(user.getIsActive())) {
+            throw new BusinessRuleViolationException("User is set as inactive");
+        }
+
+        String temporaryPassword = passwordGenerator.generate();
+        user.setPasswordHash(passwordEncoder.encode(temporaryPassword));
+        user.setMustChangePassword(true);
+        return temporaryPassword;
+    }
+
     /** Nowe konto razem z jawnym hasłem tymczasowym (do jednorazowego przekazania pracownikowi). */
     public record NewAccount(User user, String temporaryPassword) {
     }
