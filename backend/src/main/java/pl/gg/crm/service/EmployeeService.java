@@ -31,9 +31,16 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class EmployeeService {
 
-    public static final Sort DEFAULT_SORT = Sort.by("lastName", "firstName", "id");
+    /** Newest first (ids come from a sequence). */
+    public static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "id");
 
-    /** Fields the employee list may be sorted by ({@code sort} request parameter). */
+    /** Alphabetical order, used for {@code sort=lastName}. */
+    public static final Sort NAME_SORT = Sort.by("lastName", "firstName", "id");
+
+    /**
+     * Fields the employee list may be sorted by ({@code sort} request parameter): {@code id,desc} - newest first (default),
+     * {@code id,asc} - oldest first, {@code lastName,asc} - alphabetically.
+     */
     public static final Set<String> SORTABLE_FIELDS = Set.of("id", "firstName", "lastName", "hireDate", "position");
 
     private static final char LIKE_ESCAPE = '\\';

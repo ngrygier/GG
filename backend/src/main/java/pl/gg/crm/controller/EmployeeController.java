@@ -50,7 +50,8 @@ public class EmployeeController {
             @RequestParam(required = false) String sort
     ) {
         Pageable pageable = PageRequests.of(
-                page, size, sort, EmployeeService.DEFAULT_SORT, EmployeeService.SORTABLE_FIELDS);
+                page, size, sort, EmployeeService.DEFAULT_SORT, EmployeeService.SORTABLE_FIELDS,
+                EmployeeService.NAME_SORT);
         return employeeService.filterEmployees(firstName, lastName, position, pageable);
     }
 

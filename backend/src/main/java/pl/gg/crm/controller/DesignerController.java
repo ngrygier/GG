@@ -3,6 +3,7 @@ package pl.gg.crm.controller;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import pl.gg.crm.common.pagination.PageRequests;
 import pl.gg.crm.dto.designer.DesignerCreateRequestDTO;
 import pl.gg.crm.dto.designer.DesignerResponseDTO;
 import pl.gg.crm.dto.designer.DesignerUpdateRequestDTO;
@@ -55,19 +57,24 @@ public class DesignerController {
     }
 
     /**
-     * Lista projektantów. Bez filtrów - wszyscy posortowani po nazwisku, imieniu i nazwie firmy; z filtrami
-     * (np. {@code ?lastName=kow&phoneNumber=600}) - fragmenty łączone AND, bez rozróżniania wielkości liter.
+     * Lista projektantów. Bez filtrów - wszyscy; z filtrami (np. {@code ?lastName=kow&phoneNumber=600}) -
+     * fragmenty łączone AND, bez rozróżniania wielkości liter.
+     *
+     * <p>Kolejność: {@code sort=id,desc} albo brak parametru - od najnowszych,
+     * {@code sort=id,asc} - od najstarszych, {@code sort=lastName,asc} - alfabetycznie ({@link DesignerService#NAME_SORT}).
      */
     @GetMapping
     public List<DesignerResponseDTO> getDesigners(
             @RequestParam(required = false) @Size(max = 50) String firstName,
             @RequestParam(required = false) @Size(max = 50) String lastName,
             @RequestParam(required = false) @Size(max = 100) String email,
-            @RequestParam(required = false) @Size(max = 20) String phoneNumber) {
+            @RequestParam(required = false) @Size(max = 20) String phoneNumber,
+            @RequestParam(required = false) String sort) {
+        Sort order = parseSort(sort);
         if (allBlank(firstName, lastName, email, phoneNumber)) {
-            return designerService.getAll();
+            return designerService.getAll(order);
         }
-        return designerService.filter(firstName, lastName, email, phoneNumber);
+        return designerService.filter(firstName, lastName, email, phoneNumber, order);
     }
 
     @PutMapping("/{id}")
@@ -84,10 +91,12 @@ public class DesignerController {
 
     // ---------- Wyszukiwanie ----------
 
-    /** Fragment tekstu w imieniu, nazwisku, nazwie firmy, emailu lub telefonie, np. {@code ?q=kowal}. */
+    /** Fragment tekstu w imieniu, nazwisku, nazwie firmy, emailu lub telefonie, np. {@code ?q=kowal}. {@code sort} jak w liście. */
     @GetMapping("/search")
-    public List<DesignerResponseDTO> search(@RequestParam @Size(max = 100) String q) {
-        return designerService.search(q);
+    public List<DesignerResponseDTO> search(
+            @RequestParam @Size(max = 100) String q,
+            @RequestParam(required = false) String sort) {
+        return designerService.search(q, parseSort(sort));
     }
 
     @GetMapping("/search/first-name")
@@ -131,6 +140,11 @@ public class DesignerController {
     @GetMapping("/by-commission-status")
     public List<DesignerResponseDTO> findByCommissionStatus(@RequestParam @Size(max = 30) String status) {
         return designerService.findByCommissionStatus(status);
+    }
+
+    private static Sort parseSort(String sort) {
+        return PageRequests.parseSort(sort, DesignerService.DEFAULT_SORT, DesignerService.SORTABLE_FIELDS,
+                DesignerService.NAME_SORT);
     }
 
     private static boolean allBlank(String... values) {

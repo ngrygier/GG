@@ -44,6 +44,15 @@ class PageRequestsTest {
     }
 
     @Test
+    void sortingByFirstNameSortFieldKeepsItsRemainingFields() {
+        Sort byName = Sort.by("lastName", "firstName", "id");
+
+        assertThat(PageRequests.parseSort("lastName,asc", Sort.by("id"), SORTABLE, byName)).isEqualTo(byName);
+        assertThat(PageRequests.parseSort("lastName,desc", Sort.by("id"), SORTABLE, byName))
+                .isEqualTo(Sort.by(Sort.Direction.DESC, "lastName", "firstName").and(Sort.by("id")));
+    }
+
+    @Test
     void doesNotDuplicateIdWhenSortingById() {
         Pageable pageable = PageRequests.of(0, 10, "id,desc", DEFAULT_SORT, SORTABLE);
 

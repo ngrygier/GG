@@ -79,11 +79,11 @@ class DesignerServiceTest {
     }
 
     @Test
-    void getAllReturnsDesignersSortedByName() {
-        given(designerRepository.findAll(Sort.by("lastName", "firstName", "companyName", "id")))
+    void getAllReturnsDesignersInGivenOrder() {
+        given(designerRepository.findAll(Sort.by("id")))
                 .willReturn(List.of(designer(1), designer(2)));
 
-        assertThat(service().getAll()).extracting(DesignerResponseDTO::id).containsExactly(1, 2);
+        assertThat(service().getAll(Sort.by("id"))).extracting(DesignerResponseDTO::id).containsExactly(1, 2);
     }
 
     @Test
@@ -163,13 +163,13 @@ class DesignerServiceTest {
         given(designerRepository.findByFirstNameContainingIgnoreCaseAndLastNameContainingIgnoreCase("an", "now"))
                 .willReturn(List.of(designer(3)));
         given(designerRepository.findByEmailContainingIgnoreCase("example")).willReturn(List.of(designer(4)));
-        given(designerRepository.search("nowak")).willReturn(List.of(designer(5)));
+        given(designerRepository.search("nowak", DesignerService.DEFAULT_SORT)).willReturn(List.of(designer(5)));
 
         assertThat(service().searchByFirstName(" an ")).extracting(DesignerResponseDTO::id).containsExactly(1);
         assertThat(service().searchByLastName("now")).extracting(DesignerResponseDTO::id).containsExactly(2);
         assertThat(service().searchByFullName("an", " now")).extracting(DesignerResponseDTO::id).containsExactly(3);
         assertThat(service().searchByEmail("example ")).extracting(DesignerResponseDTO::id).containsExactly(4);
-        assertThat(service().search("  nowak")).extracting(DesignerResponseDTO::id).containsExactly(5);
+        assertThat(service().search("  nowak", DesignerService.DEFAULT_SORT)).extracting(DesignerResponseDTO::id).containsExactly(5);
     }
 
     @Test
@@ -186,7 +186,7 @@ class DesignerServiceTest {
         assertThatThrownBy(() -> service().searchByFullName("Anna", "")).isInstanceOf(InvalidRequestException.class);
         assertThatThrownBy(() -> service().searchByEmail("")).isInstanceOf(InvalidRequestException.class);
         assertThatThrownBy(() -> service().searchByPhoneNumber("abc")).isInstanceOf(InvalidRequestException.class);
-        assertThatThrownBy(() -> service().search(" ")).isInstanceOf(InvalidRequestException.class);
+        assertThatThrownBy(() -> service().search(" ", DesignerService.DEFAULT_SORT)).isInstanceOf(InvalidRequestException.class);
         assertThatThrownBy(() -> service().findByCommissionStatus(null)).isInstanceOf(InvalidRequestException.class);
         verifyNoInteractions(designerRepository);
     }
@@ -195,17 +195,17 @@ class DesignerServiceTest {
 
     @Test
     void filterTurnsBlankParametersIntoNullAndNormalizesPhone() {
-        given(designerRepository.filter("Anna", null, null, "600123")).willReturn(List.of(designer(1)));
+        given(designerRepository.filter("Anna", null, null, "600123", Sort.by("id"))).willReturn(List.of(designer(1)));
 
-        assertThat(service().filter(" Anna ", "  ", null, "600-123"))
+        assertThat(service().filter(" Anna ", "  ", null, "600-123", Sort.by("id")))
                 .extracting(DesignerResponseDTO::id).containsExactly(1);
     }
 
     @Test
     void filterWithoutCriteriaPassesOnlyNulls() {
-        given(designerRepository.filter(null, null, null, null)).willReturn(List.of());
+        given(designerRepository.filter(null, null, null, null, DesignerService.DEFAULT_SORT)).willReturn(List.of());
 
-        assertThat(service().filter(null, "", " ", null)).isEmpty();
+        assertThat(service().filter(null, "", " ", null, DesignerService.DEFAULT_SORT)).isEmpty();
     }
 
     @Test

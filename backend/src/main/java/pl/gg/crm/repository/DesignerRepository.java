@@ -1,5 +1,6 @@
 package pl.gg.crm.repository;
 
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -34,7 +35,7 @@ public interface DesignerRepository extends JpaRepository<Designer, Integer> {
                OR LOWER(d.email) LIKE LOWER(CONCAT('%', :phrase, '%'))
                OR d.phoneNumber LIKE CONCAT('%', :phrase, '%')
             """)
-    List<Designer> search(@Param("phrase") String phrase);
+    List<Designer> search(@Param("phrase") String phrase, Sort sort);
 
     // --- Filtering ---
 
@@ -52,7 +53,8 @@ public interface DesignerRepository extends JpaRepository<Designer, Integer> {
     List<Designer> filter(@Param("firstName") String firstName,
                           @Param("lastName") String lastName,
                           @Param("email") String email,
-                          @Param("phoneNumber") String phoneNumber);
+                          @Param("phoneNumber") String phoneNumber,
+                          Sort sort);
 
     /**
      * Designers who have at least one commission for the given client.

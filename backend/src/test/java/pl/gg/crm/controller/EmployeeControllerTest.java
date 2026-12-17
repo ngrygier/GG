@@ -72,8 +72,8 @@ class EmployeeControllerTest {
 
     @Test
     @WithMockUser(authorities = "EMPLOYEE_READ")
-    void listsFirstPageWithDefaultSortWhenNoParamsGiven() throws Exception {
-        Pageable expected = PageRequest.of(0, 10, EmployeeService.DEFAULT_SORT);
+    void listsFirstPageNewestFirstWhenNoParamsGiven() throws Exception {
+        Pageable expected = PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "id"));
         when(employeeService.filterEmployees(null, null, null, expected)).thenReturn(page(expected, employee(11)));
 
         mvc.perform(get("/api/employees"))
@@ -130,6 +130,21 @@ class EmployeeControllerTest {
         mvc.perform(get("/api/employees").param("position", "CEO"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(employeeService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_READ")
+    void sortsFromNewestOldestAndAlphabetically() throws Exception {
+        Pageable newest = PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "id"));
+        Pageable oldest = PageRequest.of(0, 10, Sort.by("id"));
+        Pageable byName = PageRequest.of(0, 10, Sort.by("lastName", "firstName", "id"));
+
+        mvc.perform(get("/api/employees").param("sort", "id,desc")).andExpect(status().isOk());
+        verify(employeeService).filterEmployees(null, null, null, newest);
+        mvc.perform(get("/api/employees").param("sort", "id,asc")).andExpect(status().isOk());
+        verify(employeeService).filterEmployees(null, null, null, oldest);
+        mvc.perform(get("/api/employees").param("sort", "lastName,asc")).andExpect(status().isOk());
+        verify(employeeService).filterEmployees(null, null, null, byName);
     }
 
     @Test

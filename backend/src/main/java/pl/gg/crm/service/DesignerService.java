@@ -20,6 +20,7 @@ import pl.gg.crm.repository.DesignerRepository;
 import pl.gg.crm.validation.PhoneNumbers;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * Logika modułu projektantów: CRUD oraz wyszukiwanie i filtrowanie z {@link DesignerRepository}.
@@ -35,6 +36,18 @@ import java.util.List;
 public class DesignerService {
 
     static final String RESOURCE = "Designer";
+
+    /** Od najnowszych (id pochodzi z sekwencji). */
+    public static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "id");
+
+    /** Alfabetycznie ({@code sort=lastName}): po nazwisku, imieniu i nazwie firmy (firmy bez nazwiska na końcu). */
+    public static final Sort NAME_SORT = Sort.by("lastName", "firstName", "companyName", "id");
+
+    /**
+     * Pola, po których można sortować listę parametrem {@code sort}: {@code id,desc} - od najnowszych (domyślnie),
+     * {@code id,asc} - od najstarszych, {@code lastName,asc} - alfabetycznie.
+     */
+    public static final Set<String> SORTABLE_FIELDS = Set.of("id", "lastName");
 
     private final DesignerRepository designerRepository;
     private final DesignerMapper designerMapper;
@@ -53,10 +66,10 @@ public class DesignerService {
         return designerMapper.toResponse(findOrThrow(id));
     }
 
-    /** Wszyscy projektanci posortowani po nazwisku, imieniu i nazwie firmy (firmy bez nazwiska na końcu). */
+    /** Wszyscy projektanci w podanej kolejności (kontroler podaje {@link #DEFAULT_SORT}, gdy nie wybrano sortowania). */
     @PreAuthorize("hasAuthority('DESIGNER_READ')")
-    public List<DesignerResponseDTO> getAll() {
-        return toResponses(designerRepository.findAll(Sort.by("lastName", "firstName", "companyName", "id")));
+    public List<DesignerResponseDTO> getAll(Sort sort) {
+        return toResponses(designerRepository.findAll(sort));
     }
 
     @PreAuthorize("hasAuthority('DESIGNER_UPDATE')")
@@ -112,21 +125,23 @@ public class DesignerService {
 
     /** Wyszukiwanie tekstowe po imieniu, nazwisku, nazwie firmy, emailu lub telefonie naraz. */
     @PreAuthorize("hasAuthority('DESIGNER_READ')")
-    public List<DesignerResponseDTO> search(String phrase) {
-        return toResponses(designerRepository.search(requireText(phrase, "phrase")));
+    public List<DesignerResponseDTO> search(String phrase, Sort sort) {
+        return toResponses(designerRepository.search(requireText(phrase, "phrase"), sort));
     }
 
     // ---------- Filtrowanie ----------
 
     /** Filtry łączone AND; puste parametry są pomijane, a bez żadnego filtra zwracani są wszyscy. */
     @PreAuthorize("hasAuthority('DESIGNER_READ')")
-    public List<DesignerResponseDTO> filter(String firstName, String lastName, String email, String phoneNumber) {
+    public List<DesignerResponseDTO> filter(
+            String firstName, String lastName, String email, String phoneNumber, Sort sort) {
         String phone = trimToNull(phoneNumber);
         return toResponses(designerRepository.filter(
                 trimToNull(firstName),
                 trimToNull(lastName),
                 trimToNull(email),
-                phone == null ? null : normalizePhoneFragment(phone)));
+                phone == null ? null : normalizePhoneFragment(phone),
+                sort));
     }
 
     /** Projektanci, którzy mają prowizję u danego klienta. */
