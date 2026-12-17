@@ -77,7 +77,7 @@ public class Client {
 
     /**
      * Klucz sortowania alfabetycznego ({@code sort=sortName}): nazwa firmy, a dla osoby prywatnej "nazwisko imię",
-     * małymi literami. Kolumna generowana w bazie (migracja V11) - tylko do odczytu, nie trafia do API.
+     * małymi literami. Kolumna generowana w bazie (migracja V12) - tylko do odczytu, nie trafia do API.
      */
     @Setter(AccessLevel.NONE)
     @Getter(AccessLevel.NONE)
