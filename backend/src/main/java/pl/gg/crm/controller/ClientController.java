@@ -64,11 +64,13 @@ public class ClientController {
     /**
      * Lista klientów z paginacją i opcjonalnymi filtrami łączonymi AND, np.
      * {@code ?name=kow&city=krak&type=INDIVIDUAL&active=true&page=0&size=20&sort=lastName,desc}.
-     * Tekst - fragment bez rozróżniania wielkości liter, {@code postalCode} - prefiks, {@code phone} - po cyfrach,
+     * Tekst - fragment bez rozróżniania wielkości liter, {@code phone} - po cyfrach,
      * daty {@code yyyy-MM-dd} włącznie (Europe/Warsaw). Kryteria adresowe dotyczą tego samego adresu.
      * {@code designerId} - klienci poleceni przez projektanta.
      * Zwraca jedną stronę ({@link PageResponse}); bez {@code sort} najnowsi klienci pierwsi
-     * ({@link ClientService#DEFAULT_SORT}), sortować można po {@link ClientService#SORTABLE_FIELDS}.
+     * ({@link ClientService#DEFAULT_SORT}), sortować można po {@link ClientService#SORTABLE_FIELDS}:
+     * {@code sortName,asc} - alfabetycznie A-Z, {@code createdAt,desc} - od najnowszych,
+     * {@code createdAt,asc} - od najstarszych. Przy równych wartościach decyduje {@code id}.
      */
     @GetMapping
     public PageResponse<ClientResponseDTO> getClients(
@@ -80,7 +82,6 @@ public class ClientController {
             @Pattern(regexp = CONTAINS_DIGIT_OR_BLANK, message = "must contain at least one digit") String phone,
             @RequestParam(required = false) @Size(max = 100) String city,
             @RequestParam(required = false) @Size(max = 100) String street,
-            @RequestParam(required = false) @Size(max = 10) String postalCode,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdFrom,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdTo,
             @RequestParam(required = false) @Size(max = 100) String q,
@@ -88,12 +89,13 @@ public class ClientController {
             @RequestParam(defaultValue = PageRequests.DEFAULT_PAGE) int page,
             @RequestParam(defaultValue = PageRequests.DEFAULT_SIZE) int size,
             @RequestParam(required = false) String sort) {
-        return clientService.filterClients(name, type, active, email, phone, city, street, postalCode,
+        return clientService.filterClients(name, type, active, email, phone, city, street,
                 createdFrom, createdTo, q, designerId, pageable(page, size, sort));
     }
 
     /**
-     * Wyszukiwanie tekstowe po imieniu, nazwisku, firmie, emailu, telefonie i adresie. Przyjmuje też wszystkie
+     * Wyszukiwanie tekstowe po imieniu, nazwisku, firmie, emailu, telefonie i adresie (także nazwie adresu
+     * i kodzie pocztowym). Przyjmuje też wszystkie
      * filtry listy oraz {@code page}, {@code size} i {@code sort} - działa jak lista z obowiązkowym {@code q}
      * (min. 2 znaki) i zwraca jedną stronę wyników.
      */
@@ -109,14 +111,13 @@ public class ClientController {
             @Pattern(regexp = CONTAINS_DIGIT_OR_BLANK, message = "must contain at least one digit") String phone,
             @RequestParam(required = false) @Size(max = 100) String city,
             @RequestParam(required = false) @Size(max = 100) String street,
-            @RequestParam(required = false) @Size(max = 10) String postalCode,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdFrom,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdTo,
             @RequestParam(required = false) Integer designerId,
             @RequestParam(defaultValue = PageRequests.DEFAULT_PAGE) int page,
             @RequestParam(defaultValue = PageRequests.DEFAULT_SIZE) int size,
             @RequestParam(required = false) String sort) {
-        return clientService.filterClients(name, type, active, email, phone, city, street, postalCode,
+        return clientService.filterClients(name, type, active, email, phone, city, street,
                 createdFrom, createdTo, q, designerId, pageable(page, size, sort));
     }
 

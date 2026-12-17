@@ -67,6 +67,24 @@ public class Client {
     private Boolean isActive = true;
 
     /**
+     * Od kiedy klient jest aktywny: moment przypisania mu pierwszego projektu; {@code null} = klient bez projektów.
+     * Zapisywana wyłącznie zapytaniami {@code ClientRepository} wywoływanymi przez {@code ClientActivityService}
+     * (dlatego insertable/updatable = false - Hibernate nie nadpisze jej nieaktualną wartością z pamięci).
+     */
+    @Setter(AccessLevel.NONE)
+    @Column(name = "active_since", insertable = false, updatable = false)
+    private Instant activeSince;
+
+    /**
+     * Klucz sortowania alfabetycznego ({@code sort=sortName}): nazwa firmy, a dla osoby prywatnej "nazwisko imię",
+     * małymi literami. Kolumna generowana w bazie (migracja V11) - tylko do odczytu, nie trafia do API.
+     */
+    @Setter(AccessLevel.NONE)
+    @Getter(AccessLevel.NONE)
+    @Column(name = "sort_name", length = 150, insertable = false, updatable = false)
+    private String sortName;
+
+    /**
      * Projektant, który polecił klienta firmie (opcjonalny). Po usunięciu projektanta pole jest zerowane (migracja V8).
      */
     @ManyToOne(fetch = FetchType.LAZY)

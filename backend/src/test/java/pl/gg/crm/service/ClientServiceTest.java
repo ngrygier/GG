@@ -62,7 +62,7 @@ class ClientServiceTest {
 
         ClientResponseDTO response = service().create(new ClientCreateRequestDTO("Jan", "Kowalski", null,
                 "jan@example.com", "600123456",
-                List.of(new ClientAddressRequestDTO("Długa", "5", null, "00-001", "Kraków")), null, null));
+                List.of(new ClientAddressRequestDTO(null, "Długa", "5", null, "00-001", "Kraków")), null, null));
 
         ArgumentCaptor<Client> saved = ArgumentCaptor.forClass(Client.class);
         verify(clientRepository).save(saved.capture());
@@ -188,7 +188,7 @@ class ClientServiceTest {
 
     @Test
     void filterClientsRejectsInvertedDateRange() {
-        assertThatThrownBy(() -> service().filterClients(null, null, null, null, null, null, null, null,
+        assertThatThrownBy(() -> service().filterClients(null, null, null, null, null, null, null,
                 LocalDate.of(2026, 12, 31), LocalDate.of(2026, 1, 1), null, null, DEFAULT_PAGE))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessage("createdFrom must not be after createdTo");
@@ -197,10 +197,10 @@ class ClientServiceTest {
 
     @Test
     void filterClientsRejectsDatesOutsideSupportedRange() {
-        assertThatThrownBy(() -> service().filterClients(null, null, null, null, null, null, null, null,
+        assertThatThrownBy(() -> service().filterClients(null, null, null, null, null, null, null,
                 LocalDate.of(1800, 1, 1), null, null, null, DEFAULT_PAGE))
                 .isInstanceOf(InvalidRequestException.class);
-        assertThatThrownBy(() -> service().filterClients(null, null, null, null, null, null, null, null,
+        assertThatThrownBy(() -> service().filterClients(null, null, null, null, null, null, null,
                 null, LocalDate.MAX, null, null, DEFAULT_PAGE))
                 .isInstanceOf(InvalidRequestException.class);
         verifyNoInteractions(clientRepository);
@@ -314,7 +314,7 @@ class ClientServiceTest {
         given(clientRepository.findAllWithAddressesByIdIn(List.of(1))).willReturn(List.of(loaded));
 
         PageResponse<ClientResponseDTO> result = service().filterClients(null, null, null, null, null, null, null,
-                null, null, null, null, 3, DEFAULT_PAGE);
+                null, null, null, 3, DEFAULT_PAGE);
 
         assertThat(result.content()).singleElement().extracting(ClientResponseDTO::designer)
                 .isEqualTo(new ClientDesignerDTO(3, "Anna", "Projektant"));
@@ -329,7 +329,7 @@ class ClientServiceTest {
     }
 
     private PageResponse<ClientResponseDTO> noFilters(Pageable pageable) {
-        return service().filterClients(null, null, null, null, null, null, null, null, null, null, null, null, pageable);
+        return service().filterClients(null, null, null, null, null, null, null, null, null, null, null, pageable);
     }
 
     @SuppressWarnings("unchecked")

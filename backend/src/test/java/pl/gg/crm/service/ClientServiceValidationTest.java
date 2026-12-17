@@ -69,7 +69,7 @@ class ClientServiceValidationTest {
 
     @Test
     void nullPageableIsRejectedBeforeTouchingTheDatabase() {
-        assertThatThrownBy(() -> clientService.filterClients(null, null, null, null, null, null, null, null,
+        assertThatThrownBy(() -> clientService.filterClients(null, null, null, null, null, null, null,
                 null, null, null, null, null))
                 .isInstanceOf(ConstraintViolationException.class);
         verifyNoInteractions(clientRepository);
@@ -77,7 +77,7 @@ class ClientServiceValidationTest {
 
     @Test
     void invalidAddressIsRejected() {
-        assertThatThrownBy(() -> clientAddressService.add(1, new ClientAddressRequestDTO("", "1", null, "00-001", "X")))
+        assertThatThrownBy(() -> clientAddressService.add(1, new ClientAddressRequestDTO(null, "", "1", null, "00-001", "X")))
                 .isInstanceOf(ConstraintViolationException.class);
         assertThatThrownBy(() -> clientService.create(null)).isInstanceOf(ConstraintViolationException.class);
         verifyNoInteractions(clientRepository, clientAddressRepository);

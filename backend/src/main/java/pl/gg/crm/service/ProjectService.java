@@ -27,6 +27,7 @@ import java.util.Set;
 /**
  * Project module (SWS WF10, WF13, WF15, WF16, WF17, WF18).
  * TODO: create (needs a project_id sequence), delete (WF14), employee assignments (WF19).
+ * Create and delete must keep the client's activity date up to date - see {@link ClientActivityService}.
  */
 @Service
 @Transactional
@@ -38,6 +39,7 @@ public class ProjectService {
 
     private final ProjectRepository projectRepository;
     private final ClientRepository clientRepository;
+    private final ClientActivityService clientActivityService;
 
     /** Lista z opcjonalnymi filtrami łączonymi AND (WF15); puste parametry są pomijane. */
     @Transactional(readOnly = true)
@@ -87,9 +89,14 @@ public class ProjectService {
         Client client = clientRepository.findById(dto.clientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Client", dto.clientId()));
 
-        boolean clientChanged = !client.getId().equals(project.getClient().getId());
+        Integer previousClientId = project.getClient().getId();
+        boolean clientChanged = !client.getId().equals(previousClientId);
         if (clientChanged && !Boolean.TRUE.equals(client.getIsActive())) {
             throw new BusinessRuleViolationException("Client is set as inactive");
+        }
+        if (clientChanged) {
+            // lock before the project changes - see ClientActivityService
+            clientActivityService.lockClients(previousClientId, client.getId());
         }
 
         project.setClient(client);
@@ -104,6 +111,9 @@ public class ProjectService {
         project.setInstallationPostalCode(dto.installationPostalCode().trim());
         project.setInstallationCity(dto.installationCity().trim());
 
+        if (clientChanged) {
+            clientActivityService.projectMoved(previousClientId, client.getId());
+        }
         return toDTO(project);
     }
 
