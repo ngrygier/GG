@@ -121,10 +121,10 @@ class DesignerServiceSecurityTest {
     void invalidRequestsAreRejectedBeforeTouchingTheDatabase() {
         assertThatThrownBy(() -> designerService.create(null)).isInstanceOf(ConstraintViolationException.class);
         assertThatThrownBy(() -> designerService.create(
-                new DesignerCreateRequestDTO("", "Nowak", "600123456", "anna@example.com")))
+                new DesignerCreateRequestDTO("", "Nowak", null, "600123456", "anna@example.com", null)))
                 .isInstanceOf(ConstraintViolationException.class);
         assertThatThrownBy(() -> designerService.update(1,
-                new DesignerUpdateRequestDTO("Anna", "Nowak", "12", "not-an-email")))
+                new DesignerUpdateRequestDTO("Anna", "Nowak", null, "12", "not-an-email", null)))
                 .isInstanceOf(ConstraintViolationException.class);
         verifyNoInteractions(designerRepository);
     }
@@ -143,10 +143,10 @@ class DesignerServiceSecurityTest {
     }
 
     private static DesignerCreateRequestDTO create() {
-        return new DesignerCreateRequestDTO("Anna", "Nowak", "600123456", "anna@example.com");
+        return new DesignerCreateRequestDTO("Anna", "Nowak", null, "600123456", "anna@example.com", null);
     }
 
     private static DesignerUpdateRequestDTO update() {
-        return new DesignerUpdateRequestDTO("Anna", "Nowak", "600123456", "anna@example.com");
+        return new DesignerUpdateRequestDTO("Anna", "Nowak", null, "600123456", "anna@example.com", null);
     }
 }

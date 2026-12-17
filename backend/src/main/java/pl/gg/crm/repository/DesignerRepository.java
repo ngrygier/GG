@@ -24,12 +24,13 @@ public interface DesignerRepository extends JpaRepository<Designer, Integer> {
     List<Designer> findByPhoneNumberContaining(String phoneNumber);
 
     /**
-     * Free-text search: matches the phrase against first name, last name, email or phone number.
+     * Free-text search: matches the phrase against first name, last name, company name, email or phone number.
      */
     @Query("""
             SELECT d FROM Designer d
             WHERE LOWER(d.firstName) LIKE LOWER(CONCAT('%', :phrase, '%'))
                OR LOWER(d.lastName) LIKE LOWER(CONCAT('%', :phrase, '%'))
+               OR LOWER(d.companyName) LIKE LOWER(CONCAT('%', :phrase, '%'))
                OR LOWER(d.email) LIKE LOWER(CONCAT('%', :phrase, '%'))
                OR d.phoneNumber LIKE CONCAT('%', :phrase, '%')
             """)

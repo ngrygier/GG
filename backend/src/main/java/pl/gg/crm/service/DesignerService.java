@@ -53,10 +53,10 @@ public class DesignerService {
         return designerMapper.toResponse(findOrThrow(id));
     }
 
-    /** Wszyscy projektanci posortowani po nazwisku i imieniu. */
+    /** Wszyscy projektanci posortowani po nazwisku, imieniu i nazwie firmy (firmy bez nazwiska na końcu). */
     @PreAuthorize("hasAuthority('DESIGNER_READ')")
     public List<DesignerResponseDTO> getAll() {
-        return toResponses(designerRepository.findAll(Sort.by("lastName", "firstName", "id")));
+        return toResponses(designerRepository.findAll(Sort.by("lastName", "firstName", "companyName", "id")));
     }
 
     @PreAuthorize("hasAuthority('DESIGNER_UPDATE')")
@@ -110,7 +110,7 @@ public class DesignerService {
                 normalizePhoneFragment(requireText(phoneNumber, "phoneNumber"))));
     }
 
-    /** Wyszukiwanie tekstowe po imieniu, nazwisku, emailu lub telefonie naraz. */
+    /** Wyszukiwanie tekstowe po imieniu, nazwisku, nazwie firmy, emailu lub telefonie naraz. */
     @PreAuthorize("hasAuthority('DESIGNER_READ')")
     public List<DesignerResponseDTO> search(String phrase) {
         return toResponses(designerRepository.search(requireText(phrase, "phrase")));

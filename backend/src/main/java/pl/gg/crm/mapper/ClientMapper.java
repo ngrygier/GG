@@ -78,7 +78,8 @@ public class ClientMapper {
     private static ClientDesignerDTO toDesigner(Designer designer) {
         return designer == null
                 ? null
-                : new ClientDesignerDTO(designer.getId(), designer.getFirstName(), designer.getLastName());
+                : new ClientDesignerDTO(designer.getId(), designer.getFirstName(), designer.getLastName(),
+                        designer.getCompanyName());
     }
 
     public ClientAddressResponseDTO toAddressResponse(ClientAddress address) {

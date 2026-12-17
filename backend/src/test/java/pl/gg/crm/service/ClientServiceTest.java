@@ -249,7 +249,7 @@ class ClientServiceTest {
         ClientResponseDTO response = service().create(new ClientCreateRequestDTO("Jan", "Kowalski", null,
                 "jan@example.com", "600123456", null, null, 3));
 
-        assertThat(response.designer()).isEqualTo(new ClientDesignerDTO(3, "Anna", "Projektant"));
+        assertThat(response.designer()).isEqualTo(new ClientDesignerDTO(3, "Anna", "Projektant", null));
     }
 
     @Test
@@ -317,7 +317,7 @@ class ClientServiceTest {
                 null, null, null, null, 3, DEFAULT_PAGE);
 
         assertThat(result.content()).singleElement().extracting(ClientResponseDTO::designer)
-                .isEqualTo(new ClientDesignerDTO(3, "Anna", "Projektant"));
+                .isEqualTo(new ClientDesignerDTO(3, "Anna", "Projektant", null));
     }
 
     private static Designer designer(int id) {

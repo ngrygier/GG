@@ -99,11 +99,12 @@ class ClientMapperTest {
         designer.setId(3);
         designer.setFirstName("Anna");
         designer.setLastName("Projektant");
+        designer.setCompanyName("Studio AN");
 
         assertThat(mapper.toResponse(client, client.getAddresses()).designer()).isNull();
 
         client.setDesigner(designer);
         assertThat(mapper.toResponse(client, client.getAddresses()).designer())
-                .isEqualTo(new ClientDesignerDTO(3, "Anna", "Projektant"));
+                .isEqualTo(new ClientDesignerDTO(3, "Anna", "Projektant", "Studio AN"));
     }
 }

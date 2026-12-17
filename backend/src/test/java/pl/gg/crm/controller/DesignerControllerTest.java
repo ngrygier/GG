@@ -78,7 +78,7 @@ class DesignerControllerTest {
         mvc.perform(post("/api/designers").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"firstName\":\"Anna\",\"email\":\"nope\",\"phoneNumber\":\"abc\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.lastName").exists())
+                .andExpect(jsonPath("$.errors.nameProvided").exists())
                 .andExpect(jsonPath("$.errors.email").exists())
                 .andExpect(jsonPath("$.errors.phoneNumber").exists());
         verifyNoInteractions(designerService);
@@ -91,7 +91,9 @@ class DesignerControllerTest {
         mvc.perform(get("/api/designers/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.firstName").value("Anna"))
-                .andExpect(jsonPath("$.lastName").value("Nowak"));
+                .andExpect(jsonPath("$.lastName").value("Nowak"))
+                .andExpect(jsonPath("$.companyName").value("Studio AN"))
+                .andExpect(jsonPath("$.note").value("Notatka"));
     }
 
     @Test
@@ -122,7 +124,7 @@ class DesignerControllerTest {
     void updateWithInvalidBodyReturns400() throws Exception {
         mvc.perform(put("/api/designers/1").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.firstName").exists());
+                .andExpect(jsonPath("$.errors.nameProvided").exists());
         verifyNoInteractions(designerService);
     }
 
@@ -333,6 +335,6 @@ class DesignerControllerTest {
     }
 
     private static DesignerResponseDTO response(int id) {
-        return new DesignerResponseDTO(id, "Anna", "Nowak", "600123456", "anna@example.com");
+        return new DesignerResponseDTO(id, "Anna", "Nowak", "Studio AN", "600123456", "anna@example.com", "Notatka");
     }
 }

@@ -24,14 +24,16 @@ public class Designer {
     private Integer id;
 
     @Size(max = 50)
-    @NotNull
-    @Column(name = "first_name", nullable = false, length = 50)
+    @Column(name = "first_name", length = 50)
     private String firstName;
 
     @Size(max = 50)
-    @NotNull
-    @Column(name = "last_name", nullable = false, length = 50)
+    @Column(name = "last_name", length = 50)
     private String lastName;
+
+    @Size(max = 150)
+    @Column(name = "company_name", length = 150)
+    private String companyName;
 
     @Size(max = 20)
     @NotNull
@@ -42,5 +44,8 @@ public class Designer {
     @NotNull
     @Column(name = "email", nullable = false, length = 100)
     private String email;
+
+    @Column(name = "note", length = Integer.MAX_VALUE)
+    private String note;
 
 }

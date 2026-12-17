@@ -55,7 +55,7 @@ public class DesignerController {
     }
 
     /**
-     * Lista projektantów. Bez filtrów - wszyscy posortowani po nazwisku i imieniu; z filtrami
+     * Lista projektantów. Bez filtrów - wszyscy posortowani po nazwisku, imieniu i nazwie firmy; z filtrami
      * (np. {@code ?lastName=kow&phoneNumber=600}) - fragmenty łączone AND, bez rozróżniania wielkości liter.
      */
     @GetMapping
@@ -84,7 +84,7 @@ public class DesignerController {
 
     // ---------- Wyszukiwanie ----------
 
-    /** Fragment tekstu w imieniu, nazwisku, emailu lub telefonie, np. {@code ?q=kowal}. */
+    /** Fragment tekstu w imieniu, nazwisku, nazwie firmy, emailu lub telefonie, np. {@code ?q=kowal}. */
     @GetMapping("/search")
     public List<DesignerResponseDTO> search(@RequestParam @Size(max = 100) String q) {
         return designerService.search(q);
