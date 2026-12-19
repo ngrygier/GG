@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ClientAddressServiceSecurityTest {
 
     private static final ClientAddressRequestDTO REQUEST =
-            new ClientAddressRequestDTO("Polna", "1", null, "00-950", "Warszawa");
+            new ClientAddressRequestDTO(null, "Polna", "1", null, "00-950", "Warszawa");
 
     @Configuration
     @EnableMethodSecurity

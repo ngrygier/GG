@@ -6,11 +6,13 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.gg.crm.common.pagination.PageRequests;
 import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.employee.EmployeeCreateRequestDTO;
 import pl.gg.crm.dto.employee.EmployeeCreatedResponseDTO;
 import pl.gg.crm.dto.employee.EmployeeResponseDTO;
 import pl.gg.crm.dto.employee.EmployeeUpdateRequestDTO;
+import pl.gg.crm.dto.employee.PasswordResetResponseDTO;
 import pl.gg.crm.entity.Employee;
 import pl.gg.crm.entity.User;
 import pl.gg.crm.enums.EmployeeRole;
@@ -21,8 +23,8 @@ import pl.gg.crm.repository.UserRepository;
 import pl.gg.crm.validation.PhoneNumbers;
 
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 @Service
@@ -30,9 +32,19 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class EmployeeService {
 
-    public static final Sort DEFAULT_SORT = Sort.by("lastName", "firstName", "id");
+    /** Newest first (ids come from a sequence). */
+    public static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "id");
 
-    /** Fields the employee list may be sorted by ({@code sort} request parameter). */
+    /** Alphabetical order, used for {@code sort=lastName}. */
+    public static final Sort NAME_SORT = Sort.by("lastName", "firstName");
+
+    /** Expansions of sort fields, see {@link PageRequests#parseSort}. */
+    public static final Map<String, Sort> SORT_ALIASES = Map.of("lastName", NAME_SORT);
+
+    /**
+     * Fields the employee list may be sorted by ({@code sort} request parameter): {@code id,desc} - newest first (default),
+     * {@code id,asc} - oldest first, {@code lastName,asc} - alphabetically.
+     */
     public static final Set<String> SORTABLE_FIELDS = Set.of("id", "firstName", "lastName", "hireDate", "position");
 
     private static final char LIKE_ESCAPE = '\\';
@@ -41,14 +53,6 @@ public class EmployeeService {
     private final UserRepository userRepository;
     private final UserService userService;
 
-
-    @Transactional(readOnly = true)
-    public List<EmployeeResponseDTO> getAllEmployees() {
-        return employeeRepository.findAll(DEFAULT_SORT)
-                .stream()
-                .map(this::toDTO)
-                .toList();
-    }
 
     @Transactional(readOnly = true)
     public EmployeeResponseDTO getEmployeeById(Integer id) {
@@ -108,6 +112,22 @@ public class EmployeeService {
         return toDTO(employee);
     }
 
+
+    /**
+     * Właściciel nadaje pracownikowi nowe hasło tymczasowe, np. gdy ten zapomniał hasła.
+     * Własne hasło zmienia się przez {@code POST /auth/change-password}.
+     */
+    public PasswordResetResponseDTO resetPassword(Integer id, Integer currentUserId) {
+        Employee employee = findEmployeeOrThrow(id);
+        User user = employee.getUser();
+
+        if (user.getId().equals(currentUserId)) {
+            throw new BusinessRuleViolationException("Use change password to change your own password");
+        }
+
+        String temporaryPassword = userService.resetPassword(user);
+        return new PasswordResetResponseDTO(user.getUsername(), temporaryPassword);
+    }
 
     public void deleteEmployee(Integer id) {
         Employee employee = employeeRepository.findByIdForUpdate(id)

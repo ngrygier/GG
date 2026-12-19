@@ -31,7 +31,7 @@ public class TaskMapper {
                 task.getId(),
                 task.getName(),
                 task.getDescription(),
-                task.getCompleted(),
+                task.getStatus(),
                 task.getCompletedAt(),
                 task.getDeadline(),
                 task.getCreatedAt(),

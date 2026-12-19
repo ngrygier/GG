@@ -17,6 +17,7 @@ import pl.gg.crm.dto.employee.EmployeeCreateRequestDTO;
 import pl.gg.crm.dto.employee.EmployeeCreatedResponseDTO;
 import pl.gg.crm.dto.employee.EmployeeResponseDTO;
 import pl.gg.crm.dto.employee.EmployeeUpdateRequestDTO;
+import pl.gg.crm.dto.employee.PasswordResetResponseDTO;
 import pl.gg.crm.entity.Employee;
 import pl.gg.crm.entity.User;
 import pl.gg.crm.enums.EmployeeRole;
@@ -31,7 +32,6 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.groups.Tuple.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
@@ -112,16 +112,6 @@ class EmployeeServiceTest {
     }
 
     // ---------- Read ----------
-
-    @Test
-    void returnsAllEmployeesSorted() {
-        when(employeeRepository.findAll(EmployeeService.DEFAULT_SORT))
-                .thenReturn(List.of(employee(11, user(7), EmployeeRole.OFFICE_WORKER)));
-
-        assertThat(employeeService.getAllEmployees())
-                .extracting(EmployeeResponseDTO::id, EmployeeResponseDTO::userId)
-                .containsExactly(tuple(11, 7));
-    }
 
     @Test
     void returnsEmployeeById() {
@@ -237,6 +227,41 @@ class EmployeeServiceTest {
 
         assertThat(result.firstName()).isEqualTo("Grace");
         verify(employeeRepository, never()).findAllByPositionForUpdate(any());
+    }
+
+    // ---------- Reset password ----------
+
+    @Test
+    void resetsPasswordOfAnotherEmployee() {
+        User user = user(7);
+        user.setUsername("alovelace");
+        when(employeeRepository.findById(3)).thenReturn(Optional.of(employee(3, user, EmployeeRole.OFFICE_WORKER)));
+        when(userService.resetPassword(user)).thenReturn("Tmp-Pass-1234");
+
+        PasswordResetResponseDTO result = employeeService.resetPassword(3, 1);
+
+        assertThat(result.username()).isEqualTo("alovelace");
+        assertThat(result.temporaryPassword()).isEqualTo("Tmp-Pass-1234");
+    }
+
+    @Test
+    void rejectsResettingOwnPassword() {
+        User user = user(7);
+        when(employeeRepository.findById(3)).thenReturn(Optional.of(employee(3, user, EmployeeRole.OWNER)));
+
+        assertThatThrownBy(() -> employeeService.resetPassword(3, 7))
+                .isInstanceOf(BusinessRuleViolationException.class)
+                .hasMessage("Use change password to change your own password");
+        verify(userService, never()).resetPassword(any());
+    }
+
+    @Test
+    void throwsWhenResettingPasswordOfMissingEmployee() {
+        when(employeeRepository.findById(99)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> employeeService.resetPassword(99, 1))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Employee not found");
     }
 
     // ---------- Delete ----------

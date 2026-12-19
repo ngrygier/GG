@@ -57,6 +57,7 @@ class ClientAddressControllerTest {
         mvc.perform(get("/api/clients/1/addresses"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(10))
+                .andExpect(jsonPath("$[0].label").value("Siedziba główna"))
                 .andExpect(jsonPath("$[0].city").value("Kraków"));
     }
 
@@ -81,6 +82,16 @@ class ClientAddressControllerTest {
     }
 
     @Test
+    void addWithTooLongLabelReturns400() throws Exception {
+        mvc.perform(post("/api/clients/1/addresses").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"label\":\"" + "x".repeat(51) + "\",\"street\":\"Długa\",\"buildingNumber\":\"5\","
+                                + "\"postalCode\":\"30-001\",\"city\":\"Kraków\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.label").exists());
+        verifyNoInteractions(clientAddressService);
+    }
+
+    @Test
     void updateOfAddressFromAnotherClientReturns404() throws Exception {
         given(clientAddressService.update(eq(1), eq(99), any()))
                 .willThrow(new ResourceNotFoundException("Client address", 99));
@@ -97,6 +108,6 @@ class ClientAddressControllerTest {
     }
 
     private static ClientAddressResponseDTO address(int id) {
-        return new ClientAddressResponseDTO(id, "Długa", "5", "2", "30-001", "Kraków");
+        return new ClientAddressResponseDTO(id, "Siedziba główna", "Długa", "5", "2", "30-001", "Kraków");
     }
 }

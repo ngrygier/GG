@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import pl.gg.crm.validation.NameRule;
 import pl.gg.crm.validation.PhoneNumber;
 
 import java.util.List;
@@ -13,7 +14,8 @@ import java.util.List;
 /**
  * Nowy klient, opcjonalnie od razu z adresami (zapisywanymi w tej samej transakcji).
  *
- * @param active czy klient jest aktywny; pominięte = {@code true}
+ * @param active     czy klient jest aktywny; pominięte = {@code true}
+ * @param designerId projektant, który polecił klienta; pominięte = brak
  */
 public record ClientCreateRequestDTO(
         @Size(max = 50) String firstName,
@@ -22,7 +24,8 @@ public record ClientCreateRequestDTO(
         @NotBlank @Email @Size(max = 100) String email,
         @NotBlank @PhoneNumber @Size(max = 20) String phoneNumber,
         @Size(max = ClientCreateRequestDTO.MAX_ADDRESSES) List<@NotNull @Valid ClientAddressRequestDTO> addresses,
-        Boolean active
+        Boolean active,
+        Integer designerId
 ) {
 
     /** Maksymalna liczba adresów klienta - także przy dodawaniu przez {@code /api/clients/{id}/addresses}. */
@@ -35,6 +38,6 @@ public record ClientCreateRequestDTO(
 
     @AssertTrue(message = "companyName or both firstName and lastName are required")
     public boolean isNameProvided() {
-        return ClientNameRule.isSatisfied(firstName, lastName, companyName);
+        return NameRule.isSatisfied(firstName, lastName, companyName);
     }
 }

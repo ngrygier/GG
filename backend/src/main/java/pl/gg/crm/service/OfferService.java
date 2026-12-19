@@ -9,34 +9,39 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import pl.gg.crm.common.pagination.PageRequests;
 import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.offer.OfferRequestDTO;
 import pl.gg.crm.dto.offer.OfferResponseDTO;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.Employee;
 import pl.gg.crm.entity.Offer;
+import pl.gg.crm.enums.OfferStatus;
 import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.repository.ClientRepository;
 import pl.gg.crm.repository.EmployeeRepository;
 import pl.gg.crm.repository.OfferRepository;
+import pl.gg.crm.repository.specification.OfferSpecifications;
 import pl.gg.crm.security.user.CurrentUserIdResolver;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 /**
- * Offer module (SWS WF21, WF22, WF23, WF25).
- * TODO: search/filtering (WF24), offer document (WF26).
+ * Offer module (SWS WF21, WF22, WF23, WF24, WF25).
+ * TODO: offer document (WF26).
  */
 @Service
 @Transactional
 @RequiredArgsConstructor
 public class OfferService {
 
-    static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "offerDate").and(Sort.by("id"));
-    static final Set<String> SORTABLE_FIELDS =
+    public static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "offerDate").and(Sort.by("id"));
+    public static final Set<String> SORTABLE_FIELDS =
             Set.of("id", "offerNumber", "offerDate", "validUntil", "totalAmount", "status");
 
     private static final String DUPLICATE_NUMBER = "Offer with this number already exists";
@@ -46,10 +51,51 @@ public class OfferService {
     private final EmployeeRepository employeeRepository;
     private final CurrentUserIdResolver currentUserIdResolver;
 
+    /** Lista z opcjonalnymi filtrami łączonymi AND (WF24); puste parametry są pomijane. */
     @Transactional(readOnly = true)
-    public PageResponse<OfferResponseDTO> getOffers(int page, int size, String sort) {
-        Pageable pageable = PageRequests.of(page, size, sort, DEFAULT_SORT, SORTABLE_FIELDS);
-        return PageResponse.from(offerRepository.findAll(pageable), this::toDTO);
+    public PageResponse<OfferResponseDTO> filterOffers(String q,
+                                                       Integer clientId,
+                                                       OfferStatus status,
+                                                       Integer createdById,
+                                                       LocalDate offerDateFrom,
+                                                       LocalDate offerDateTo,
+                                                       BigDecimal amountFrom,
+                                                       BigDecimal amountTo,
+                                                       Pageable pageable) {
+        if (offerDateFrom != null && offerDateTo != null && offerDateFrom.isAfter(offerDateTo)) {
+            throw new InvalidRequestException("offerDateFrom must not be after offerDateTo");
+        }
+        if (amountFrom != null && amountTo != null && amountFrom.compareTo(amountTo) > 0) {
+            throw new InvalidRequestException("amountFrom must not be greater than amountTo");
+        }
+
+        List<Specification<Offer>> specs = new ArrayList<>();
+        if (q != null && !q.isBlank()) {
+            specs.add(OfferSpecifications.matchesQuery(q));
+        }
+        if (clientId != null) {
+            specs.add(OfferSpecifications.hasClient(clientId));
+        }
+        if (status != null) {
+            specs.add(OfferSpecifications.hasStatus(status));
+        }
+        if (createdById != null) {
+            specs.add(OfferSpecifications.createdBy(createdById));
+        }
+        if (offerDateFrom != null) {
+            specs.add(OfferSpecifications.offerDateFrom(offerDateFrom));
+        }
+        if (offerDateTo != null) {
+            specs.add(OfferSpecifications.offerDateTo(offerDateTo));
+        }
+        if (amountFrom != null) {
+            specs.add(OfferSpecifications.amountFrom(amountFrom));
+        }
+        if (amountTo != null) {
+            specs.add(OfferSpecifications.amountTo(amountTo));
+        }
+
+        return PageResponse.from(offerRepository.findAll(Specification.allOf(specs), pageable), this::toDTO);
     }
 
     @Transactional(readOnly = true)

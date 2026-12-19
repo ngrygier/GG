@@ -8,8 +8,10 @@ import lombok.Setter;
 import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
+import pl.gg.crm.enums.TaskStatus;
 
 import java.time.Instant;
+import java.util.Objects;
 
 @Getter
 @Setter
@@ -44,13 +46,14 @@ public class Task {
     @Column(name = "description", nullable = false, length = Integer.MAX_VALUE)
     private String description;
 
-    /** {@code false} = TODO, {@code true} = DONE. */
+    /** TO_DO / IN_PROGRESS / DONE, zapisywany jako tekst. */
     @NotNull
-    @ColumnDefault("false")
-    @Column(name = "completed", nullable = false)
-    private Boolean completed = false;
+    @Enumerated(EnumType.STRING)
+    @ColumnDefault("'TO_DO'")
+    @Column(name = "status", nullable = false, length = 20)
+    private TaskStatus status = TaskStatus.TO_DO;
 
-    /** Ustawione dokładnie wtedy, gdy zadanie jest zakończone (CHECK w bazie). */
+    /** Ustawione dokładnie wtedy, gdy zadanie ma status DONE (CHECK w bazie). */
     @Column(name = "completed_at")
     private Instant completedAt;
 
@@ -62,12 +65,17 @@ public class Task {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    /** Zmienia status razem z {@code completedAt}; ponowne ustawienie tego samego statusu niczego nie zmienia. */
-    public void changeStatus(boolean completed, Instant now) {
-        if (Boolean.valueOf(completed).equals(this.completed)) {
+    /**
+     * Zmienia status razem z {@code completedAt}: ustawiane przy przejściu do DONE, czyszczone przy wyjściu z DONE.
+     * Ponowne ustawienie tego samego statusu niczego nie zmienia (zachowuje pierwotny {@code completedAt}).
+     * Tu nie ma ograniczeń kierunku - pilnuje ich serwis (pracownik nie cofa statusu).
+     */
+    public void changeStatus(TaskStatus status, Instant now) {
+        Objects.requireNonNull(status, "status");
+        if (status == this.status) {
             return;
         }
-        this.completed = completed;
-        this.completedAt = completed ? now : null;
+        this.status = status;
+        this.completedAt = status == TaskStatus.DONE ? now : null;
     }
 }

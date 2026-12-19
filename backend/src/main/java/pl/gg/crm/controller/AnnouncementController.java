@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,6 +23,7 @@ import pl.gg.crm.dto.announcement.AnnouncementResponseDTO;
 import pl.gg.crm.service.AnnouncementService;
 
 import java.net.URI;
+import java.time.LocalDate;
 
 /**
  * Zakładka "Ogłoszenia". Uprawnienia sprawdza {@link AnnouncementService}.
@@ -33,17 +35,24 @@ public class AnnouncementController {
 
     private final AnnouncementService announcementService;
 
-    /** Lista (najnowsze pierwsze), np. {@code ?q=urlop}. {@code includeExpired=true} tylko dla właściciela. */
+    /**
+     * Lista (najnowsze pierwsze), np. {@code ?q=urlop&publishedFrom=2026-12-01&publishedTo=2026-12-31&authorId=1}.
+     * Daty to całe dni (Europe/Warsaw), granice włącznie. {@code includeExpired=true} tylko dla właściciela.
+     */
     @GetMapping
     public PageResponse<AnnouncementResponseDTO> getAnnouncements(
             @RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(defaultValue = "false") boolean includeExpired,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate publishedFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate publishedTo,
+            @RequestParam(required = false) Integer authorId,
             @RequestParam(defaultValue = PageRequests.DEFAULT_PAGE) int page,
             @RequestParam(defaultValue = PageRequests.DEFAULT_SIZE) int size,
             @RequestParam(required = false) String sort) {
         Pageable pageable = PageRequests.of(page, size, sort,
                 AnnouncementService.DEFAULT_SORT, AnnouncementService.SORTABLE_FIELDS);
-        return announcementService.filterAnnouncements(q, includeExpired, pageable);
+        return announcementService.filterAnnouncements(q, includeExpired, publishedFrom, publishedTo, authorId,
+                pageable);
     }
 
     @GetMapping("/{id}")

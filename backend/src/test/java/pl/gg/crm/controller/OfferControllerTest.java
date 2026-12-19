@@ -4,6 +4,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -11,8 +14,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.offer.OfferRequestDTO;
 import pl.gg.crm.dto.offer.OfferResponseDTO;
+import pl.gg.crm.enums.OfferStatus;
 import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.GlobalExceptionHandler;
+import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.security.support.SecurityTestConfig;
 import pl.gg.crm.service.OfferService;
@@ -55,13 +60,86 @@ class OfferControllerTest {
     @Test
     @WithMockUser(authorities = "OFFER_READ")
     void returnsPageOfOffersWithDefaultParameters() throws Exception {
-        when(offerService.getOffers(0, 10, null)).thenReturn(new PageResponse<>(
-                List.of(offer(1)), 0, 10, 1, 1, true, true, false, false));
+        when(offerService.filterOffers(null, null, null, null, null, null, null, null,
+                PageRequest.of(0, 10, OfferService.DEFAULT_SORT)))
+                .thenReturn(new PageResponse<>(List.of(offer(1)), 0, 10, 1, 1, true, true, false, false));
 
         mvc.perform(get("/api/offers"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].offerNumber").value("OF/1"))
                 .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    @WithMockUser(authorities = "OFFER_READ")
+    void passesFiltersAndPaginationParameters() throws Exception {
+        Pageable pageable = PageRequest.of(2, 5, Sort.by(Sort.Direction.DESC, "totalAmount").and(Sort.by("id")));
+        when(offerService.filterOffers("kowalski OF/1", 5, OfferStatus.SENT, 7,
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30),
+                new BigDecimal("100.50"), new BigDecimal("5000"), pageable))
+                .thenReturn(new PageResponse<>(List.of(), 2, 5, 0, 0, false, true, false, true));
+
+        mvc.perform(get("/api/offers")
+                        .param("q", "kowalski OF/1")
+                        .param("clientId", "5")
+                        .param("status", "SENT")
+                        .param("createdById", "7")
+                        .param("offerDateFrom", "2026-01-01")
+                        .param("offerDateTo", "2026-06-30")
+                        .param("amountFrom", "100.50")
+                        .param("amountTo", "5000")
+                        .param("page", "2")
+                        .param("size", "5")
+                        .param("sort", "totalAmount,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(2))
+                .andExpect(jsonPath("$.size").value(5));
+    }
+
+    @Test
+    @WithMockUser(authorities = "OFFER_READ")
+    void returns400ForUnknownStatus() throws Exception {
+        mvc.perform(get("/api/offers").param("status", "WHATEVER"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(offerService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "OFFER_READ")
+    void returns400ForInvalidDateOrAmount() throws Exception {
+        mvc.perform(get("/api/offers").param("offerDateFrom", "01.01.2026"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/offers").param("amountFrom", "abc"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(offerService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "OFFER_READ")
+    void returns400ForTooLongQuery() throws Exception {
+        mvc.perform(get("/api/offers").param("q", "a".repeat(101)))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(offerService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "OFFER_READ")
+    void returns400ForInvalidPagination() throws Exception {
+        mvc.perform(get("/api/offers").param("sort", "description"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Cannot sort by: description"));
+        verifyNoInteractions(offerService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "OFFER_READ")
+    void returns400WhenRangeIsReversed() throws Exception {
+        when(offerService.filterOffers(any(), any(), any(), any(), any(), any(), any(), any(), any()))
+                .thenThrow(new InvalidRequestException("offerDateFrom must not be after offerDateTo"));
+
+        mvc.perform(get("/api/offers").param("offerDateFrom", "2026-06-01").param("offerDateTo", "2026-01-01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("offerDateFrom must not be after offerDateTo"));
     }
 
     @Test

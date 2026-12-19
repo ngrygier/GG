@@ -1,7 +1,10 @@
 package pl.gg.crm.controller;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -19,9 +22,12 @@ import pl.gg.crm.common.pagination.PageRequests;
 import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.offer.OfferRequestDTO;
 import pl.gg.crm.dto.offer.OfferResponseDTO;
+import pl.gg.crm.enums.OfferStatus;
 import pl.gg.crm.service.OfferService;
 
+import java.math.BigDecimal;
 import java.net.URI;
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api/offers")
@@ -30,14 +36,29 @@ public class OfferController {
 
     private final OfferService offerService;
 
+    /**
+     * Lista z opcjonalnymi filtrami łączonymi AND (WF24), np.
+     * {@code ?q=kowalski OF/12&clientId=5&status=SENT&createdById=7&offerDateFrom=2026-01-01&amountFrom=1000}.
+     * {@code q} - wyszukiwanie po numerze, opisie i nazwie klienta, daty {@code yyyy-MM-dd} i kwoty włącznie.
+     */
     @GetMapping
     @PreAuthorize("hasAuthority('OFFER_READ')")
     public PageResponse<OfferResponseDTO> getOffers(
+            @RequestParam(required = false) @Size(max = 100) String q,
+            @RequestParam(required = false) Integer clientId,
+            @RequestParam(required = false) OfferStatus status,
+            @RequestParam(required = false) Integer createdById,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate offerDateFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate offerDateTo,
+            @RequestParam(required = false) BigDecimal amountFrom,
+            @RequestParam(required = false) BigDecimal amountTo,
             @RequestParam(defaultValue = PageRequests.DEFAULT_PAGE) int page,
             @RequestParam(defaultValue = PageRequests.DEFAULT_SIZE) int size,
             @RequestParam(required = false) String sort
     ) {
-        return offerService.getOffers(page, size, sort);
+        Pageable pageable = PageRequests.of(page, size, sort, OfferService.DEFAULT_SORT, OfferService.SORTABLE_FIELDS);
+        return offerService.filterOffers(q, clientId, status, createdById, offerDateFrom, offerDateTo,
+                amountFrom, amountTo, pageable);
     }
 
     @GetMapping("/{id}")

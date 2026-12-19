@@ -28,7 +28,7 @@ import static org.mockito.Mockito.verify;
 class ClientAddressServiceTest {
 
     private static final ClientAddressRequestDTO REQUEST =
-            new ClientAddressRequestDTO(" Polna ", "1", "", "00-950", "Warszawa");
+            new ClientAddressRequestDTO(null, " Polna ", "1", "", "00-950", "Warszawa");
 
     @Mock
     private ClientRepository clientRepository;

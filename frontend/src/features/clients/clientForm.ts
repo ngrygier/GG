@@ -190,6 +190,7 @@ export function toCreateRequest(values: ClientFormValues): ClientCreateRequest {
     ...toClientDataRequest(values),
     addresses: values.addresses.map(toAddressRequest),
     active: false,
+    designerId: null,
   };
 }
 
@@ -208,13 +209,15 @@ function toClientDataRequest(values: ClientFormValues) {
 
 /**
  * Body `PUT /api/clients/{id}`. `active` nie pochodzi z formularza - to bieżący status klienta z backendu,
- * wymagany przez PUT (status nie jest edytowany ręcznie).
+ * wymagany przez PUT (status nie jest edytowany ręcznie). Tak samo `designerId` - bez niego PUT usunąłby
+ * projektanta przy każdej edycji.
  */
 export function toUpdateRequest(
   values: ClientFormValues,
   currentActive: boolean,
+  currentDesignerId: number | null,
 ): ClientUpdateRequest {
-  return { ...toClientDataRequest(values), active: currentActive };
+  return { ...toClientDataRequest(values), active: currentActive, designerId: currentDesignerId };
 }
 
 /** Dane klienta z API -> wartości formularza edycji (adresy są edytowane osobno). */
