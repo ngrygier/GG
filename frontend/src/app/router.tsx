@@ -8,6 +8,10 @@ import { ClientCreatePage } from '@/features/clients/pages/ClientCreatePage';
 import { ClientEditPage } from '@/features/clients/pages/ClientEditPage';
 import { ClientProfilePage } from '@/features/clients/pages/ClientProfilePage';
 import { ClientsListPage } from '@/features/clients/pages/ClientsListPage';
+import { DesignerCreatePage } from '@/features/designers/pages/DesignerCreatePage';
+import { DesignerEditPage } from '@/features/designers/pages/DesignerEditPage';
+import { DesignerProfilePage } from '@/features/designers/pages/DesignerProfilePage';
+import { DesignersListPage } from '@/features/designers/pages/DesignersListPage';
 import { EmployeeCreatePage } from '@/features/employees/pages/EmployeeCreatePage';
 import { EmployeeEditPage } from '@/features/employees/pages/EmployeeEditPage';
 import { EmployeeProfilePage } from '@/features/employees/pages/EmployeeProfilePage';
@@ -70,6 +74,9 @@ export const router = createBrowserRouter([
         ],
       },
       {
+        path: paths.designers,
+        element: (
+          <RequirePermission permission={Permissions.DESIGNER_READ}>
         path: paths.employees,
         element: (
           <RequirePermission permission={Permissions.EMPLOYEE_READ}>
@@ -77,6 +84,21 @@ export const router = createBrowserRouter([
           </RequirePermission>
         ),
         children: [
+          { index: true, element: <DesignersListPage /> },
+          {
+            path: paths.designerNew,
+            element: (
+              <RequirePermission permission={Permissions.DESIGNER_CREATE}>
+                <DesignerCreatePage />
+              </RequirePermission>
+            ),
+          },
+          { path: paths.designerDetails, element: <DesignerProfilePage /> },
+          {
+            path: paths.designerEdit,
+            element: (
+              <RequirePermission permission={Permissions.DESIGNER_UPDATE}>
+                <DesignerEditPage />
           { index: true, element: <EmployeesListPage /> },
           {
             path: paths.employeeNew,

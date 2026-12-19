@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useDebouncedValue } from './useDebouncedValue';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
