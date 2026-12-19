@@ -393,6 +393,6 @@ class ClientControllerTest {
         return new ClientResponseDTO(id, ClientType.INDIVIDUAL, "Jan", "Kowalski", null, "Jan Kowalski",
                 "jan@example.com", "600123456", true, Instant.parse("2026-11-28T10:00:00Z"),
                 Instant.parse("2026-12-01T08:00:00Z"), List.of(),
-                new ClientDesignerDTO(3, "Anna", "Projektant"));
+                new ClientDesignerDTO(3, "Anna", "Projektant", null, "Anna Projektant"));
     }
 }

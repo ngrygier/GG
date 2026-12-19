@@ -1,10 +1,13 @@
 package pl.gg.crm.common.pagination;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import pl.gg.crm.exception.InvalidRequestException;
 
+import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,6 +44,35 @@ class PageRequestsTest {
         Pageable pageable = PageRequests.of(0, 10, " lastName , DESC ", DEFAULT_SORT, SORTABLE);
 
         assertThat(pageable.getSort()).isEqualTo(Sort.by(Sort.Direction.DESC, "lastName").and(Sort.by("id")));
+    }
+
+    @Test
+    void aliasExpandsToAllItsFieldsInRequestedDirection() {
+        Map<String, Sort> aliases = Map.of("lastName", Sort.by("lastName", "firstName"));
+
+        assertThat(PageRequests.parseSort("lastName,asc", DEFAULT_SORT, SORTABLE, aliases))
+                .isEqualTo(Sort.by("lastName", "firstName", "id"));
+        assertThat(PageRequests.parseSort("lastName,desc", DEFAULT_SORT, SORTABLE, aliases))
+                .isEqualTo(Sort.by(Sort.Direction.DESC, "lastName", "firstName").and(Sort.by("id")));
+    }
+
+    @Test
+    void descendingAliasReversesEachDirectionButKeepsNullsPosition() {
+        Map<String, Sort> aliases = Map.of("lastName",
+                Sort.by(Sort.Order.asc("lastName").nullsLast(), Sort.Order.desc("hireDate")));
+
+        assertThat(PageRequests.parseSort("lastName,desc", DEFAULT_SORT, SORTABLE, aliases))
+                .isEqualTo(Sort.by(Sort.Order.desc("lastName").nullsLast(), Sort.Order.asc("hireDate"),
+                        Sort.Order.asc("id")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"lastName,", ",asc", ",", "lastName,asc,x", "LASTNAME", "firstName"})
+    void rejectsMalformedSortAndFieldsUsedOnlyInsideAlias(String sort) {
+        Map<String, Sort> aliases = Map.of("lastName", Sort.by("lastName", "firstName"));
+
+        assertThatThrownBy(() -> PageRequests.parseSort(sort, DEFAULT_SORT, SORTABLE, aliases))
+                .isInstanceOf(InvalidRequestException.class);
     }
 
     @Test

@@ -12,11 +12,10 @@ import pl.gg.crm.entity.ClientAddress;
 import pl.gg.crm.entity.Designer;
 import pl.gg.crm.enums.ClientType;
 import pl.gg.crm.validation.PhoneNumbers;
+import pl.gg.crm.validation.Texts;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * Mapowanie encji klienta i adresów na DTO i z powrotem, razem z normalizacją danych wejściowych
@@ -55,7 +54,7 @@ public class ClientMapper {
         address.setLabel(trimToNull(request.label()));
         address.setStreet(trim(request.street()));
         address.setBuildingNumber(trim(request.buildingNumber()));
-        address.setApartmentNumber(trimToNull(request.apartmentNumber()));
+        address.setApartmentNumber(Texts.stripToNull(request.apartmentNumber()));
         address.setPostalCode(trim(request.postalCode()));
         address.setCity(trim(request.city()));
     }
@@ -67,7 +66,7 @@ public class ClientMapper {
                 client.getFirstName(),
                 client.getLastName(),
                 client.getCompanyName(),
-                displayName(client),
+                DisplayNames.of(client.getFirstName(), client.getLastName(), client.getCompanyName()),
                 client.getEmail(),
                 client.getPhoneNumber(),
                 client.getIsActive(),
@@ -80,7 +79,9 @@ public class ClientMapper {
     private static ClientDesignerDTO toDesigner(Designer designer) {
         return designer == null
                 ? null
-                : new ClientDesignerDTO(designer.getId(), designer.getFirstName(), designer.getLastName());
+                : new ClientDesignerDTO(designer.getId(), designer.getFirstName(), designer.getLastName(),
+                        designer.getCompanyName(), DisplayNames.of(
+                                designer.getFirstName(), designer.getLastName(), designer.getCompanyName()));
     }
 
     public ClientAddressResponseDTO toAddressResponse(ClientAddress address) {
@@ -96,31 +97,14 @@ public class ClientMapper {
 
     private static void applyClientFields(Client client, String firstName, String lastName, String companyName,
                                           String email, String phoneNumber) {
-        client.setFirstName(trimToNull(firstName));
-        client.setLastName(trimToNull(lastName));
-        client.setCompanyName(trimToNull(companyName));
+        client.setFirstName(Texts.stripToNull(firstName));
+        client.setLastName(Texts.stripToNull(lastName));
+        client.setCompanyName(Texts.stripToNull(companyName));
         client.setEmail(email == null ? null : email.trim().toLowerCase(Locale.ROOT));
         client.setPhoneNumber(PhoneNumbers.normalize(phoneNumber));
     }
 
-    private static String displayName(Client client) {
-        if (ClientType.fromCompanyName(client.getCompanyName()) == ClientType.COMPANY) {
-            return client.getCompanyName();
-        }
-        return Stream.of(client.getFirstName(), client.getLastName())
-                .filter(part -> part != null && !part.isBlank())
-                .collect(Collectors.joining(" "));
-    }
-
     private static String trim(String value) {
         return value == null ? null : value.trim();
-    }
-
-    private static String trimToNull(String value) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
     }
 }
