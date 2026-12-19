@@ -1,0 +1,40 @@
+@use '@/styles/abstracts' as *;
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+}
+
+.form-error {
+  padding: $space-3 $space-4;
+  border-radius: $radius-sm;
+  background-color: var(--color-danger-bg);
+  font-size: $font-size-sm;
+  color: var(--color-danger);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: $space-3;
+
+  @include respond-from(md) {
+    grid-template-columns: 1fr 1fr;
+    column-gap: $space-6;
+  }
+}
+
+.hint {
+  margin-top: $space-2;
+  font-size: $font-size-xs;
+  color: var(--color-text-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: $space-3;
+  padding-top: $space-2;
+}

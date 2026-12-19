@@ -1,9 +1,9 @@
 import { Mail, Map as MapIcon, MapPin, Phone, User, UserRound } from 'lucide-react';
 import { InfoTile } from '@/components/ui/InfoTile';
 import { SectionCard } from '@/components/ui/SectionCard';
+import { formatPhone } from '@/utils/format';
 import {
   formatCity,
-  formatPhone,
   formatStreet,
   getAddressTitle,
   getContactPerson,

@@ -8,6 +8,10 @@ import { ClientCreatePage } from '@/features/clients/pages/ClientCreatePage';
 import { ClientEditPage } from '@/features/clients/pages/ClientEditPage';
 import { ClientProfilePage } from '@/features/clients/pages/ClientProfilePage';
 import { ClientsListPage } from '@/features/clients/pages/ClientsListPage';
+import { EmployeeCreatePage } from '@/features/employees/pages/EmployeeCreatePage';
+import { EmployeeEditPage } from '@/features/employees/pages/EmployeeEditPage';
+import { EmployeeProfilePage } from '@/features/employees/pages/EmployeeProfilePage';
+import { EmployeesListPage } from '@/features/employees/pages/EmployeesListPage';
 import { HomePage } from '@/pages/HomePage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
@@ -60,6 +64,34 @@ export const router = createBrowserRouter([
             element: (
               <RequirePermission permission={Permissions.CLIENT_UPDATE}>
                 <ClientEditPage />
+              </RequirePermission>
+            ),
+          },
+        ],
+      },
+      {
+        path: paths.employees,
+        element: (
+          <RequirePermission permission={Permissions.EMPLOYEE_READ}>
+            <Outlet />
+          </RequirePermission>
+        ),
+        children: [
+          { index: true, element: <EmployeesListPage /> },
+          {
+            path: paths.employeeNew,
+            element: (
+              <RequirePermission permission={Permissions.EMPLOYEE_CREATE}>
+                <EmployeeCreatePage />
+              </RequirePermission>
+            ),
+          },
+          { path: paths.employeeDetails, element: <EmployeeProfilePage /> },
+          {
+            path: paths.employeeEdit,
+            element: (
+              <RequirePermission permission={Permissions.EMPLOYEE_UPDATE}>
+                <EmployeeEditPage />
               </RequirePermission>
             ),
           },

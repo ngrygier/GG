@@ -71,7 +71,7 @@ export function SelectField({ label, options, error, id, className, ...rest }: S
   const selectId = id ?? generatedId;
 
   return (
-    <FieldShell id={selectId} label={label} error={error}>
+    <FieldShell id={selectId} label={label} error={error} required={rest.required}>
       <select
         id={selectId}
         className={cx(styles.control, error && styles.invalid, className)}

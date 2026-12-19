@@ -4,6 +4,7 @@ import { fetchClient } from '../api';
 import { clientKeys } from '../queryKeys';
 import type { Client } from '../types';
 
+/** Klient z już pobranej listy - profil po kliknięciu w wiersz wyświetla się od razu. */
 /** Największa wartość `Integer` w Javie - id klienta w backendzie. */
 const MAX_CLIENT_ID = 2_147_483_647;
 

@@ -1,6 +1,5 @@
+import { EMPTY_VALUE } from '@/utils/format';
 import type { Client, ClientAddress } from './types';
-
-const EMPTY_VALUE = '—';
 
 function hasText(value: string | null | undefined): value is string {
   return value !== null && value !== undefined && value.trim() !== '';
