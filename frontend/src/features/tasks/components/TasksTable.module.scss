@@ -1,0 +1,17 @@
+.name-link {
+  color: inherit;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.text {
+  overflow-wrap: anywhere;
+}
+
+.date {
+  white-space: nowrap;
+}

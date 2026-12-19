@@ -1,0 +1,43 @@
+@use '@/styles/abstracts' as *;
+
+// Wspólne style szczegółów zadania i stron formularzy modułu.
+
+.card {
+  gap: $space-4;
+}
+
+.title {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-2 $space-3;
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: $font-size-xl;
+  font-weight: $font-weight-bold;
+  line-height: 1.2;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: $space-3;
+
+  @include respond-from(md) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.description {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  font-size: $font-size-sm;
+}

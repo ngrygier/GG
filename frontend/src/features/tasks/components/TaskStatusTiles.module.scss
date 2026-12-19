@@ -1,0 +1,48 @@
+@use '@/styles/abstracts' as *;
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $space-2;
+  margin-bottom: $space-3;
+
+  @include respond-from(md) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: $space-2 $space-3;
+  border: none;
+  border-radius: $radius-sm;
+  background-color: var(--color-surface-muted);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color $transition-fast;
+
+  &:hover:not(.selected) {
+    background-color: var(--color-border);
+  }
+}
+
+.label {
+  font-size: $font-size-sm;
+}
+
+.count {
+  font-size: $font-size-xl;
+  font-weight: $font-weight-bold;
+  line-height: 1.2;
+}
+
+.selected {
+  background-color: var(--color-dark);
+  color: #ffffff;
+
+  .label {
+    color: var(--color-sidebar-text);
+  }
+}

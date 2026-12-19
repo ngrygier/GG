@@ -1,0 +1,54 @@
+@use '@/styles/abstracts' as *;
+
+.card {
+  padding: $space-3 $space-4 $space-6;
+  border: 1px solid var(--color-border);
+  border-radius: $radius-md;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: $space-3;
+}
+
+.heading {
+  min-width: 0;
+}
+
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-1 $space-3;
+}
+
+.title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: $font-size-base;
+  font-weight: $font-weight-medium;
+}
+
+.meta,
+.expiry {
+  font-size: $font-size-xs;
+}
+
+.expiry {
+  color: var(--color-text-muted);
+}
+
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  margin-right: -$space-2;
+}
+
+.content {
+  margin-top: $space-4;
+  overflow-wrap: anywhere;
+  white-space: pre-line; // podział na wiersze z formularza
+  font-size: $font-size-sm;
+}
