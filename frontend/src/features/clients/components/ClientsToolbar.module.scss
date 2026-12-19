@@ -2,11 +2,25 @@
 
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: $space-3;
   margin: $space-4 0 $space-2;
 }
 
+// Na wąskim ekranie wyszukiwarka zajmuje cały wiersz, a sortowanie i filtry są pod nią.
 .search {
-  flex: 1 1 auto;
+  flex: 1 1 100%;
+
+  @include respond-from(md) {
+    flex: 1 1 0;
+  }
+}
+
+.sort {
+  flex: 1 1 0;
+
+  @include respond-from(md) {
+    flex: 0 0 auto;
+  }
 }

@@ -1,7 +1,14 @@
 import { isApiError } from '@/api/ApiError';
 import { getErrorDetail, getErrorMessage } from '@/api/errorMessages';
+import {
+  validateEmail,
+  validatePhoneNumber,
+  validateText,
+  VALIDATION_SUMMARY,
+} from '@/utils/validation';
 import type {
   Client,
+  ClientAddress,
   ClientAddressRequest,
   ClientCreateRequest,
   ClientUpdateRequest,
@@ -20,6 +27,7 @@ export const CLIENT_LIMITS = {
   companyName: 150,
   email: 100,
   phoneNumber: 20,
+  addressLabel: 50,
   street: 100,
   buildingNumber: 10,
   apartmentNumber: 10,
@@ -34,6 +42,7 @@ export type ClientKind = 'INDIVIDUAL' | 'COMPANY';
 export interface AddressFormValues {
   /** Stabilny klucz listy w React (nie jest wysyłany do API). */
   key: string;
+  label: string;
   street: string;
   buildingNumber: string;
   apartmentNumber: string;
@@ -67,11 +76,25 @@ export function createEmptyAddress(): AddressFormValues {
   addressKeySequence += 1;
   return {
     key: `address-${addressKeySequence}`,
+    label: '',
     street: '',
     buildingNumber: '',
     apartmentNumber: '',
     postalCode: '',
     city: '',
+  };
+}
+
+/** Zapisany adres -> wartości formularza edycji (wszystkie pola, razem z nazwą). */
+export function toAddressFormValues(address: ClientAddress): AddressFormValues {
+  return {
+    key: `saved-${address.id}`,
+    label: address.label ?? '',
+    street: address.street,
+    buildingNumber: address.buildingNumber,
+    apartmentNumber: address.apartmentNumber ?? '',
+    postalCode: address.postalCode,
+    city: address.city,
   };
 }
 
@@ -96,15 +119,11 @@ export function isAddressErrorKey(key: string): boolean {
   return key.startsWith('addresses[');
 }
 
-const REQUIRED = 'To pole jest wymagane.';
-const tooLong = (max: number) => `Maksymalnie ${max} znaków.`;
-
-/** Te same znaki co `PhoneNumberValidator.ALLOWED` i ten sam zakres cyfr (6-15, jak E.164). */
-const PHONE_ALLOWED = /^\s*\+?[0-9 ()-]+$/;
-const PHONE_MIN_DIGITS = 6;
-const PHONE_MAX_DIGITS = 15;
-/** Minimalna kontrola formatu - pełną walidację (`@Email`) wykonuje backend. */
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/;
+function setError(errors: ClientFormErrors, key: string, message: string | undefined): void {
+  if (message) {
+    errors[key] = message;
+  }
+}
 
 function checkText(
   errors: ClientFormErrors,
@@ -113,32 +132,22 @@ function checkText(
   max: number,
   required: boolean,
 ): void {
-  const trimmed = value.trim();
-  if (required && trimmed === '') {
-    errors[key] = REQUIRED;
-  } else if (trimmed.length > max) {
-    errors[key] = tooLong(max);
-  }
+  setError(errors, key, validateText(value, max, required));
 }
 
-function validatePhone(errors: ClientFormErrors, value: string): void {
-  const trimmed = value.trim();
-  if (trimmed === '') {
-    errors.phoneNumber = REQUIRED;
-    return;
-  }
-  if (trimmed.length > CLIENT_LIMITS.phoneNumber) {
-    errors.phoneNumber = tooLong(CLIENT_LIMITS.phoneNumber);
-    return;
-  }
-  if (!PHONE_ALLOWED.test(trimmed)) {
-    errors.phoneNumber = 'Dozwolone są cyfry, spacje, myślniki, nawiasy i znak + na początku.';
-    return;
-  }
-  const digits = trimmed.replace(/\D/g, '').length;
-  if (digits < PHONE_MIN_DIGITS || digits > PHONE_MAX_DIGITS) {
-    errors.phoneNumber = `Numer musi mieć od ${PHONE_MIN_DIGITS} do ${PHONE_MAX_DIGITS} cyfr.`;
-  }
+/** Walidacja jednego adresu; klucze błędów jak w odpowiedzi 400 endpointów adresów (np. `street`). */
+export function validateAddress(address: AddressFormValues): ClientFormErrors {
+  const errors: ClientFormErrors = {};
+  const check = (field: AddressFieldName, max: number, required: boolean) =>
+    checkText(errors, field, address[field], max, required);
+
+  check('label', CLIENT_LIMITS.addressLabel, false);
+  check('street', CLIENT_LIMITS.street, true);
+  check('buildingNumber', CLIENT_LIMITS.buildingNumber, true);
+  check('apartmentNumber', CLIENT_LIMITS.apartmentNumber, false);
+  check('postalCode', CLIENT_LIMITS.postalCode, true);
+  check('city', CLIENT_LIMITS.city, true);
+  return errors;
 }
 
 export function validateClientForm(values: ClientFormValues): ClientFormErrors {
@@ -153,40 +162,20 @@ export function validateClientForm(values: ClientFormValues): ClientFormErrors {
   checkText(errors, 'firstName', values.firstName, CLIENT_LIMITS.firstName, !isCompany);
   checkText(errors, 'lastName', values.lastName, CLIENT_LIMITS.lastName, !isCompany);
 
-  checkText(errors, 'email', values.email, CLIENT_LIMITS.email, true);
-  if (!errors.email && !EMAIL_PATTERN.test(values.email.trim())) {
-    errors.email = 'Podaj poprawny adres e-mail.';
-  }
-
-  validatePhone(errors, values.phoneNumber);
+  setError(errors, 'email', validateEmail(values.email, CLIENT_LIMITS.email));
+  setError(
+    errors,
+    'phoneNumber',
+    validatePhoneNumber(values.phoneNumber, CLIENT_LIMITS.phoneNumber),
+  );
 
   if (values.addresses.length > CLIENT_LIMITS.addresses) {
     errors.addresses = `Klient może mieć maksymalnie ${CLIENT_LIMITS.addresses} adresów.`;
   }
   values.addresses.forEach((address, index) => {
-    checkText(errors, addressErrorKey(index, 'street'), address.street, CLIENT_LIMITS.street, true);
-    checkText(
-      errors,
-      addressErrorKey(index, 'buildingNumber'),
-      address.buildingNumber,
-      CLIENT_LIMITS.buildingNumber,
-      true,
-    );
-    checkText(
-      errors,
-      addressErrorKey(index, 'apartmentNumber'),
-      address.apartmentNumber,
-      CLIENT_LIMITS.apartmentNumber,
-      false,
-    );
-    checkText(
-      errors,
-      addressErrorKey(index, 'postalCode'),
-      address.postalCode,
-      CLIENT_LIMITS.postalCode,
-      true,
-    );
-    checkText(errors, addressErrorKey(index, 'city'), address.city, CLIENT_LIMITS.city, true);
+    for (const [field, message] of Object.entries(validateAddress(address))) {
+      errors[addressErrorKey(index, field as AddressFieldName)] = message;
+    }
   });
 
   return errors;
@@ -194,8 +183,10 @@ export function validateClientForm(values: ClientFormValues): ClientFormErrors {
 
 const optional = (value: string): string | null => value.trim() || null;
 
-function toAddressRequest(address: AddressFormValues): ClientAddressRequest {
+/** Pełny adres do `POST` / `PUT` - zawsze z nazwą, bo PUT zastępuje cały adres (pusta nazwa = wyczyszczenie). */
+export function toAddressRequest(address: AddressFormValues): ClientAddressRequest {
   return {
+    label: optional(address.label),
     street: address.street.trim(),
     buildingNumber: address.buildingNumber.trim(),
     apartmentNumber: optional(address.apartmentNumber),
@@ -273,9 +264,6 @@ function mapServerFieldErrors(
   }
   return errors;
 }
-
-/** Komunikat ogólny, gdy formularz ma błędy pól (z walidacji w przeglądarce albo z odpowiedzi 400). */
-export const VALIDATION_SUMMARY = 'Popraw zaznaczone pola i spróbuj ponownie.';
 
 /** Wynik nieudanego zapisu do pokazania w formularzu: błędy pól (400) albo komunikat ogólny. */
 export function toSubmitResult(error: unknown, kind: ClientKind): ClientFormSubmitResult {

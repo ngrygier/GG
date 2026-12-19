@@ -1,7 +1,7 @@
 /**
  * Wspólny format list z paginacją - odpowiednik `pl.gg.crm.common.pagination.PageResponse`.
- * Strony liczone od 0. Uwaga: na dzień dzisiejszy endpointy list zwracają jeszcze zwykłe tablice;
- * typ jest gotowy na moment, w którym backend zacznie zwracać PageResponse.
+ * Strony liczone od 0. Zwracają go m.in. `GET /api/employees` i `GET /api/tasks`; `GET /api/clients` zwraca
+ * jeszcze zwykłą tablicę.
  */
 export interface PageResponse<T> {
   content: T[];

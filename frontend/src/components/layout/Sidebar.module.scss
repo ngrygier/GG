@@ -6,6 +6,7 @@
   z-index: $z-sidebar;
   display: flex;
   flex-direction: column;
+  flex-shrink: 0; // stała szerokość niezależnie od treści modułu (np. szerokiej tabeli)
   width: $sidebar-width;
   padding: $space-6 $space-4;
   background-color: var(--color-sidebar-bg);

@@ -4,13 +4,13 @@ import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/FormField';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/SegmentedControl';
+import { VALIDATION_SUMMARY } from '@/utils/validation';
 import {
   addressErrorKey,
   CLIENT_LIMITS,
   createEmptyAddress,
   isAddressErrorKey,
   validateClientForm,
-  VALIDATION_SUMMARY,
   type AddressFieldName,
   type ClientFormErrors,
   type ClientFormSubmitResult,

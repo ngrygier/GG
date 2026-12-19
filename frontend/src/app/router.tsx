@@ -1,3 +1,4 @@
+
 import { createBrowserRouter, Outlet } from 'react-router';
 import { Permissions } from '@/auth/permissions';
 import { RequireAuth } from '@/auth/RequireAuth';
@@ -8,6 +9,14 @@ import { ClientCreatePage } from '@/features/clients/pages/ClientCreatePage';
 import { ClientEditPage } from '@/features/clients/pages/ClientEditPage';
 import { ClientProfilePage } from '@/features/clients/pages/ClientProfilePage';
 import { ClientsListPage } from '@/features/clients/pages/ClientsListPage';
+import { DesignerCreatePage } from '@/features/designers/pages/DesignerCreatePage';
+import { DesignerEditPage } from '@/features/designers/pages/DesignerEditPage';
+import { DesignerProfilePage } from '@/features/designers/pages/DesignerProfilePage';
+import { DesignersListPage } from '@/features/designers/pages/DesignersListPage';
+import { EmployeeCreatePage } from '@/features/employees/pages/EmployeeCreatePage';
+import { EmployeeEditPage } from '@/features/employees/pages/EmployeeEditPage';
+import { EmployeeProfilePage } from '@/features/employees/pages/EmployeeProfilePage';
+import { EmployeesListPage } from '@/features/employees/pages/EmployeesListPage';
 import { AnnouncementCreatePage } from '@/features/tasks/pages/AnnouncementCreatePage';
 import { AnnouncementEditPage } from '@/features/tasks/pages/AnnouncementEditPage';
 import { AnnouncementsListPage } from '@/features/tasks/pages/AnnouncementsListPage';
@@ -22,12 +31,6 @@ import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { RouteErrorPage } from '@/pages/RouteErrorPage';
 import { paths } from './paths';
 
-/**
- * Konfiguracja tras.
- *  - `/login` - publiczna,
- *  - pozostałe - tylko po zalogowaniu (RequireAuth), we wspólnym layoucie CRM,
- *  - moduły z wymaganym uprawnieniem owinięte RequirePermission.
- */
 export const router = createBrowserRouter([
   {
     path: paths.login,
@@ -73,27 +76,56 @@ export const router = createBrowserRouter([
         ],
       },
       {
-        path: paths.announcements,
+        path: paths.designers,
         element: (
-          <RequirePermission permission={Permissions.ANNOUNCEMENT_READ}>
+          <RequirePermission permission={Permissions.DESIGNER_READ}>
             <Outlet />
           </RequirePermission>
         ),
         children: [
-          { index: true, element: <AnnouncementsListPage /> },
+          { index: true, element: <DesignersListPage /> },
           {
-            path: paths.announcementNew,
+            path: paths.designerNew,
             element: (
-              <RequirePermission permission={Permissions.ANNOUNCEMENT_CREATE}>
-                <AnnouncementCreatePage />
+              <RequirePermission permission={Permissions.DESIGNER_CREATE}>
+                <DesignerCreatePage />
               </RequirePermission>
             ),
           },
+          { path: paths.designerDetails, element: <DesignerProfilePage /> },
           {
-            path: paths.announcementEdit,
+            path: paths.designerEdit,
             element: (
-              <RequirePermission permission={Permissions.ANNOUNCEMENT_UPDATE}>
-                <AnnouncementEditPage />
+              <RequirePermission permission={Permissions.DESIGNER_UPDATE}>
+                <DesignerEditPage />
+              </RequirePermission>
+            ),
+          },
+        ],
+      },
+      {
+        path: paths.employees,
+        element: (
+          <RequirePermission permission={Permissions.EMPLOYEE_READ}>
+            <Outlet />
+          </RequirePermission>
+        ),
+        children: [
+          { index: true, element: <EmployeesListPage /> },
+          {
+            path: paths.employeeNew,
+            element: (
+              <RequirePermission permission={Permissions.EMPLOYEE_CREATE}>
+                <EmployeeCreatePage />
+              </RequirePermission>
+            ),
+          },
+          { path: paths.employeeDetails, element: <EmployeeProfilePage /> },
+          {
+            path: paths.employeeEdit,
+            element: (
+              <RequirePermission permission={Permissions.EMPLOYEE_UPDATE}>
+                <EmployeeEditPage />
               </RequirePermission>
             ),
           },
@@ -122,6 +154,33 @@ export const router = createBrowserRouter([
             element: (
               <RequirePermission permission={Permissions.TASK_UPDATE}>
                 <TaskEditPage />
+              </RequirePermission>
+            ),
+          },
+        ],
+      },
+      {
+        path: paths.announcements,
+        element: (
+          <RequirePermission permission={Permissions.ANNOUNCEMENT_READ}>
+            <Outlet />
+          </RequirePermission>
+        ),
+        children: [
+          { index: true, element: <AnnouncementsListPage /> },
+          {
+            path: paths.announcementNew,
+            element: (
+              <RequirePermission permission={Permissions.ANNOUNCEMENT_CREATE}>
+                <AnnouncementCreatePage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: paths.announcementEdit,
+            element: (
+              <RequirePermission permission={Permissions.ANNOUNCEMENT_UPDATE}>
+                <AnnouncementEditPage />
               </RequirePermission>
             ),
           },

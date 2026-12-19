@@ -40,7 +40,13 @@ export const FOOTER_NAV: readonly NavItem[] = [
   { to: paths.settings, label: 'Ustawienia', icon: Settings },
 ];
 
-const IMPLEMENTED_PATHS: readonly string[] = [paths.home, paths.clients, paths.tasks];
+const IMPLEMENTED_PATHS: readonly string[] = [
+  paths.home,
+  paths.clients,
+  paths.designers,
+  paths.employees,
+  paths.tasks,
+];
 
 /** Moduły jeszcze niezaimplementowane - prowadzą do strony "Moduł w przygotowaniu". */
 export const PLACEHOLDER_NAV: readonly NavItem[] = [...MAIN_NAV, ...FOOTER_NAV].filter(

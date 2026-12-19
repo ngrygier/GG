@@ -1,0 +1,23 @@
+@use '@/styles/abstracts' as *;
+
+.card {
+  gap: $space-4;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: $space-1;
+}
+
+.name {
+  font-size: $font-size-xl;
+  font-weight: $font-weight-bold;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.position {
+  font-size: $font-size-sm;
+  color: var(--color-text-muted);
+}
