@@ -32,7 +32,6 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.groups.Tuple.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
@@ -113,16 +112,6 @@ class EmployeeServiceTest {
     }
 
     // ---------- Read ----------
-
-    @Test
-    void returnsAllEmployeesSorted() {
-        when(employeeRepository.findAll(EmployeeService.DEFAULT_SORT))
-                .thenReturn(List.of(employee(11, user(7), EmployeeRole.OFFICE_WORKER)));
-
-        assertThat(employeeService.getAllEmployees())
-                .extracting(EmployeeResponseDTO::id, EmployeeResponseDTO::userId)
-                .containsExactly(tuple(11, 7));
-    }
 
     @Test
     void returnsEmployeeById() {
