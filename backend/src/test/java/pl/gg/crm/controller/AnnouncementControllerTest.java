@@ -21,6 +21,7 @@ import pl.gg.crm.security.support.SecurityTestConfig;
 import pl.gg.crm.service.AnnouncementService;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -92,24 +93,56 @@ class AnnouncementControllerTest {
 
     @Test
     void listHidesExpiredByDefaultAndSortsNewestFirst() throws Exception {
-        given(announcementService.filterAnnouncements(any(), anyBoolean(), any())).willReturn(page(response(1)));
+        given(filterAnnouncements()).willReturn(page(response(1)));
 
         mvc.perform(get("/api/announcements").param("q", "przerwa"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].id").value(1));
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        verify(announcementService).filterAnnouncements(eq("przerwa"), eq(false), pageable.capture());
+        verify(announcementService).filterAnnouncements(eq("przerwa"), eq(false), eq(null), eq(null), eq(null),
+                pageable.capture());
         assertThat(pageable.getValue().getSort()).isEqualTo(AnnouncementService.DEFAULT_SORT);
     }
 
     @Test
     void listPassesIncludeExpired() throws Exception {
-        given(announcementService.filterAnnouncements(any(), anyBoolean(), any())).willReturn(page());
+        given(filterAnnouncements()).willReturn(page());
 
         mvc.perform(get("/api/announcements").param("includeExpired", "true")).andExpect(status().isOk());
 
-        verify(announcementService).filterAnnouncements(eq(null), eq(true), any(Pageable.class));
+        verify(announcementService).filterAnnouncements(eq(null), eq(true), eq(null), eq(null), eq(null),
+                any(Pageable.class));
+    }
+
+    @Test
+    void listPassesPublicationRangeAndAuthor() throws Exception {
+        given(filterAnnouncements()).willReturn(page());
+
+        mvc.perform(get("/api/announcements").param("q", "urlop")
+                        .param("publishedFrom", "2026-12-01").param("publishedTo", "2026-12-31").param("authorId", "7"))
+                .andExpect(status().isOk());
+
+        verify(announcementService).filterAnnouncements(eq("urlop"), eq(false), eq(LocalDate.of(2026, 12, 1)),
+                eq(LocalDate.of(2026, 12, 31)), eq(7), any(Pageable.class));
+    }
+
+    @Test
+    void listRejectsMalformedFilters() throws Exception {
+        mvc.perform(get("/api/announcements").param("publishedFrom", "yesterday")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/announcements").param("publishedTo", "2026-12-01T00:00:00Z"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/announcements").param("authorId", "abc")).andExpect(status().isBadRequest());
+        verifyNoInteractions(announcementService);
+    }
+
+    @Test
+    void invalidPublicationRangeFromServiceIsBadRequest() throws Exception {
+        given(filterAnnouncements()).willThrow(new InvalidRequestException("publishedFrom must not be after publishedTo"));
+
+        mvc.perform(get("/api/announcements").param("publishedFrom", "2026-12-31").param("publishedTo", "2026-12-01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("publishedFrom must not be after publishedTo"));
     }
 
     @Test
@@ -137,6 +170,10 @@ class AnnouncementControllerTest {
         return new AnnouncementResponseDTO(id, "Przerwa świąteczna", "Biuro zamknięte 24-26.12.",
                 Instant.parse("2026-12-10T08:00:00Z"), Instant.parse("2026-12-27T00:00:00Z"), false,
                 new AnnouncementAuthorDTO(1, "Jan", "Grygier"));
+    }
+
+    private PageResponse<AnnouncementResponseDTO> filterAnnouncements() {
+        return announcementService.filterAnnouncements(any(), anyBoolean(), any(), any(), any(), any());
     }
 
     private static PageResponse<AnnouncementResponseDTO> page(AnnouncementResponseDTO... content) {

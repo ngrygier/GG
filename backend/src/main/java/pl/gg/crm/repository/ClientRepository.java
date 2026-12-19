@@ -1,28 +1,33 @@
 package pl.gg.crm.repository;
 
 import jakarta.persistence.LockModeType;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import pl.gg.crm.entity.Client;
 
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface ClientRepository extends JpaRepository<Client, Integer>, JpaSpecificationExecutor<Client> {
 
-    /** Lista z filtrami razem z adresami w jednym zapytaniu (JOIN FETCH) - bez N+1. */
-    @Override
-    @EntityGraph(attributePaths = "addresses")
-    List<Client> findAll(Specification<Client> spec, Sort sort);
+    /**
+     * Klienci o podanych {@code id} razem z adresami i projektantem w jednym zapytaniu (JOIN FETCH) - drugi krok
+     * listy z paginacją. Strona klientów jest pobierana osobno przez {@code findAll(spec, pageable)} bez adresów, bo
+     * paginacja razem z JOIN FETCH kolekcji odbywałaby się w pamięci (HHH90003004). Kolejność wyniku nie jest
+     * gwarantowana.
+     */
+    @EntityGraph(attributePaths = {"addresses", "designer"})
+    List<Client> findAllWithAddressesByIdIn(Collection<Integer> ids);
 
-    /** Klient razem z adresami w jednym zapytaniu (JOIN FETCH). */
-    @EntityGraph(attributePaths = "addresses")
+    /** Klient razem z adresami i projektantem w jednym zapytaniu (JOIN FETCH). */
+    @EntityGraph(attributePaths = {"addresses", "designer"})
     Optional<Client> findWithAddressesById(Integer id);
 
     /**
@@ -32,6 +37,21 @@ public interface ClientRepository extends JpaRepository<Client, Integer>, JpaSpe
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Client c where c.id = :id")
     Optional<Client> findByIdForUpdate(@Param("id") Integer id);
+
+    // Data aktywności klienta (ClientActivityService). Pojedyncze, warunkowe UPDATE-y - wynik nie zależy od tego, co
+    // jest w pamięci. flushAutomatically: zmiana przypisania projektu musi być w bazie przed sprawdzeniem NOT EXISTS.
+
+    /** Ustawia datę aktywności, tylko jeśli klient jeszcze jej nie ma. Zwraca liczbę zmienionych wierszy (0 lub 1). */
+    @Modifying(flushAutomatically = true)
+    @Query(value = "UPDATE clients SET active_since = :now WHERE client_id = :clientId AND active_since IS NULL",
+            nativeQuery = true)
+    int markActiveSinceIfAbsent(@Param("clientId") Integer clientId, @Param("now") Instant now);
+
+    /** Zeruje datę aktywności, jeśli klient nie ma już żadnego projektu. Zwraca liczbę zmienionych wierszy (0 lub 1). */
+    @Modifying(flushAutomatically = true)
+    @Query(value = "UPDATE clients SET active_since = NULL WHERE client_id = :clientId AND active_since IS NOT NULL"
+            + " AND NOT EXISTS (SELECT 1 FROM projects p WHERE p.client_id = :clientId)", nativeQuery = true)
+    int clearActiveSinceIfNoProjects(@Param("clientId") Integer clientId);
 
     // Sprawdzenia przed usunięciem klienta. Zapytania są tutaj, żeby nie tworzyć repozytoriów modułów ofert/projektów.
 

@@ -65,12 +65,12 @@ class DesignerServiceSecurityTest {
     @WithMockUser(authorities = "DESIGNER_READ")
     void readPermissionAllowsReadingOnly() {
         given(designerRepository.findAll(any(Sort.class))).willReturn(List.of());
-        given(designerRepository.search("x")).willReturn(List.of());
-        given(designerRepository.filter(null, null, null, null)).willReturn(List.of());
+        given(designerRepository.search("x", DesignerService.DEFAULT_SORT)).willReturn(List.of());
+        given(designerRepository.filter(null, null, null, null, null, DesignerService.DEFAULT_SORT)).willReturn(List.of());
 
-        assertThatCode(() -> designerService.getAll()).doesNotThrowAnyException();
-        assertThatCode(() -> designerService.search("x")).doesNotThrowAnyException();
-        assertThatCode(() -> designerService.filter(null, null, null, null)).doesNotThrowAnyException();
+        assertThatCode(() -> designerService.getAll(DesignerService.DEFAULT_SORT)).doesNotThrowAnyException();
+        assertThatCode(() -> designerService.search("x", DesignerService.DEFAULT_SORT)).doesNotThrowAnyException();
+        assertThatCode(() -> designerService.filter(null, null, null, null, null, DesignerService.DEFAULT_SORT)).doesNotThrowAnyException();
         assertThatThrownBy(() -> designerService.create(create())).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> designerService.update(1, update())).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> designerService.delete(1)).isInstanceOf(AccessDeniedException.class);
@@ -121,10 +121,10 @@ class DesignerServiceSecurityTest {
     void invalidRequestsAreRejectedBeforeTouchingTheDatabase() {
         assertThatThrownBy(() -> designerService.create(null)).isInstanceOf(ConstraintViolationException.class);
         assertThatThrownBy(() -> designerService.create(
-                new DesignerCreateRequestDTO("", "Nowak", "600123456", "anna@example.com")))
+                new DesignerCreateRequestDTO("", "Nowak", null, "600123456", "anna@example.com", null)))
                 .isInstanceOf(ConstraintViolationException.class);
         assertThatThrownBy(() -> designerService.update(1,
-                new DesignerUpdateRequestDTO("Anna", "Nowak", "12", "not-an-email")))
+                new DesignerUpdateRequestDTO("Anna", "Nowak", null, "12", "not-an-email", null)))
                 .isInstanceOf(ConstraintViolationException.class);
         verifyNoInteractions(designerRepository);
     }
@@ -143,10 +143,10 @@ class DesignerServiceSecurityTest {
     }
 
     private static DesignerCreateRequestDTO create() {
-        return new DesignerCreateRequestDTO("Anna", "Nowak", "600123456", "anna@example.com");
+        return new DesignerCreateRequestDTO("Anna", "Nowak", null, "600123456", "anna@example.com", null);
     }
 
     private static DesignerUpdateRequestDTO update() {
-        return new DesignerUpdateRequestDTO("Anna", "Nowak", "600123456", "anna@example.com");
+        return new DesignerUpdateRequestDTO("Anna", "Nowak", null, "600123456", "anna@example.com", null);
     }
 }

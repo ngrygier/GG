@@ -162,6 +162,36 @@ class UserServiceTest {
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
+    // ---------- resetPassword ----------
+
+    @Test
+    void resetsPasswordToNewTemporaryOneAndRequiresChange() {
+        User user = userWithPassword("OldPassword123");
+        user.setIsActive(true);
+        user.setMustChangePassword(false);
+        when(passwordGenerator.generate()).thenReturn(TEMPORARY_PASSWORD);
+
+        String result = userService.resetPassword(user);
+
+        assertThat(result).isEqualTo(TEMPORARY_PASSWORD);
+        assertThat(user.getMustChangePassword()).isTrue();
+        assertThat(passwordEncoder.matches(TEMPORARY_PASSWORD, user.getPasswordHash())).isTrue();
+        assertThat(passwordEncoder.matches("OldPassword123", user.getPasswordHash())).isFalse();
+    }
+
+    @Test
+    void rejectsResettingPasswordOfInactiveUser() {
+        User user = userWithPassword("OldPassword123");
+        user.setIsActive(false);
+        String originalHash = user.getPasswordHash();
+
+        assertThatThrownBy(() -> userService.resetPassword(user))
+                .isInstanceOf(BusinessRuleViolationException.class)
+                .hasMessage("User is set as inactive");
+        assertThat(user.getPasswordHash()).isEqualTo(originalHash);
+        verify(passwordGenerator, never()).generate();
+    }
+
     private User userWithPassword(String rawPassword) {
         User user = new User();
         user.setId(7);

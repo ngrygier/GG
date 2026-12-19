@@ -6,10 +6,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -36,6 +36,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -70,32 +71,60 @@ class OfferServiceTest {
     // ---------- List ----------
 
     @Test
-    void returnsPageOfOffers() {
-        Pageable expected = PageRequest.of(0, 10, OfferService.DEFAULT_SORT);
-        when(offerRepository.findAll(expected))
-                .thenReturn(new PageImpl<>(List.of(offer(1, "OF/1")), expected, 1));
+    @SuppressWarnings("unchecked")
+    void returnsPageOfFilteredOffers() {
+        Pageable pageable = PageRequest.of(1, 5, OfferService.DEFAULT_SORT);
+        when(offerRepository.findAll(any(Specification.class), eq(pageable)))
+                .thenReturn(new PageImpl<>(List.of(offer(1, "OF/1")), pageable, 6));
 
-        PageResponse<OfferResponseDTO> result = offerService.getOffers(0, 10, null);
+        PageResponse<OfferResponseDTO> result = offerService.filterOffers("kowalski OF/1", 5, OfferStatus.SENT, 7,
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30),
+                new BigDecimal("100.00"), new BigDecimal("5000.00"), pageable);
 
         assertThat(result.content()).extracting(OfferResponseDTO::offerNumber).containsExactly("OF/1");
-        assertThat(result.totalElements()).isEqualTo(1);
-    }
-
-    @Test
-    void sortsByRequestedField() {
-        Pageable expected = PageRequest.of(1, 5, Sort.by("totalAmount").and(Sort.by("id")));
-        when(offerRepository.findAll(expected)).thenReturn(new PageImpl<>(List.of(), expected, 5));
-
-        PageResponse<OfferResponseDTO> result = offerService.getOffers(1, 5, "totalAmount");
-
         assertThat(result.page()).isEqualTo(1);
+        assertThat(result.totalElements()).isEqualTo(6);
     }
 
     @Test
-    void rejectsSortByNotAllowedField() {
-        assertThatThrownBy(() -> offerService.getOffers(0, 10, "description"))
+    @SuppressWarnings("unchecked")
+    void returnsAllOffersWhenNoFiltersGiven() {
+        Pageable pageable = PageRequest.of(0, 10, OfferService.DEFAULT_SORT);
+        when(offerRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(Page.empty(pageable));
+
+        PageResponse<OfferResponseDTO> result = offerService.filterOffers("  ", null, null, null, null, null,
+                null, null, pageable);
+
+        assertThat(result.content()).isEmpty();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void acceptsEqualRangeBounds() {
+        Pageable pageable = PageRequest.of(0, 10);
+        LocalDate day = LocalDate.of(2026, 3, 1);
+        BigDecimal amount = new BigDecimal("1000.00");
+        when(offerRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(Page.empty(pageable));
+
+        assertThat(offerService.filterOffers(null, null, null, null, day, day, amount, new BigDecimal("1000"),
+                pageable).content()).isEmpty();
+    }
+
+    @Test
+    void rejectsOfferDateFromAfterOfferDateTo() {
+        assertThatThrownBy(() -> offerService.filterOffers(null, null, null, null,
+                LocalDate.of(2026, 6, 1), LocalDate.of(2026, 1, 1), null, null, PageRequest.of(0, 10)))
                 .isInstanceOf(InvalidRequestException.class)
-                .hasMessage("Cannot sort by: description");
+                .hasMessage("offerDateFrom must not be after offerDateTo");
+        verifyNoInteractions(offerRepository);
+    }
+
+    @Test
+    void rejectsAmountFromGreaterThanAmountTo() {
+        assertThatThrownBy(() -> offerService.filterOffers(null, null, null, null, null, null,
+                new BigDecimal("500"), new BigDecimal("100"), PageRequest.of(0, 10)))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("amountFrom must not be greater than amountTo");
         verifyNoInteractions(offerRepository);
     }
 

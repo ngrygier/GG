@@ -23,6 +23,11 @@ public class ClientAddress {
     @JoinColumn(name = "client_id", nullable = false)
     private pl.gg.crm.entity.Client client;
 
+    /** Własna nazwa adresu, np. "Siedziba główna", "Magazyn" (opcjonalna, dowolny tekst). */
+    @Size(max = 50)
+    @Column(name = "label", length = 50)
+    private String label;
+
     @Size(max = 100)
     @NotNull
     @Column(name = "street", nullable = false, length = 100)

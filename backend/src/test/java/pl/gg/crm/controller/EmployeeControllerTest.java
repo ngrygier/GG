@@ -18,15 +18,18 @@ import pl.gg.crm.dto.employee.EmployeeCreateRequestDTO;
 import pl.gg.crm.dto.employee.EmployeeCreatedResponseDTO;
 import pl.gg.crm.dto.employee.EmployeeResponseDTO;
 import pl.gg.crm.dto.employee.EmployeeUpdateRequestDTO;
+import pl.gg.crm.dto.employee.PasswordResetResponseDTO;
 import pl.gg.crm.enums.EmployeeRole;
 import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.GlobalExceptionHandler;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.security.support.SecurityTestConfig;
+import pl.gg.crm.security.user.CurrentUserIdResolver;
 import pl.gg.crm.service.EmployeeService;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -62,12 +65,15 @@ class EmployeeControllerTest {
     @MockitoBean
     private EmployeeService employeeService;
 
+    @MockitoBean
+    private CurrentUserIdResolver currentUserIdResolver;
+
 
 
     @Test
     @WithMockUser(authorities = "EMPLOYEE_READ")
-    void listsFirstPageWithDefaultSortWhenNoParamsGiven() throws Exception {
-        Pageable expected = PageRequest.of(0, 10, EmployeeService.DEFAULT_SORT);
+    void listsFirstPageNewestFirstWhenNoParamsGiven() throws Exception {
+        Pageable expected = PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "id"));
         when(employeeService.filterEmployees(null, null, null, expected)).thenReturn(page(expected, employee(11)));
 
         mvc.perform(get("/api/employees"))
@@ -124,6 +130,34 @@ class EmployeeControllerTest {
         mvc.perform(get("/api/employees").param("position", "CEO"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(employeeService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_READ")
+    void sortsFromNewestOldestAndAlphabetically() throws Exception {
+        Pageable newest = PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "id"));
+        Pageable oldest = PageRequest.of(0, 10, Sort.by("id"));
+        Pageable byName = PageRequest.of(0, 10, Sort.by("lastName", "firstName", "id"));
+
+        mvc.perform(get("/api/employees").param("sort", "id,desc")).andExpect(status().isOk());
+        verify(employeeService).filterEmployees(null, null, null, newest);
+        mvc.perform(get("/api/employees").param("sort", "id,asc")).andExpect(status().isOk());
+        verify(employeeService).filterEmployees(null, null, null, oldest);
+        mvc.perform(get("/api/employees").param("sort", "lastName,asc")).andExpect(status().isOk());
+        verify(employeeService).filterEmployees(null, null, null, byName);
+    }
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_READ")
+    void onlyLastNameSortIsExpanded() throws Exception {
+        Pageable byNameDescending = PageRequest.of(0, 10,
+                Sort.by(Sort.Direction.DESC, "lastName", "firstName").and(Sort.by("id")));
+        Pageable byFirstName = PageRequest.of(0, 10, Sort.by("firstName", "id"));
+
+        mvc.perform(get("/api/employees").param("sort", "lastName,desc")).andExpect(status().isOk());
+        verify(employeeService).filterEmployees(null, null, null, byNameDescending);
+        mvc.perform(get("/api/employees").param("sort", "firstName")).andExpect(status().isOk());
+        verify(employeeService).filterEmployees(null, null, null, byFirstName);
     }
 
     @Test
@@ -281,6 +315,59 @@ class EmployeeControllerTest {
         mvc.perform(put("/api/employees/1").contentType(MediaType.APPLICATION_JSON).content(VALID_UPDATE_BODY))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("Cannot demote the last owner"));
+    }
+
+    // ---------- POST /api/employees/{id}/reset-password ----------
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_UPDATE")
+    void resetsPassword() throws Exception {
+        when(currentUserIdResolver.resolveUserId(any())).thenReturn(Optional.of(1L));
+        when(employeeService.resetPassword(11, 1))
+                .thenReturn(new PasswordResetResponseDTO("alovelace", "Tmp-Pass-1234"));
+
+        mvc.perform(post("/api/employees/11/reset-password"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                .andExpect(jsonPath("$.username").value("alovelace"))
+                .andExpect(jsonPath("$.temporaryPassword").value("Tmp-Pass-1234"));
+    }
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_UPDATE")
+    void returns409WhenResettingOwnPassword() throws Exception {
+        when(currentUserIdResolver.resolveUserId(any())).thenReturn(Optional.of(1L));
+        when(employeeService.resetPassword(11, 1))
+                .thenThrow(new BusinessRuleViolationException("Use change password to change your own password"));
+
+        mvc.perform(post("/api/employees/11/reset-password"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Use change password to change your own password"));
+    }
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_UPDATE")
+    void returns404WhenResettingPasswordOfMissingEmployee() throws Exception {
+        when(currentUserIdResolver.resolveUserId(any())).thenReturn(Optional.of(1L));
+        when(employeeService.resetPassword(99, 1)).thenThrow(new ResourceNotFoundException("Employee not found"));
+
+        mvc.perform(post("/api/employees/99/reset-password"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(authorities = {"EMPLOYEE_READ", "EMPLOYEE_CREATE"})
+    void rejectsResetWithoutEmployeeUpdate() throws Exception {
+        mvc.perform(post("/api/employees/11/reset-password"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(employeeService);
+    }
+
+    @Test
+    void rejectsUnauthenticatedReset() throws Exception {
+        mvc.perform(post("/api/employees/11/reset-password"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(employeeService);
     }
 
     // ---------- DELETE /api/employees/{id} ----------

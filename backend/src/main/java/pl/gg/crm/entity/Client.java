@@ -7,6 +7,8 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -63,6 +65,32 @@ public class Client {
     @ColumnDefault("true")
     @Column(name = "is_active", nullable = false)
     private Boolean isActive = true;
+
+    /**
+     * Od kiedy klient jest aktywny: moment przypisania mu pierwszego projektu; {@code null} = klient bez projektów.
+     * Zapisywana wyłącznie zapytaniami {@code ClientRepository} wywoływanymi przez {@code ClientActivityService}
+     * (dlatego insertable/updatable = false - Hibernate nie nadpisze jej nieaktualną wartością z pamięci).
+     */
+    @Setter(AccessLevel.NONE)
+    @Column(name = "active_since", insertable = false, updatable = false)
+    private Instant activeSince;
+
+    /**
+     * Klucz sortowania alfabetycznego ({@code sort=sortName}): nazwa firmy, a dla osoby prywatnej "nazwisko imię",
+     * małymi literami. Kolumna generowana w bazie (migracja V12) - tylko do odczytu, nie trafia do API.
+     */
+    @Setter(AccessLevel.NONE)
+    @Getter(AccessLevel.NONE)
+    @Column(name = "sort_name", length = 150, insertable = false, updatable = false)
+    private String sortName;
+
+    /**
+     * Projektant, który polecił klienta firmie (opcjonalny). Po usunięciu projektanta pole jest zerowane (migracja V8).
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    @JoinColumn(name = "designer_id")
+    private Designer designer;
 
     /**
      * Strona odwrotna relacji {@link ClientAddress#getClient()} - bez zmian w schemacie (kolumna {@code client_id}

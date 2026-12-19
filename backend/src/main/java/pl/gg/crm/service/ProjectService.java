@@ -3,9 +3,9 @@ package pl.gg.crm.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import pl.gg.crm.common.pagination.PageRequests;
 import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.project.ProjectResponseDTO;
 import pl.gg.crm.dto.project.ProjectStatusRequestDTO;
@@ -17,30 +17,64 @@ import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.repository.ClientRepository;
 import pl.gg.crm.repository.ProjectRepository;
+import pl.gg.crm.repository.specification.ProjectSpecifications;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 /**
- * Project module (SWS WF10, WF13, WF16, WF17, WF18).
- * TODO: create (needs a project_id sequence), delete (WF14),
- * employee assignments (WF19), search/filtering (WF15).
+ * Project module (SWS WF10, WF13, WF15, WF16, WF17, WF18).
+ * TODO: create (needs a project_id sequence), delete (WF14), employee assignments (WF19).
+ * Create and delete must keep the client's activity date up to date - see {@link ClientActivityService}.
  */
 @Service
 @Transactional
 @RequiredArgsConstructor
 public class ProjectService {
 
-    static final Sort DEFAULT_SORT = Sort.by("id");
-    static final Set<String> SORTABLE_FIELDS = Set.of("id", "projectName", "status", "startDate", "endDate");
+    public static final Sort DEFAULT_SORT = Sort.by("id");
+    public static final Set<String> SORTABLE_FIELDS = Set.of("id", "projectName", "status", "startDate", "endDate");
 
     private final ProjectRepository projectRepository;
     private final ClientRepository clientRepository;
+    private final ClientActivityService clientActivityService;
 
+    /** Lista z opcjonalnymi filtrami łączonymi AND (WF15); puste parametry są pomijane. */
     @Transactional(readOnly = true)
-    public PageResponse<ProjectResponseDTO> getProjects(int page, int size, String sort) {
-        Pageable pageable = PageRequests.of(page, size, sort, DEFAULT_SORT, SORTABLE_FIELDS);
-        return PageResponse.from(projectRepository.findAll(pageable), this::toDTO);
+    public PageResponse<ProjectResponseDTO> filterProjects(String q,
+                                                           Integer clientId,
+                                                           String status,
+                                                           String city,
+                                                           LocalDate endDateFrom,
+                                                           LocalDate endDateTo,
+                                                           Pageable pageable) {
+        if (endDateFrom != null && endDateTo != null && endDateFrom.isAfter(endDateTo)) {
+            throw new InvalidRequestException("endDateFrom must not be after endDateTo");
+        }
+
+        List<Specification<Project>> specs = new ArrayList<>();
+        if (hasText(q)) {
+            specs.add(ProjectSpecifications.matchesQuery(q));
+        }
+        if (clientId != null) {
+            specs.add(ProjectSpecifications.hasClient(clientId));
+        }
+        if (hasText(status)) {
+            specs.add(ProjectSpecifications.hasStatus(status));
+        }
+        if (hasText(city)) {
+            specs.add(ProjectSpecifications.cityContains(city));
+        }
+        if (endDateFrom != null) {
+            specs.add(ProjectSpecifications.endDateFrom(endDateFrom));
+        }
+        if (endDateTo != null) {
+            specs.add(ProjectSpecifications.endDateTo(endDateTo));
+        }
+
+        return PageResponse.from(projectRepository.findAll(Specification.allOf(specs), pageable), this::toDTO);
     }
 
     @Transactional(readOnly = true)
@@ -55,9 +89,14 @@ public class ProjectService {
         Client client = clientRepository.findById(dto.clientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Client", dto.clientId()));
 
-        boolean clientChanged = !client.getId().equals(project.getClient().getId());
+        Integer previousClientId = project.getClient().getId();
+        boolean clientChanged = !client.getId().equals(previousClientId);
         if (clientChanged && !Boolean.TRUE.equals(client.getIsActive())) {
             throw new BusinessRuleViolationException("Client is set as inactive");
+        }
+        if (clientChanged) {
+            // lock before the project changes - see ClientActivityService
+            clientActivityService.lockClients(previousClientId, client.getId());
         }
 
         project.setClient(client);
@@ -72,6 +111,9 @@ public class ProjectService {
         project.setInstallationPostalCode(dto.installationPostalCode().trim());
         project.setInstallationCity(dto.installationCity().trim());
 
+        if (clientChanged) {
+            clientActivityService.projectMoved(previousClientId, client.getId());
+        }
         return toDTO(project);
     }
 
@@ -96,6 +138,10 @@ public class ProjectService {
         if (startDate != null && endDate != null && endDate.isBefore(startDate)) {
             throw new InvalidRequestException("End date cannot be before start date");
         }
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 
     private static String trimToNull(String value) {

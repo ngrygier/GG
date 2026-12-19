@@ -10,6 +10,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import pl.gg.crm.common.pagination.PageResponse;
@@ -25,6 +26,7 @@ import pl.gg.crm.security.user.CurrentEmployeeResolver;
 import pl.gg.crm.support.CriteriaMocks;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
@@ -34,9 +36,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyChar;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class AnnouncementServiceTest {
@@ -122,7 +126,7 @@ class AnnouncementServiceTest {
     void listHidesExpiredAndSearchesTitle() {
         given(announcementRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
 
-        service().filterAnnouncements("Urlop", false, Pageable.ofSize(10));
+        service().filterAnnouncements("Urlop", false, null, null, null, Pageable.ofSize(10));
 
         CriteriaMocks<Announcement> criteria = applyCapturedSpecification();
         verify(criteria.cb).like(criteria.lower("title"), "%urlop%", '\\');
@@ -134,11 +138,74 @@ class AnnouncementServiceTest {
         runAs("ANNOUNCEMENT_READ", "ANNOUNCEMENT_UPDATE");
         given(announcementRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
 
-        service().filterAnnouncements(null, true, Pageable.ofSize(10));
+        service().filterAnnouncements(null, true, null, null, null, Pageable.ofSize(10));
 
         CriteriaMocks<Announcement> criteria = applyCapturedSpecification();
         verify(criteria.cb, never()).isNull(any());
         verify(criteria.cb, never()).like(any(), anyString(), anyChar());
+    }
+
+    @Test
+    void listFiltersByPublicationDaysAndAuthorOnTopOfExpiry() {
+        runAs("ANNOUNCEMENT_READ");
+        given(announcementRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
+
+        service().filterAnnouncements("urlop", false, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), 7,
+                Pageable.ofSize(10));
+
+        CriteriaMocks<Announcement> criteria = applyCapturedSpecification();
+        verify(criteria.cb).like(criteria.lower("title"), "%urlop%", '\\');
+        verify(criteria.cb).greaterThanOrEqualTo(criteria.path("publishedAt"), Instant.parse("2026-11-30T23:00:00Z"));
+        verify(criteria.cb).lessThan(criteria.path("publishedAt"), Instant.parse("2026-12-31T23:00:00Z"));
+        verify(criteria.cb).equal(criteria.path("author.id"), 7);
+        verify(criteria.cb).isNull(criteria.path("expiresAt"));
+        verify(criteria.cb).greaterThan(eq(criteria.path("expiresAt")), any(Instant.class));
+    }
+
+    @Test
+    void managerWithExpiredGetsOnlyNewFilters() {
+        runAs("ANNOUNCEMENT_READ", "ANNOUNCEMENT_UPDATE");
+        given(announcementRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
+
+        service().filterAnnouncements(null, true, null, LocalDate.of(2026, 7, 15), null, Pageable.ofSize(10));
+
+        CriteriaMocks<Announcement> criteria = applyCapturedSpecification();
+        verify(criteria.cb).lessThan(criteria.path("publishedAt"), Instant.parse("2026-07-15T22:00:00Z"));
+        verify(criteria.cb, never()).greaterThanOrEqualTo(any(), any(Instant.class));
+        verify(criteria.cb, never()).equal(any(), any(Object.class));
+        verify(criteria.cb, never()).isNull(any());
+    }
+
+    @Test
+    void listRejectsReversedPublicationRange() {
+        runAs("ANNOUNCEMENT_READ");
+
+        assertThatThrownBy(() -> service().filterAnnouncements(null, false,
+                LocalDate.of(2026, 12, 31), LocalDate.of(2026, 12, 1), null, Pageable.ofSize(10)))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("publishedFrom must not be after publishedTo");
+        verifyNoInteractions(announcementRepository);
+    }
+
+    @Test
+    void listRejectsPublicationDatesOutsideSupportedRange() {
+        runAs("ANNOUNCEMENT_READ");
+
+        assertThatThrownBy(() -> service().filterAnnouncements(null, false,
+                null, LocalDate.of(1899, 1, 1), null, Pageable.ofSize(10)))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("publishedFrom and publishedTo must be between 1900-01-01 and 9999-12-31");
+        verifyNoInteractions(announcementRepository);
+    }
+
+    @Test
+    void includeExpiredIsCheckedBeforeDateValidation() {
+        runAs("ANNOUNCEMENT_READ");
+
+        assertThatThrownBy(() -> service().filterAnnouncements(null, true,
+                LocalDate.of(2026, 12, 31), LocalDate.of(2026, 12, 1), null, Pageable.ofSize(10)))
+                .isInstanceOf(AccessDeniedException.class);
+        verifyNoInteractions(announcementRepository);
     }
 
     @Test
@@ -148,7 +215,8 @@ class AnnouncementServiceTest {
         given(announcementRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .willReturn(new PageImpl<>(List.of(withoutAuthor)));
 
-        PageResponse<AnnouncementResponseDTO> page = service().filterAnnouncements(null, false, Pageable.ofSize(10));
+        PageResponse<AnnouncementResponseDTO> page = service().filterAnnouncements(null, false, null, null, null,
+                Pageable.ofSize(10));
 
         assertThat(page.content()).singleElement().extracting(AnnouncementResponseDTO::author).isNull();
     }

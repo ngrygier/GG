@@ -1,5 +1,5 @@
 package pl.gg.crm.dto.task;
 
-/** Liczba zadań: wszystkich, do zrobienia (TODO) i zakończonych (DONE). */
-public record TaskSummaryResponseDTO(long total, long todo, long done) {
+/** Liczba zadań: wszystkich oraz w każdym statusie (TO_DO, IN_PROGRESS, DONE). */
+public record TaskSummaryResponseDTO(long total, long todo, long inProgress, long done) {
 }

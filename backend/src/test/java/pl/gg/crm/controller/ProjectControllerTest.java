@@ -4,6 +4,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -57,8 +60,9 @@ class ProjectControllerTest {
     @Test
     @WithMockUser(authorities = "PROJECT_READ")
     void returnsPageOfProjectsWithDefaultParameters() throws Exception {
-        when(projectService.getProjects(0, 10, null)).thenReturn(new PageResponse<>(
-                List.of(project(3)), 0, 10, 1, 1, true, true, false, false));
+        when(projectService.filterProjects(null, null, null, null, null, null,
+                PageRequest.of(0, 10, ProjectService.DEFAULT_SORT)))
+                .thenReturn(new PageResponse<>(List.of(project(3)), 0, 10, 1, 1, true, true, false, false));
 
         mvc.perform(get("/api/projects"))
                 .andExpect(status().isOk())
@@ -70,11 +74,22 @@ class ProjectControllerTest {
 
     @Test
     @WithMockUser(authorities = "PROJECT_READ")
-    void passesPaginationParameters() throws Exception {
-        when(projectService.getProjects(2, 5, "projectName,desc")).thenReturn(new PageResponse<>(
-                List.of(), 2, 5, 0, 0, false, true, false, true));
+    void passesFiltersAndPaginationParameters() throws Exception {
+        Pageable pageable = PageRequest.of(2, 5, Sort.by(Sort.Direction.DESC, "projectName").and(Sort.by("id")));
+        when(projectService.filterProjects("kowalski blat", 5, "IN_PROGRESS", "krak",
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30), pageable))
+                .thenReturn(new PageResponse<>(List.of(), 2, 5, 0, 0, false, true, false, true));
 
-        mvc.perform(get("/api/projects").param("page", "2").param("size", "5").param("sort", "projectName,desc"))
+        mvc.perform(get("/api/projects")
+                        .param("q", "kowalski blat")
+                        .param("clientId", "5")
+                        .param("status", "IN_PROGRESS")
+                        .param("city", "krak")
+                        .param("endDateFrom", "2026-01-01")
+                        .param("endDateTo", "2026-06-30")
+                        .param("page", "2")
+                        .param("size", "5")
+                        .param("sort", "projectName,desc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page").value(2))
                 .andExpect(jsonPath("$.size").value(5));
@@ -83,12 +98,37 @@ class ProjectControllerTest {
     @Test
     @WithMockUser(authorities = "PROJECT_READ")
     void returns400ForInvalidPaginationParameters() throws Exception {
-        when(projectService.getProjects(0, 500, null))
-                .thenThrow(new InvalidRequestException("Size must be between 1 and 100"));
-
         mvc.perform(get("/api/projects").param("size", "500"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Size must be between 1 and 100"));
+        verifyNoInteractions(projectService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "PROJECT_READ")
+    void returns400ForInvalidDate() throws Exception {
+        mvc.perform(get("/api/projects").param("endDateFrom", "01.01.2026"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(projectService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "PROJECT_READ")
+    void returns400ForTooLongQuery() throws Exception {
+        mvc.perform(get("/api/projects").param("q", "a".repeat(101)))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(projectService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "PROJECT_READ")
+    void returns400WhenEndDateRangeIsReversed() throws Exception {
+        when(projectService.filterProjects(any(), any(), any(), any(), any(), any(), any()))
+                .thenThrow(new InvalidRequestException("endDateFrom must not be after endDateTo"));
+
+        mvc.perform(get("/api/projects").param("endDateFrom", "2026-06-01").param("endDateTo", "2026-01-01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("endDateFrom must not be after endDateTo"));
     }
 
     @Test
