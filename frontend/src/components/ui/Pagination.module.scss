@@ -1,0 +1,40 @@
+@use '@/styles/abstracts' as *;
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-3 $space-4;
+  margin-top: $space-4;
+  font-size: $font-size-sm;
+}
+
+.range {
+  color: var(--color-text-muted);
+}
+
+.controls {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-3;
+
+  @include respond-from(md) {
+    flex: 0 0 auto;
+  }
+}
+
+// Na telefonie zostają same strzałki (opis dla czytników ekranu jest w `aria-label`).
+.button-label {
+  display: none;
+
+  @include respond-from(sm) {
+    display: inline;
+  }
+}
+
+.status {
+  white-space: nowrap;
+}

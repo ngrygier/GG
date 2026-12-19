@@ -56,6 +56,13 @@ export function formatDate(isoDateTime: string): string {
   return Number.isNaN(date.getTime()) ? EMPTY_VALUE : DATE_FORMAT.format(date);
 }
 
+/** Tytuł adresu z nazwą nadaną przez użytkownika: "Adres", "Adres 2", "Adres 1 – Siedziba główna". */
+export function getAddressTitle(addresses: readonly ClientAddress[], index: number): string {
+  const number = addresses.length > 1 ? ` ${index + 1}` : '';
+  const label = addresses[index]?.label;
+  return `Adres${number}${hasText(label) ? ` – ${label}` : ''}`;
+}
+
 /** "Długa 12/4" */
 export function formatStreet(address: ClientAddress): string {
   const number = hasText(address.apartmentNumber)

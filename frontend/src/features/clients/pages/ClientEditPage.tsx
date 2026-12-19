@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { getErrorDetail, getErrorMessage } from '@/api/errorMessages';
 import { isApiError } from '@/api/ApiError';
@@ -14,6 +15,7 @@ import {
   toUpdateRequest,
   type ClientFormValues,
 } from '../clientForm';
+import { ClientAddressesSection } from '../components/ClientAddressesSection';
 import { ClientForm } from '../components/ClientForm';
 import { ClientNotFound } from '../components/ClientNotFound';
 import { ClientStatusBadge } from '../components/ClientStatusBadge';
@@ -26,7 +28,7 @@ import styles from './ClientFormPage.module.scss';
 
 /**
  * Edycja danych klienta (`PUT /api/clients/{id}`) i usuwanie (`DELETE`). Status nie jest edytowany - przy zapisie
- * wysyłana jest bieżąca wartość z backendu. Adresy nie są częścią PUT (osobne endpointy).
+ * wysyłana jest bieżąca wartość z backendu. Adresy nie są częścią PUT - mają osobną sekcję i endpointy.
  */
 export function ClientEditPage() {
   const { id } = useParams();
@@ -42,6 +44,7 @@ export function ClientEditPage() {
   const clientQuery = useClient(clientId);
   const updateClientMutation = useUpdateClient();
   const client = clientQuery.data;
+  const [isEditingAddress, setIsEditingAddress] = useState(false);
 
   /** Powrót do profilu: krok wstecz, jeśli edycję otwarto z profilu (bez dublowania wpisów w historii). */
   const returnToProfile = (targetId: number) => {
@@ -56,6 +59,10 @@ export function ClientEditPage() {
     const current = clientQuery.data;
     if (!current) {
       return { formError: 'Nie udało się wczytać aktualnych danych klienta. Odśwież stronę.' };
+    }
+    // Zapis danych klienta opuszcza stronę - niezapisany adres przepadłby bez ostrzeżenia.
+    if (isEditingAddress) {
+      return { formError: 'Najpierw zapisz lub anuluj zmiany w otwartym adresie.' };
     }
     try {
       await updateClientMutation.mutateAsync({
@@ -90,6 +97,7 @@ export function ClientEditPage() {
           onSubmit={handleSubmit}
           onCancel={() => returnToProfile(client.id)}
         />
+        <ClientAddressesSection client={client} onEditingChange={setIsEditingAddress} />
         {canDelete && (
           <DeleteClientSection
             clientId={client.id}
