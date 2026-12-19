@@ -46,11 +46,13 @@ public interface DesignerRepository extends JpaRepository<Designer, Integer> {
             SELECT d FROM Designer d
             WHERE (:firstName IS NULL OR LOWER(d.firstName) LIKE LOWER(CONCAT('%', :firstName, '%')))
               AND (:lastName IS NULL OR LOWER(d.lastName) LIKE LOWER(CONCAT('%', :lastName, '%')))
+              AND (:companyName IS NULL OR LOWER(d.companyName) LIKE LOWER(CONCAT('%', :companyName, '%')))
               AND (:email IS NULL OR LOWER(d.email) LIKE LOWER(CONCAT('%', :email, '%')))
               AND (:phoneNumber IS NULL OR d.phoneNumber LIKE CONCAT('%', :phoneNumber, '%'))
             """)
     List<Designer> filter(@Param("firstName") String firstName,
                           @Param("lastName") String lastName,
+                          @Param("companyName") String companyName,
                           @Param("email") String email,
                           @Param("phoneNumber") String phoneNumber);
 

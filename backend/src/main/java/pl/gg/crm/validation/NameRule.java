@@ -10,10 +10,6 @@ public final class NameRule {
     }
 
     public static boolean isSatisfied(String firstName, String lastName, String companyName) {
-        return hasText(companyName) || (hasText(firstName) && hasText(lastName));
-    }
-
-    private static boolean hasText(String value) {
-        return value != null && !value.isBlank();
+        return Texts.hasText(companyName) || (Texts.hasText(firstName) && Texts.hasText(lastName));
     }
 }

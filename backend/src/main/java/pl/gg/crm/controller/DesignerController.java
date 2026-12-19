@@ -55,21 +55,26 @@ public class DesignerController {
     }
 
     /**
-     * Lista projektantów. Bez filtrów - wszyscy posortowani po nazwisku, imieniu i nazwie firmy; z filtrami
-     * (np. {@code ?lastName=kow&phoneNumber=600}) - fragmenty łączone AND, bez rozróżniania wielkości liter.
+     * Lista projektantów. Bez filtrów - wszyscy alfabetycznie, firmy i osoby na jednej liście; z filtrami
+     * (np. {@code ?companyName=studio&phoneNumber=600}) - fragmenty łączone AND, bez rozróżniania wielkości liter.
      */
     @GetMapping
     public List<DesignerResponseDTO> getDesigners(
             @RequestParam(required = false) @Size(max = 50) String firstName,
             @RequestParam(required = false) @Size(max = 50) String lastName,
+            @RequestParam(required = false) @Size(max = 150) String companyName,
             @RequestParam(required = false) @Size(max = 100) String email,
             @RequestParam(required = false) @Size(max = 20) String phoneNumber) {
-        if (allBlank(firstName, lastName, email, phoneNumber)) {
+        if (allBlank(firstName, lastName, companyName, email, phoneNumber)) {
             return designerService.getAll();
         }
-        return designerService.filter(firstName, lastName, email, phoneNumber);
+        return designerService.filter(firstName, lastName, companyName, email, phoneNumber);
     }
 
+    /**
+     * Zastępuje cały stan projektanta: pola pominięte w żądaniu, także {@code companyName} i {@code note},
+     * są czyszczone. Ekran edycji musi odesłać wszystkie pola, nie tylko zmienione.
+     */
     @PutMapping("/{id}")
     public DesignerResponseDTO update(@PathVariable Integer id, @Valid @RequestBody DesignerUpdateRequestDTO request) {
         return designerService.update(id, request);

@@ -66,11 +66,11 @@ class DesignerServiceSecurityTest {
     void readPermissionAllowsReadingOnly() {
         given(designerRepository.findAll(any(Sort.class))).willReturn(List.of());
         given(designerRepository.search("x")).willReturn(List.of());
-        given(designerRepository.filter(null, null, null, null)).willReturn(List.of());
+        given(designerRepository.filter(null, null, null, null, null)).willReturn(List.of());
 
         assertThatCode(() -> designerService.getAll()).doesNotThrowAnyException();
         assertThatCode(() -> designerService.search("x")).doesNotThrowAnyException();
-        assertThatCode(() -> designerService.filter(null, null, null, null)).doesNotThrowAnyException();
+        assertThatCode(() -> designerService.filter(null, null, null, null, null)).doesNotThrowAnyException();
         assertThatThrownBy(() -> designerService.create(create())).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> designerService.update(1, update())).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> designerService.delete(1)).isInstanceOf(AccessDeniedException.class);

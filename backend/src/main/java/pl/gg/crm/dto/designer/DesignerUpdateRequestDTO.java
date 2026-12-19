@@ -7,7 +7,10 @@ import jakarta.validation.constraints.Size;
 import pl.gg.crm.validation.NameRule;
 import pl.gg.crm.validation.PhoneNumber;
 
-/** Pełne dane projektanta dla {@code PUT} - zastępują cały stan projektanta. */
+/**
+ * Pełne dane projektanta dla {@code PUT} - zastępują cały stan projektanta. Pominięte pole opcjonalne
+ * (także {@code companyName} i {@code note}) jest czyszczone, więc ekran edycji musi odesłać wszystkie pola.
+ */
 public record DesignerUpdateRequestDTO(
         @Size(max = 50) String firstName,
         @Size(max = 50) String lastName,

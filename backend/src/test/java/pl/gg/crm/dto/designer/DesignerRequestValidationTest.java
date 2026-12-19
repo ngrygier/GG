@@ -25,6 +25,7 @@ class DesignerRequestValidationTest {
         assertValid("Anna", "Nowak", null);
         assertValid(null, null, "Studio AN");
         assertValid("Anna", "Nowak", "Studio AN");
+        assertValid("Anna", null, "Studio AN");
     }
 
     @Test
@@ -33,6 +34,9 @@ class DesignerRequestValidationTest {
         assertNameRejected(" ", "", "  ");
         assertNameRejected("Anna", null, null);
         assertNameRejected(null, "Nowak", " ");
+        assertNameRejected(null, null, "\u0001");
+        assertNameRejected(null, null, "\u2003");
+        assertNameRejected("Anna", "\u0001", null);
     }
 
     @Test
@@ -44,6 +48,16 @@ class DesignerRequestValidationTest {
                 .containsExactlyInAnyOrder("companyName", "note");
         assertThat(paths(new DesignerUpdateRequestDTO(null, null, company, "600123456", "a@example.com", note)))
                 .containsExactlyInAnyOrder("companyName", "note");
+    }
+
+    @Test
+    void valuesAtTheLengthLimitAreValid() {
+        String name = "x".repeat(50);
+        String company = "x".repeat(150);
+        String note = "x".repeat(2000);
+
+        assertThat(paths(new DesignerCreateRequestDTO(name, name, company, "600123456", "a@example.com", note))).isEmpty();
+        assertThat(paths(new DesignerUpdateRequestDTO(name, name, company, "600123456", "a@example.com", note))).isEmpty();
     }
 
     private static void assertValid(String firstName, String lastName, String companyName) {

@@ -18,6 +18,7 @@ import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.mapper.DesignerMapper;
 import pl.gg.crm.repository.DesignerRepository;
 import pl.gg.crm.validation.PhoneNumbers;
+import pl.gg.crm.validation.Texts;
 
 import java.util.List;
 
@@ -53,10 +54,10 @@ public class DesignerService {
         return designerMapper.toResponse(findOrThrow(id));
     }
 
-    /** Wszyscy projektanci posortowani po nazwisku, imieniu i nazwie firmy (firmy bez nazwiska na końcu). */
+    /** Wszyscy projektanci alfabetycznie: firmy (po nazwie) i osoby (po nazwisku i imieniu) na jednej liście. */
     @PreAuthorize("hasAuthority('DESIGNER_READ')")
     public List<DesignerResponseDTO> getAll() {
-        return toResponses(designerRepository.findAll(Sort.by("lastName", "firstName", "companyName", "id")));
+        return toResponses(designerRepository.findAll(Sort.by("sortName", "id")));
     }
 
     @PreAuthorize("hasAuthority('DESIGNER_UPDATE')")
@@ -120,12 +121,14 @@ public class DesignerService {
 
     /** Filtry łączone AND; puste parametry są pomijane, a bez żadnego filtra zwracani są wszyscy. */
     @PreAuthorize("hasAuthority('DESIGNER_READ')")
-    public List<DesignerResponseDTO> filter(String firstName, String lastName, String email, String phoneNumber) {
-        String phone = trimToNull(phoneNumber);
+    public List<DesignerResponseDTO> filter(
+            String firstName, String lastName, String companyName, String email, String phoneNumber) {
+        String phone = Texts.stripToNull(phoneNumber);
         return toResponses(designerRepository.filter(
-                trimToNull(firstName),
-                trimToNull(lastName),
-                trimToNull(email),
+                Texts.stripToNull(firstName),
+                Texts.stripToNull(lastName),
+                Texts.stripToNull(companyName),
+                Texts.stripToNull(email),
                 phone == null ? null : normalizePhoneFragment(phone)));
     }
 
@@ -162,18 +165,10 @@ public class DesignerService {
     }
 
     private static String requireText(String value, String name) {
-        String trimmed = trimToNull(value);
+        String trimmed = Texts.stripToNull(value);
         if (trimmed == null) {
             throw new InvalidRequestException(name + " must not be blank");
         }
         return trimmed;
-    }
-
-    private static String trimToNull(String value) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
     }
 }

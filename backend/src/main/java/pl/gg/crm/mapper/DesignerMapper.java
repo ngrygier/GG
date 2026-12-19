@@ -6,12 +6,13 @@ import pl.gg.crm.dto.designer.DesignerResponseDTO;
 import pl.gg.crm.dto.designer.DesignerUpdateRequestDTO;
 import pl.gg.crm.entity.Designer;
 import pl.gg.crm.validation.PhoneNumbers;
+import pl.gg.crm.validation.Texts;
 
 import java.util.Locale;
 
 /**
  * Mapowanie projektanta na DTO i z powrotem, razem z normalizacją danych wejściowych
- * (trim, puste pola opcjonalne jako {@code null}, email małymi literami, telefon bez separatorów) - tak samo jak w {@link ClientMapper}.
+ * (bez pustych znaków na brzegach, puste pola opcjonalne jako {@code null}, email małymi literami, telefon bez separatorów) - tak samo jak w {@link ClientMapper}.
  */
 @Component
 public class DesignerMapper {
@@ -34,6 +35,7 @@ public class DesignerMapper {
                 designer.getFirstName(),
                 designer.getLastName(),
                 designer.getCompanyName(),
+                DisplayNames.of(designer.getFirstName(), designer.getLastName(), designer.getCompanyName()),
                 designer.getPhoneNumber(),
                 designer.getEmail(),
                 designer.getNote());
@@ -41,19 +43,11 @@ public class DesignerMapper {
 
     private static void applyFields(Designer designer, String firstName, String lastName, String companyName,
                                     String phoneNumber, String email, String note) {
-        designer.setFirstName(trimToNull(firstName));
-        designer.setLastName(trimToNull(lastName));
-        designer.setCompanyName(trimToNull(companyName));
+        designer.setFirstName(Texts.stripToNull(firstName));
+        designer.setLastName(Texts.stripToNull(lastName));
+        designer.setCompanyName(Texts.stripToNull(companyName));
         designer.setPhoneNumber(PhoneNumbers.normalize(phoneNumber));
         designer.setEmail(email.trim().toLowerCase(Locale.ROOT));
-        designer.setNote(trimToNull(note));
-    }
-
-    private static String trimToNull(String value) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
+        designer.setNote(Texts.stripToNull(note));
     }
 }
