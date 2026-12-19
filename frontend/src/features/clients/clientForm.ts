@@ -13,6 +13,7 @@ import type {
   ClientCreateRequest,
   ClientUpdateRequest,
 } from './types';
+export { VALIDATION_SUMMARY };
 
 /**
  * Model formularza klienta, walidacja i budowa żądań API.
