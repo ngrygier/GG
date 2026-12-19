@@ -1,6 +1,5 @@
+import { EMPTY_VALUE } from '@/utils/format';
 import type { Client, ClientAddress } from './types';
-
-const EMPTY_VALUE = '—';
 
 function hasText(value: string | null | undefined): value is string {
   return value !== null && value !== undefined && value.trim() !== '';
@@ -54,6 +53,13 @@ const DATE_FORMAT = new Intl.DateTimeFormat('pl-PL', {
 export function formatDate(isoDateTime: string): string {
   const date = new Date(isoDateTime);
   return Number.isNaN(date.getTime()) ? EMPTY_VALUE : DATE_FORMAT.format(date);
+}
+
+/** Tytuł adresu z nazwą nadaną przez użytkownika: "Adres", "Adres 2", "Adres 1 – Siedziba główna". */
+export function getAddressTitle(addresses: readonly ClientAddress[], index: number): string {
+  const number = addresses.length > 1 ? ` ${index + 1}` : '';
+  const label = addresses[index]?.label;
+  return `Adres${number}${hasText(label) ? ` – ${label}` : ''}`;
 }
 
 /** "Długa 12/4" */

@@ -51,7 +51,7 @@ public class ClientMapper {
     }
 
     public void applyAddressUpdate(ClientAddress address, ClientAddressRequestDTO request) {
-        address.setLabel(trimToNull(request.label()));
+        address.setLabel(Texts.stripToNull(request.label()));
         address.setStreet(trim(request.street()));
         address.setBuildingNumber(trim(request.buildingNumber()));
         address.setApartmentNumber(Texts.stripToNull(request.apartmentNumber()));

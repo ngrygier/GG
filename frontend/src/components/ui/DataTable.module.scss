@@ -15,6 +15,12 @@
   transition: opacity $transition-fast;
 }
 
+.compact {
+  min-width: 0;
+  table-layout: fixed; // równe kolumny, długie wartości się zawijają
+  overflow-wrap: anywhere;
+}
+
 .stale {
   opacity: 0.6;
 }

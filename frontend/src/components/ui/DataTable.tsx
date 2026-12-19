@@ -23,6 +23,8 @@ interface DataTableProps<T> {
   placeholder?: ReactNode;
   /** Wyszarzenie podczas odświeżania danych (poprzednie wyniki zostają widoczne). */
   isStale?: boolean;
+  /** Dla tabel z 2-3 krótkimi kolumnami: mieści się na telefonie bez przewijania w poziomie. */
+  compact?: boolean;
 }
 
 function isFromInteractiveElement(event: MouseEvent): boolean {
@@ -38,6 +40,7 @@ export function DataTable<T>({
   onRowActivate,
   placeholder,
   isStale = false,
+  compact = false,
 }: DataTableProps<T>) {
   const handleClick = (event: MouseEvent, row: T) => {
     if (onRowActivate && !isFromInteractiveElement(event)) {
@@ -47,7 +50,10 @@ export function DataTable<T>({
 
   return (
     <div className={styles.scroll}>
-      <table className={cx(styles.table, isStale && styles.stale)} aria-busy={isStale}>
+      <table
+        className={cx(styles.table, compact && styles.compact, isStale && styles.stale)}
+        aria-busy={isStale}
+      >
         <caption className={styles.caption}>{caption}</caption>
         <thead>
           <tr>
