@@ -2,7 +2,12 @@ import { Mail, Map as MapIcon, MapPin, Phone, User, UserRound } from 'lucide-rea
 import { InfoTile } from '@/components/ui/InfoTile';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { formatPhone } from '@/utils/format';
-import { formatCity, formatStreet, getContactPerson } from '../format';
+import {
+  formatCity,
+  formatStreet,
+  getAddressTitle,
+  getContactPerson,
+} from '../format';
 import type { Client } from '../types';
 import styles from './ClientContactSection.module.scss';
 
@@ -27,7 +32,11 @@ export function ClientContactSection({ client }: { client: Client }) {
             const suffix = numbered ? ` ${index + 1}` : '';
             return (
               <div key={address.id} className={styles.pair}>
-                <InfoTile icon={MapPin} label={`Adres${suffix}`} value={formatStreet(address)} />
+                <InfoTile
+                  icon={MapPin}
+                  label={getAddressTitle(client.addresses, index)}
+                  value={formatStreet(address)}
+                />
                 <InfoTile
                   icon={MapIcon}
                   label={`Miejscowość${suffix}`}

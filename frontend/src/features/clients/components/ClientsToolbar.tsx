@@ -1,15 +1,26 @@
 import { useState } from 'react';
 import { Funnel } from 'lucide-react';
 import { IconButton } from '@/components/ui/IconButton';
+import { InlineSelect } from '@/components/ui/InlineSelect';
 import { Popover } from '@/components/ui/Popover';
 import { SearchInput } from '@/components/ui/SearchInput';
-import { FILTER_LIMITS, type PanelFilters } from '../clientFilters';
+import { DEFAULT_SORT, FILTER_LIMITS, type PanelFilters } from '../clientFilters';
 import { ClientFiltersPanel } from './ClientFiltersPanel';
 import styles from './ClientsToolbar.module.scss';
+
+/** Wartości `sort` z `ClientService.SORTABLE_FIELDS`; sortuje backend (`sortName` - firmy i osoby razem). */
+const SORT_OPTIONS = [
+  { value: 'sortName,asc', label: 'Alfabetycznie A–Z' },
+  { value: 'createdAt,desc', label: 'Od najnowszych' },
+  { value: 'createdAt,asc', label: 'Od najstarszych' },
+] as const;
 
 interface ClientsToolbarProps {
   searchText: string;
   onSearchChange: (value: string) => void;
+  /** Wartość parametru `sort`; brak = domyślna kolejność backendu. */
+  sort: string | undefined;
+  onSortChange: (sort: string) => void;
   panelFilters: PanelFilters;
   activePanelFilters: number;
   onApplyFilters: (filters: PanelFilters) => void;
@@ -19,6 +30,8 @@ interface ClientsToolbarProps {
 export function ClientsToolbar({
   searchText,
   onSearchChange,
+  sort,
+  onSortChange,
   panelFilters,
   activePanelFilters,
   onApplyFilters,
@@ -37,6 +50,14 @@ export function ClientsToolbar({
         maxLength={FILTER_LIMITS.q}
         value={searchText}
         onChange={onSearchChange}
+      />
+
+      <InlineSelect
+        className={styles.sort}
+        label="Sortuj"
+        options={SORT_OPTIONS}
+        value={sort ?? DEFAULT_SORT}
+        onChange={onSortChange}
       />
 
       <Popover

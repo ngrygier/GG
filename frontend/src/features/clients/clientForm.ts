@@ -8,6 +8,7 @@ import {
 } from '@/utils/validation';
 import type {
   Client,
+  ClientAddress,
   ClientAddressRequest,
   ClientCreateRequest,
   ClientUpdateRequest,
@@ -26,6 +27,7 @@ export const CLIENT_LIMITS = {
   companyName: 150,
   email: 100,
   phoneNumber: 20,
+  addressLabel: 50,
   street: 100,
   buildingNumber: 10,
   apartmentNumber: 10,
@@ -40,6 +42,7 @@ export type ClientKind = 'INDIVIDUAL' | 'COMPANY';
 export interface AddressFormValues {
   /** Stabilny klucz listy w React (nie jest wysyłany do API). */
   key: string;
+  label: string;
   street: string;
   buildingNumber: string;
   apartmentNumber: string;
@@ -73,11 +76,25 @@ export function createEmptyAddress(): AddressFormValues {
   addressKeySequence += 1;
   return {
     key: `address-${addressKeySequence}`,
+    label: '',
     street: '',
     buildingNumber: '',
     apartmentNumber: '',
     postalCode: '',
     city: '',
+  };
+}
+
+/** Zapisany adres -> wartości formularza edycji (wszystkie pola, razem z nazwą). */
+export function toAddressFormValues(address: ClientAddress): AddressFormValues {
+  return {
+    key: `saved-${address.id}`,
+    label: address.label ?? '',
+    street: address.street,
+    buildingNumber: address.buildingNumber,
+    apartmentNumber: address.apartmentNumber ?? '',
+    postalCode: address.postalCode,
+    city: address.city,
   };
 }
 
@@ -118,6 +135,21 @@ function checkText(
   setError(errors, key, validateText(value, max, required));
 }
 
+/** Walidacja jednego adresu; klucze błędów jak w odpowiedzi 400 endpointów adresów (np. `street`). */
+export function validateAddress(address: AddressFormValues): ClientFormErrors {
+  const errors: ClientFormErrors = {};
+  const check = (field: AddressFieldName, max: number, required: boolean) =>
+    checkText(errors, field, address[field], max, required);
+
+  check('label', CLIENT_LIMITS.addressLabel, false);
+  check('street', CLIENT_LIMITS.street, true);
+  check('buildingNumber', CLIENT_LIMITS.buildingNumber, true);
+  check('apartmentNumber', CLIENT_LIMITS.apartmentNumber, false);
+  check('postalCode', CLIENT_LIMITS.postalCode, true);
+  check('city', CLIENT_LIMITS.city, true);
+  return errors;
+}
+
 export function validateClientForm(values: ClientFormValues): ClientFormErrors {
   const errors: ClientFormErrors = {};
   const isCompany = values.kind === 'COMPANY';
@@ -141,29 +173,9 @@ export function validateClientForm(values: ClientFormValues): ClientFormErrors {
     errors.addresses = `Klient może mieć maksymalnie ${CLIENT_LIMITS.addresses} adresów.`;
   }
   values.addresses.forEach((address, index) => {
-    checkText(errors, addressErrorKey(index, 'street'), address.street, CLIENT_LIMITS.street, true);
-    checkText(
-      errors,
-      addressErrorKey(index, 'buildingNumber'),
-      address.buildingNumber,
-      CLIENT_LIMITS.buildingNumber,
-      true,
-    );
-    checkText(
-      errors,
-      addressErrorKey(index, 'apartmentNumber'),
-      address.apartmentNumber,
-      CLIENT_LIMITS.apartmentNumber,
-      false,
-    );
-    checkText(
-      errors,
-      addressErrorKey(index, 'postalCode'),
-      address.postalCode,
-      CLIENT_LIMITS.postalCode,
-      true,
-    );
-    checkText(errors, addressErrorKey(index, 'city'), address.city, CLIENT_LIMITS.city, true);
+    for (const [field, message] of Object.entries(validateAddress(address))) {
+      errors[addressErrorKey(index, field as AddressFieldName)] = message;
+    }
   });
 
   return errors;
@@ -171,8 +183,10 @@ export function validateClientForm(values: ClientFormValues): ClientFormErrors {
 
 const optional = (value: string): string | null => value.trim() || null;
 
-function toAddressRequest(address: AddressFormValues): ClientAddressRequest {
+/** Pełny adres do `POST` / `PUT` - zawsze z nazwą, bo PUT zastępuje cały adres (pusta nazwa = wyczyszczenie). */
+export function toAddressRequest(address: AddressFormValues): ClientAddressRequest {
   return {
+    label: optional(address.label),
     street: address.street.trim(),
     buildingNumber: address.buildingNumber.trim(),
     apartmentNumber: optional(address.apartmentNumber),

@@ -1,13 +1,13 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { fetchClients } from '../api';
 import { clientKeys } from '../queryKeys';
-import type { ClientListFilters } from '../types';
+import type { ClientListParams } from '../types';
 
-/** Lista klientów z API. Przy zmianie filtrów poprzednie wyniki zostają widoczne do czasu odpowiedzi. */
-export function useClients(filters: ClientListFilters) {
+/** Strona listy klientów z API. Przy zmianie strony lub filtrów poprzednie wyniki zostają widoczne do czasu odpowiedzi. */
+export function useClients(params: ClientListParams) {
   return useQuery({
-    queryKey: clientKeys.list(filters),
-    queryFn: ({ signal }) => fetchClients(filters, signal),
+    queryKey: clientKeys.list(params),
+    queryFn: ({ signal }) => fetchClients(params, signal),
     placeholderData: keepPreviousData,
   });
 }

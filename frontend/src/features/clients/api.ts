@@ -1,24 +1,31 @@
 import { http } from '@/api/httpClient';
 import type { PageResponse } from '@/api/types';
-import type { Client, ClientCreateRequest, ClientListFilters, ClientUpdateRequest } from './types';
+import type {
+  Client,
+  ClientAddress,
+  ClientAddressRequest,
+  ClientCreateRequest,
+  ClientListParams,
+  ClientUpdateRequest,
+} from './types';
 
 const CLIENTS_PATH = '/api/clients';
 
-/** Maksymalny rozmiar strony w backendzie (`PageRequests`). */
-const MAX_PAGE_SIZE = 100;
+/** Stała liczba klientów na stronie listy. */
+export const CLIENTS_PAGE_SIZE = 10;
 
 /**
- * `GET /api/clients` - pasujący klienci z adresami (kolejność: najnowsi pierwsi). Wymaga uprawnienia `CLIENT_READ`.
- * Backend zwraca jedną stronę (`PageResponse`); lista nie ma jeszcze przycisków stron, więc pobieramy pierwszą
- * stronę w maksymalnym rozmiarze i zwracamy samą listę. Filtry działają w backendzie na wszystkich klientach.
- * TODO: obsługa stron na liście klientów - wtedy zwracać całe `PageResponse` i zdjąć limit 100.
+ * `GET /api/clients` - jedna strona pasujących klientów z adresami, w kolejności z `params.sort` (domyślnie najnowsi
+ * pierwsi). Filtrowanie, sortowanie i podział na strony wykonuje backend. Wymaga uprawnienia `CLIENT_READ`.
  */
-export async function fetchClients(filters: ClientListFilters, signal?: AbortSignal): Promise<Client[]> {
-  const page = await http.get<PageResponse<Client>>(CLIENTS_PATH, {
-    query: { ...filters, size: MAX_PAGE_SIZE },
+export function fetchClients(
+  params: ClientListParams,
+  signal?: AbortSignal,
+): Promise<PageResponse<Client>> {
+  return http.get<PageResponse<Client>>(CLIENTS_PATH, {
+    query: { ...params, size: CLIENTS_PAGE_SIZE },
     signal,
   });
-  return page.content;
 }
 
 /** `GET /api/clients/{id}` - szczegóły klienta z adresami; 404, gdy klient nie istnieje. */
@@ -45,4 +52,34 @@ export function updateClient(id: number, request: ClientUpdateRequest): Promise<
  */
 export function deleteClient(id: number): Promise<void> {
   return http.delete<void>(`${CLIENTS_PATH}/${id}`);
+}
+
+/**
+ * Adresy istniejącego klienta. Odczyt jest w `Client.addresses`, zmiany wymagają `CLIENT_UPDATE`.
+ * 404, gdy klient nie istnieje albo adres nie należy do niego.
+ */
+function addressesPath(clientId: number): string {
+  return `${CLIENTS_PATH}/${clientId}/addresses`;
+}
+
+/** `POST /api/clients/{id}/addresses` - 201 z adresem; 400 z błędami pól; 409 po przekroczeniu limitu 10 adresów. */
+export function createClientAddress(
+  clientId: number,
+  request: ClientAddressRequest,
+): Promise<ClientAddress> {
+  return http.post<ClientAddress>(addressesPath(clientId), request);
+}
+
+/** `PUT /api/clients/{id}/addresses/{addressId}` - zastępuje cały adres (bez `label` nazwa zostałaby usunięta). */
+export function updateClientAddress(
+  clientId: number,
+  addressId: number,
+  request: ClientAddressRequest,
+): Promise<ClientAddress> {
+  return http.put<ClientAddress>(`${addressesPath(clientId)}/${addressId}`, request);
+}
+
+/** `DELETE /api/clients/{id}/addresses/{addressId}` - 204. */
+export function deleteClientAddress(clientId: number, addressId: number): Promise<void> {
+  return http.delete<void>(`${addressesPath(clientId)}/${addressId}`);
 }

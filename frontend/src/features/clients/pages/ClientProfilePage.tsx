@@ -51,6 +51,9 @@ export function ClientProfilePage() {
             <ClientStatusBadge active={client.active} />
           </div>
           <p className={styles.since}>Klient od {formatDate(client.createdAt)}</p>
+          <p className={styles.since}>
+            {client.activeSince ? `Aktywny od ${formatDate(client.activeSince)}` : 'Brak projektów'}
+          </p>
         </header>
         <ClientContactSection client={client} />
       </>
