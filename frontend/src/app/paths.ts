@@ -18,6 +18,12 @@ export const paths = {
   calendar: '/calendar',
   employees: '/employees',
   tasks: '/tasks',
+  taskNew: '/tasks/new',
+  taskDetails: '/tasks/:id',
+  taskEdit: '/tasks/:id/edit',
+  announcements: '/tasks/announcements',
+  announcementNew: '/tasks/announcements/new',
+  announcementEdit: '/tasks/announcements/:id/edit',
   settings: '/settings',
 } as const;
 
@@ -27,6 +33,18 @@ export function clientPath(id: number): string {
 
 export function clientEditPath(id: number): string {
   return `${clientPath(id)}/edit`;
+}
+
+export function taskPath(id: number): string {
+  return `${paths.tasks}/${id}`;
+}
+
+export function taskEditPath(id: number): string {
+  return `${taskPath(id)}/edit`;
+}
+
+export function announcementEditPath(id: number): string {
+  return `${paths.announcements}/${id}/edit`;
 }
 
 const REDIRECT_PARAM = 'redirect';

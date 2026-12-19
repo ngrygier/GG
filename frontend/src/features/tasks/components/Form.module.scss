@@ -1,0 +1,58 @@
+@use '@/styles/abstracts' as *;
+
+// Wspólne style formularzy modułu (zadanie, ogłoszenie) i komunikatów błędów.
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+}
+
+.form-error {
+  padding: $space-3 $space-4;
+  border-radius: $radius-sm;
+  background-color: var(--color-danger-bg);
+  font-size: $font-size-sm;
+  color: var(--color-danger);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: $space-3;
+
+  @include respond-from(md) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: $space-6;
+  }
+}
+
+.full-width {
+  @include respond-from(md) {
+    grid-column: 1 / -1;
+  }
+}
+
+.hint {
+  margin-top: $space-1;
+  font-size: $font-size-xs;
+  color: var(--color-text-muted);
+}
+
+.load-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-2;
+  margin-top: $space-2;
+  font-size: $font-size-xs;
+  color: var(--color-danger);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: $space-3;
+  padding-top: $space-2;
+}

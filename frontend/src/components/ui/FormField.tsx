@@ -1,4 +1,10 @@
-import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
+import {
+  useId,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from 'react';
 import { cx } from '@/utils/cx';
 import styles from './FormField.module.scss';
 
@@ -55,6 +61,29 @@ export function TextField({ label, error, id, className, ...rest }: TextFieldPro
   );
 }
 
+interface TextAreaFieldProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  label: string;
+  error?: string;
+}
+
+/** Wielowierszowe pole tekstowe, np. notatka. */
+export function TextAreaField({ label, error, id, className, ...rest }: TextAreaFieldProps) {
+  const generatedId = useId();
+  const textAreaId = id ?? generatedId;
+
+  return (
+    <FieldShell id={textAreaId} label={label} error={error} required={rest.required}>
+      <textarea
+        id={textAreaId}
+        className={cx(styles.control, styles.multiline, error && styles.invalid, className)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${textAreaId}-error` : undefined}
+        {...rest}
+      />
+    </FieldShell>
+  );
+}
+
 export interface SelectOption {
   value: string;
   label: string;
@@ -71,7 +100,7 @@ export function SelectField({ label, options, error, id, className, ...rest }: S
   const selectId = id ?? generatedId;
 
   return (
-    <FieldShell id={selectId} label={label} error={error}>
+    <FieldShell id={selectId} label={label} error={error} required={rest.required}>
       <select
         id={selectId}
         className={cx(styles.control, error && styles.invalid, className)}

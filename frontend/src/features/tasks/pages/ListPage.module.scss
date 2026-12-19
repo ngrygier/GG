@@ -1,0 +1,30 @@
+@use '@/styles/abstracts' as *;
+
+.title {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+}
+
+// Lista zajmuje wolną wysokość karty, więc paginacja jest przy dolnej krawędzi.
+.list-area {
+  flex: 1 0 auto;
+  min-width: 0;
+}
+
+.announcements {
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transition: opacity $transition-fast;
+
+  @include respond-from(md) {
+    padding: $space-2 $space-5;
+  }
+}
+
+.stale {
+  opacity: 0.6;
+}

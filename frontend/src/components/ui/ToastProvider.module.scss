@@ -1,0 +1,36 @@
+@use '@/styles/abstracts' as *;
+
+.region {
+  position: fixed;
+  right: $space-4;
+  bottom: $space-4;
+  left: $space-4;
+  z-index: $z-popover;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  max-width: 26rem;
+  padding: $space-1 $space-1 $space-1 $space-4;
+  border: 1px solid var(--color-border);
+  border-radius: $radius-md;
+  background-color: var(--color-surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+  pointer-events: auto;
+}
+
+.icon {
+  flex-shrink: 0;
+  color: var(--color-success);
+}
+
+.message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: $font-size-sm;
+}
