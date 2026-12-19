@@ -18,7 +18,6 @@ import {
   toSubmitResult,
   type DesignerFormValues,
 } from '../designerForm';
-import { getDesignerName } from '../format';
 import { parseDesignerId, useDesigner } from '../hooks/useDesigner';
 import { useUpdateDesigner } from '../hooks/useUpdateDesigner';
 import { getListBackTarget, isFromProfile, type DesignersNavigationState } from '../navigation';
@@ -57,11 +56,11 @@ export function DesignerEditPage() {
         id: targetId,
         request: toDesignerRequest(values),
       });
-      showToast(`Zapisano zmiany: ${getDesignerName(updated)}.`);
+      showToast(`Zapisano zmiany: ${updated.displayName}.`);
       returnToProfile(targetId);
       return undefined;
     } catch (error) {
-      return toSubmitResult(error);
+      return toSubmitResult(error, values.kind);
     }
   };
 
@@ -73,7 +72,7 @@ export function DesignerEditPage() {
       <>
         <header className={styles.header}>
           <h1 className={styles.title}>Edycja projektanta</h1>
-          <p className={styles.meta}>{getDesignerName(designer)}</p>
+          <p className={styles.meta}>{designer.displayName}</p>
         </header>
         <DesignerForm
           key={designer.id}
@@ -86,7 +85,7 @@ export function DesignerEditPage() {
         {canDelete && (
           <DeleteDesignerSection
             designerId={designer.id}
-            designerName={getDesignerName(designer)}
+            designerName={designer.displayName}
             onDeleted={() => navigate(listBackTo, { replace: true })}
           />
         )}

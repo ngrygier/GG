@@ -37,6 +37,13 @@
   }
 }
 
+.multiline {
+  height: auto;
+  min-height: $control-height;
+  padding: $space-2 $space-3;
+  resize: vertical;
+}
+
 .invalid {
   border-color: var(--color-danger);
 }

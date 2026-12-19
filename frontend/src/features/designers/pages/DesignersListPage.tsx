@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Plus } from 'lucide-react';
 import { paths } from '@/app/paths';
@@ -7,17 +7,18 @@ import { useAuth } from '@/auth/useAuth';
 import { PageActions } from '@/components/layout/PageActions';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { Pagination } from '@/components/ui/Pagination';
 import { useSearchText } from '@/hooks/useSearchText';
+import { DESIGNERS_PAGE_SIZE, filterByKind, toDesignersPage } from '../api';
 import { DesignersListState } from '../components/DesignersListState';
 import { DesignersTable } from '../components/DesignersTable';
 import { DesignersToolbar } from '../components/DesignersToolbar';
-import { countFilters } from '../designerFilters';
 import { useDesignerListParams } from '../hooks/useDesignerListParams';
 import { useDesigners } from '../hooks/useDesigners';
 import type { DesignersNavigationState } from '../navigation';
 import styles from './DesignersListPage.module.scss';
 
-/** Lista projektantów z wyszukiwarką i filtrami zapisanymi w adresie URL. */
+/** Lista projektantów z wyszukiwarką, filtrem rodzaju, sortowaniem i stroną zapisanymi w adresie URL. */
 export function DesignersListPage() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -25,30 +26,47 @@ export function DesignersListPage() {
   const canCreate = hasPermission(session, Permissions.DESIGNER_CREATE);
   const listUrl = location.pathname + location.search;
   const navigationState: DesignersNavigationState = { from: listUrl };
-  const { filters, setFilters } = useDesignerListParams();
-  const { q, ...fieldFilters } = filters;
-  const hasFieldFilters = countFilters(fieldFilters) > 0;
+  const { filters, page, setFilters, setPage } = useDesignerListParams();
+  const { q, type, sort } = filters;
 
-  // Backend nie łączy wyszukiwania z filtrami pól: wpisanie tekstu zastępuje filtry, a filtry - tekst.
   const commitQuery = useCallback(
-    // Zastąpione filtry zostają w historii, żeby dało się do nich wrócić przyciskiem "wstecz".
-    (query: string | undefined) => setFilters({ q: query }, { replace: !hasFieldFilters }),
-    [setFilters, hasFieldFilters],
+    (query: string | undefined) => setFilters({ ...filters, q: query }, { replace: true }),
+    [filters, setFilters],
   );
   const [searchText, setSearchText] = useSearchText(q, commitQuery);
 
-  const designersQuery = useDesigners(filters);
-  const designers = designersQuery.data ?? [];
-  const clearAllFilters = () => setFilters({});
+  const designersQuery = useDesigners({ q, sort });
+  const designersPage = useMemo(
+    () => designersQuery.data && toDesignersPage(filterByKind(designersQuery.data, type), page),
+    [designersQuery.data, type, page],
+  );
+  const designers = designersPage?.content ?? [];
+  const titleRef = useRef<HTMLHeadingElement>(null);
+
+  // Strona z adresu już nie istnieje (np. usunięto ostatniego projektanta na niej) - przejście na ostatnią dostępną.
+  const lastPage = Math.max((designersPage?.totalPages ?? 0) - 1, 0);
+  const isPageMissing =
+    designersPage !== undefined && !designersQuery.isPlaceholderData && page > lastPage;
+  useEffect(() => {
+    if (isPageMissing) {
+      setPage(lastPage, { replace: true });
+    }
+  }, [isPageMissing, lastPage, setPage]);
+
+  const changePage = (next: number) => {
+    setPage(next);
+    // Przyciski są pod tabelą - nową stronę pokazujemy od początku.
+    titleRef.current?.scrollIntoView({ block: 'center' });
+  };
 
   const showRows = !designersQuery.isPending && !designersQuery.error && designers.length > 0;
   const placeholder = showRows ? undefined : (
     <DesignersListState
-      isPending={designersQuery.isPending}
+      isPending={designersQuery.isPending || isPageMissing}
       error={designersQuery.error}
-      hasFilters={countFilters(filters) > 0}
+      hasFilters={Boolean(q ?? type)}
       onRetry={() => void designersQuery.refetch()}
-      onClearFilters={clearAllFilters}
+      onClearFilters={() => setFilters({ sort })}
     />
   );
 
@@ -66,22 +84,39 @@ export function DesignersListPage() {
       </PageActions>
 
       <Card grow>
-        <h1 className={styles.title}>Lista projektantów</h1>
+        <h1 ref={titleRef} className={styles.title}>
+          Lista projektantów
+        </h1>
 
         <DesignersToolbar
           searchText={searchText}
           onSearchChange={setSearchText}
-          fieldFilters={fieldFilters}
-          onApplyFilters={setFilters}
-          onClearFilters={clearAllFilters}
+          sort={sort}
+          onSortChange={(next) => setFilters({ ...filters, sort: next })}
+          kind={type}
+          onKindChange={(next) => setFilters({ ...filters, type: next })}
         />
 
-        <DesignersTable
-          designers={designers}
-          listUrl={listUrl}
-          placeholder={placeholder}
-          isStale={designersQuery.isPlaceholderData}
-        />
+        {/* key: nowa strona zaczyna się od góry także wtedy, gdy w niskim oknie przewija się sama tabela. */}
+        <div key={page} className={styles.tableArea}>
+          <DesignersTable
+            designers={designers}
+            listUrl={listUrl}
+            placeholder={placeholder}
+            isStale={designersQuery.isPlaceholderData}
+          />
+        </div>
+
+        {showRows && designersPage && (
+          <Pagination
+            itemsLabel="Projektanci"
+            page={page}
+            size={DESIGNERS_PAGE_SIZE}
+            totalPages={designersPage.totalPages}
+            totalElements={designersPage.totalElements}
+            onPageChange={changePage}
+          />
+        )}
       </Card>
     </>
   );

@@ -1,32 +1,47 @@
 import { useState } from 'react';
 import { Funnel } from 'lucide-react';
 import { IconButton } from '@/components/ui/IconButton';
+import { InlineSelect } from '@/components/ui/InlineSelect';
 import { Popover } from '@/components/ui/Popover';
 import { SearchInput } from '@/components/ui/SearchInput';
-import { countFilters, FILTER_LIMITS } from '../designerFilters';
-import type { DesignerFieldFilters } from '../types';
+import { DEFAULT_SORT, isDesignerSort, SEARCH_MAX_LENGTH } from '../designerFilters';
+import type { DesignerKind, DesignerSort } from '../types';
 import { DesignerFiltersPanel } from './DesignerFiltersPanel';
 import styles from './DesignersToolbar.module.scss';
+
+/** Wszystkie kolejności obsługiwane przez backend (`DesignerService.SORTABLE_FIELDS` x `asc|desc`). */
+const SORT_OPTIONS: readonly { value: DesignerSort; label: string }[] = [
+  { value: 'lastName,asc', label: 'Alfabetycznie A–Z' },
+  { value: 'lastName,desc', label: 'Alfabetycznie Z–A' },
+  { value: 'id,desc', label: 'Od najnowszych' },
+  { value: 'id,asc', label: 'Od najstarszych' },
+];
 
 interface DesignersToolbarProps {
   searchText: string;
   onSearchChange: (value: string) => void;
-  fieldFilters: DesignerFieldFilters;
-  onApplyFilters: (filters: DesignerFieldFilters) => void;
-  onClearFilters: () => void;
+  /** Wartość parametru `sort`; brak = domyślna kolejność backendu. */
+  sort: DesignerSort | undefined;
+  onSortChange: (sort: DesignerSort) => void;
+  /** Wybrany rodzaj projektanta; brak = wszyscy. */
+  kind: DesignerKind | undefined;
+  onKindChange: (kind: DesignerKind | undefined) => void;
 }
 
 export function DesignersToolbar({
   searchText,
   onSearchChange,
-  fieldFilters,
-  onApplyFilters,
-  onClearFilters,
+  sort,
+  onSortChange,
+  kind,
+  onKindChange,
 }: DesignersToolbarProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
 
-  const activeFilters = countFilters(fieldFilters);
-  const filterLabel = activeFilters > 0 ? `Filtry (aktywne: ${activeFilters})` : 'Filtry';
+  const applyKind = (next: DesignerKind | undefined) => {
+    onKindChange(next);
+    setFiltersOpen(false);
+  };
 
   return (
     <div className={styles.toolbar}>
@@ -34,9 +49,21 @@ export function DesignersToolbar({
         className={styles.search}
         label="Szukaj projektanta"
         placeholder="Szukaj projektanta..."
-        maxLength={FILTER_LIMITS.q}
+        maxLength={SEARCH_MAX_LENGTH}
         value={searchText}
         onChange={onSearchChange}
+      />
+
+      <InlineSelect
+        className={styles.sort}
+        label="Sortuj"
+        options={SORT_OPTIONS}
+        value={sort ?? DEFAULT_SORT}
+        onChange={(value) => {
+          if (isDesignerSort(value)) {
+            onSortChange(value);
+          }
+        }}
       />
 
       <Popover
@@ -44,21 +71,19 @@ export function DesignersToolbar({
         onOpenChange={setFiltersOpen}
         label="Filtry listy projektantów"
         renderTrigger={(triggerProps) => (
-          <IconButton label={filterLabel} active={activeFilters > 0} {...triggerProps}>
+          <IconButton
+            label={kind ? 'Filtry (aktywne: 1)' : 'Filtry'}
+            active={kind !== undefined}
+            {...triggerProps}
+          >
             <Funnel size={18} strokeWidth={1.75} aria-hidden="true" />
           </IconButton>
         )}
       >
         <DesignerFiltersPanel
-          value={fieldFilters}
-          onApply={(filters) => {
-            onApplyFilters(filters);
-            setFiltersOpen(false);
-          }}
-          onClear={() => {
-            onClearFilters();
-            setFiltersOpen(false);
-          }}
+          kind={kind}
+          onApply={applyKind}
+          onClear={() => applyKind(undefined)}
         />
       </Popover>
     </div>

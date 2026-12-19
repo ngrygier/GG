@@ -14,6 +14,18 @@
   color: var(--color-danger);
 }
 
+.kind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-3;
+}
+
+.kind-label {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+}
+
 .grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -23,6 +35,18 @@
     grid-template-columns: 1fr 1fr;
     column-gap: $space-6;
   }
+}
+
+.full-width {
+  @include respond-from(md) {
+    grid-column: 1 / -1;
+  }
+}
+
+.hint {
+  margin-top: $space-2;
+  font-size: $font-size-xs;
+  color: var(--color-text-muted);
 }
 
 .actions {

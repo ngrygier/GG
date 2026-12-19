@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Phone, User } from 'lucide-react';
+import { Building2, NotebookText, Phone, User } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { TextField } from '@/components/ui/FormField';
+import { TextAreaField, TextField } from '@/components/ui/FormField';
 import { SectionCard } from '@/components/ui/SectionCard';
+import { SegmentedControl, type SegmentedOption } from '@/components/ui/SegmentedControl';
 import {
   DESIGNER_LIMITS,
+  isFieldRequired,
   validateDesignerForm,
   VALIDATION_SUMMARY,
   type DesignerFormErrors,
@@ -12,7 +14,13 @@ import {
   type DesignerFormSubmitResult,
   type DesignerFormValues,
 } from '../designerForm';
+import type { DesignerKind } from '../types';
 import styles from './DesignerForm.module.scss';
+
+const KIND_OPTIONS: readonly SegmentedOption<DesignerKind>[] = [
+  { value: 'INDIVIDUAL', label: 'Osoba fizyczna' },
+  { value: 'COMPANY', label: 'Studio projektowe' },
+];
 
 interface DesignerFormProps {
   initialValues: DesignerFormValues;
@@ -25,7 +33,7 @@ interface DesignerFormProps {
   onCancel: () => void;
 }
 
-/** Formularz danych projektanta. Wspólny dla dodawania i edycji. */
+/** Formularz danych projektanta (osoba fizyczna albo studio projektowe). Wspólny dla dodawania i edycji. */
 export function DesignerForm({
   initialValues,
   submitLabel,
@@ -41,6 +49,8 @@ export function DesignerForm({
   const [focusRequest, setFocusRequest] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
   const formErrorRef = useRef<HTMLParagraphElement>(null);
+
+  const isStudio = values.kind === 'COMPANY';
 
   // Efekt działa po zatwierdzeniu renderu, więc pola mają już `aria-invalid` (także po asynchronicznej odpowiedzi API).
   useEffect(() => {
@@ -59,6 +69,17 @@ export function DesignerForm({
     setErrors(fieldErrors);
     setFormError(message);
     setFocusRequest((count) => count + 1);
+  };
+
+  /** Wpisane wartości zostają przy zmianie rodzaju; nazwa studia nie jest wysyłana dla osoby fizycznej. */
+  const setKind = (kind: DesignerKind) => {
+    setValues((current) => ({ ...current, kind }));
+    setErrors((current) => ({
+      ...current,
+      firstName: undefined,
+      lastName: undefined,
+      companyName: undefined,
+    }));
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -85,12 +106,12 @@ export function DesignerForm({
 
   const textField = (field: DesignerFormField) => ({
     name: field,
-    required: true,
+    required: isFieldRequired(values.kind, field),
     maxLength: DESIGNER_LIMITS[field],
     value: values[field],
     error: errors[field],
     disabled: isSubmitting,
-    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+    onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       const { value } = event.target;
       setValues((current) => ({ ...current, [field]: value }));
       setErrors((current) => ({ ...current, [field]: undefined }));
@@ -105,11 +126,42 @@ export function DesignerForm({
         </p>
       )}
 
-      <SectionCard title="Dane projektanta" icon={User}>
+      <div className={styles.kind}>
+        <span className={styles.kindLabel}>Rodzaj projektanta</span>
+        <SegmentedControl
+          label="Rodzaj projektanta"
+          options={KIND_OPTIONS}
+          value={values.kind}
+          onChange={setKind}
+        />
+      </div>
+
+      <SectionCard
+        title={isStudio ? 'Dane studia projektowego' : 'Dane projektanta'}
+        icon={isStudio ? Building2 : User}
+      >
         <div className={styles.grid}>
-          <TextField label="Imię" autoComplete="given-name" {...textField('firstName')} />
-          <TextField label="Nazwisko" autoComplete="family-name" {...textField('lastName')} />
+          {isStudio && (
+            <div className={styles.fullWidth}>
+              <TextField
+                label="Nazwa studia projektowego"
+                autoComplete="organization"
+                {...textField('companyName')}
+              />
+            </div>
+          )}
+          <TextField
+            label={isStudio ? 'Imię osoby kontaktowej' : 'Imię'}
+            autoComplete="given-name"
+            {...textField('firstName')}
+          />
+          <TextField
+            label={isStudio ? 'Nazwisko osoby kontaktowej' : 'Nazwisko'}
+            autoComplete="family-name"
+            {...textField('lastName')}
+          />
         </div>
+        {isStudio && <p className={styles.hint}>Osoba kontaktowa jest opcjonalna.</p>}
       </SectionCard>
 
       <SectionCard title="Dane kontaktowe" icon={Phone}>
@@ -128,6 +180,10 @@ export function DesignerForm({
             {...textField('email')}
           />
         </div>
+      </SectionCard>
+
+      <SectionCard title="Notatka" icon={NotebookText}>
+        <TextAreaField label="Treść notatki" rows={4} {...textField('note')} />
       </SectionCard>
 
       <div className={styles.actions}>

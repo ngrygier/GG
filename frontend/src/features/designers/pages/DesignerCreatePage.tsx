@@ -10,7 +10,6 @@ import {
   toSubmitResult,
   type DesignerFormValues,
 } from '../designerForm';
-import { getDesignerName } from '../format';
 import { useCreateDesigner } from '../hooks/useCreateDesigner';
 import { getListBackTarget, type DesignersNavigationState } from '../navigation';
 import styles from './DesignerFormPage.module.scss';
@@ -27,12 +26,12 @@ export function DesignerCreatePage() {
     try {
       const designer = await createDesignerMutation.mutateAsync(toDesignerRequest(values));
       const state: DesignersNavigationState = { from: backTo };
-      showToast(`Dodano projektanta: ${getDesignerName(designer)}.`);
+      showToast(`Dodano projektanta: ${designer.displayName}.`);
       // replace: przycisk "wstecz" z profilu wraca do listy, a nie do wypełnionego formularza.
       navigate(designerPath(designer.id), { replace: true, state });
       return undefined;
     } catch (error) {
-      return toSubmitResult(error);
+      return toSubmitResult(error, values.kind);
     }
   };
 

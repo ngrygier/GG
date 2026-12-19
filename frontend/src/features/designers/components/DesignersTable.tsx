@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router';
 import { designerPath } from '@/app/paths';
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
 import { formatPhone } from '@/utils/formatPhone';
-import { getDesignerName } from '../format';
 import type { DesignersNavigationState } from '../navigation';
 import type { Designer } from '../types';
 import styles from './DesignersTable.module.scss';
@@ -26,7 +25,7 @@ export function DesignersTable({ designers, listUrl, placeholder, isStale }: Des
       header: 'Nazwa',
       render: (designer) => (
         <Link to={designerPath(designer.id)} state={linkState} className={styles.nameLink}>
-          {getDesignerName(designer)}
+          {designer.displayName}
         </Link>
       ),
     },

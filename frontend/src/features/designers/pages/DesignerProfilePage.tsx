@@ -1,4 +1,5 @@
 import { useLocation, useNavigate, useParams } from 'react-router';
+import { NotebookText } from 'lucide-react';
 import { isApiError } from '@/api/ApiError';
 import { getErrorDetail, getErrorMessage } from '@/api/errorMessages';
 import { designerEditPath } from '@/app/paths';
@@ -8,10 +9,11 @@ import { PageActions } from '@/components/layout/PageActions';
 import { BackLink } from '@/components/ui/BackLink';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { SectionCard } from '@/components/ui/SectionCard';
 import { StateMessage } from '@/components/ui/StateMessage';
 import { DesignerContactSection } from '../components/DesignerContactSection';
 import { DesignerNotFound } from '../components/DesignerNotFound';
-import { getDesignerName } from '../format';
+import { isCompany } from '../format';
 import { parseDesignerId, useDesigner } from '../hooks/useDesigner';
 import { getListBackTarget, type DesignersNavigationState } from '../navigation';
 import styles from './DesignerProfilePage.module.scss';
@@ -44,8 +46,18 @@ export function DesignerProfilePage() {
   } else if (designer) {
     content = (
       <>
-        <h1 className={styles.name}>{getDesignerName(designer)}</h1>
+        <header>
+          <h1 className={styles.name}>{designer.displayName}</h1>
+          <p className={styles.kind}>
+            {isCompany(designer) ? 'Studio projektowe' : 'Osoba fizyczna'}
+          </p>
+        </header>
         <DesignerContactSection designer={designer} />
+        {designer.note && (
+          <SectionCard title="Notatka" icon={NotebookText}>
+            <p className={styles.note}>{designer.note}</p>
+          </SectionCard>
+        )}
       </>
     );
   } else if (designerQuery.error) {

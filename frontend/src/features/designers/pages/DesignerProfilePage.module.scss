@@ -10,3 +10,15 @@
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
+
+.kind {
+  margin-top: $space-1;
+  font-size: $font-size-sm;
+  color: var(--color-text-muted);
+}
+
+.note {
+  font-size: $font-size-sm;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

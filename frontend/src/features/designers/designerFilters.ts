@@ -1,75 +1,60 @@
-import type { DesignerFieldFilters, DesignerListFilters } from './types';
+import {
+  DESIGNER_KINDS,
+  DESIGNER_SORTS,
+  type DesignerKind,
+  type DesignerListFilters,
+  type DesignerSort,
+} from './types';
 
 /**
- * Filtry listy projektantów <-> parametry adresu URL. Nazwy parametrów w URL są takie same jak w API,
- * więc link do przefiltrowanej listy da się skopiować, odświeżyć i cofnąć przyciskiem "wstecz".
+ * Wyszukiwanie, rodzaj, sortowanie i strona listy projektantów <-> parametry adresu URL, więc link do przefiltrowanej
+ * listy da się skopiować, odświeżyć i cofnąć przyciskiem "wstecz".
  */
 
-/** Limity zgodne z walidacją `DesignerController` (`@Size`). */
-export const FILTER_LIMITS = {
-  q: 100,
-  firstName: 50,
-  lastName: 50,
-  email: 100,
-  phoneNumber: 20,
-} as const;
+/** Limit `q` zgodny z walidacją `DesignerController.search` (`@Size`). */
+export const SEARCH_MAX_LENGTH = 100;
 
-/** Cyfry i separatory, które backend usuwa przy normalizacji numeru (`PhoneNumbers.normalize`). */
-const PHONE_FRAGMENT = /^\s*\+?[0-9 ()-]*$/;
+/** Kolejność backendu, gdy parametr `sort` nie jest wysłany (`DesignerService.DEFAULT_SORT`). */
+export const DEFAULT_SORT: DesignerSort = 'id,desc';
 
-export function isPhoneFragment(value: string): boolean {
-  return PHONE_FRAGMENT.test(value);
+export function isDesignerSort(value: string | null): value is DesignerSort {
+  return DESIGNER_SORTS.some((sort) => sort === value);
 }
 
-export function hasDigit(value: string): boolean {
-  return /\d/.test(value);
+export function isDesignerKind(value: string | null): value is DesignerKind {
+  return DESIGNER_KINDS.some((kind) => kind === value);
 }
 
-function readText(params: URLSearchParams, key: keyof DesignerListFilters): string | undefined {
-  const value = params.get(key)?.trim();
-  return value ? value.slice(0, FILTER_LIMITS[key]).trim() : undefined;
+/** Strona z adresu URL (`page` od 0, jak w module Klienci). Niepoprawna wartość = pierwsza strona. */
+export function parsePage(params: URLSearchParams): number {
+  const page = params.get('page') ?? '';
+  return /^\d{1,6}$/.test(page) ? Number(page) : 0;
 }
 
-/** Wyszukiwanie ma pierwszeństwo: przy `q` w adresie filtry pól są pomijane (backend ich nie łączy). */
+/** Nieznane wartości `type` i `sort` są pomijane. */
 export function parseDesignerFilters(params: URLSearchParams): DesignerListFilters {
-  const q = readText(params, 'q');
-  if (q) {
-    return { q };
-  }
-  return compactFilters({
-    firstName: readText(params, 'firstName'),
-    lastName: readText(params, 'lastName'),
-    email: readText(params, 'email'),
-    phoneNumber: readText(params, 'phoneNumber'),
-  });
+  const type = params.get('type');
+  const sort = params.get('sort');
+  return {
+    q: params.get('q')?.trim().slice(0, SEARCH_MAX_LENGTH).trim() || undefined,
+    type: isDesignerKind(type) ? type : undefined,
+    sort: isDesignerSort(sort) ? sort : undefined,
+  };
 }
 
-/** Usuwa puste wartości - stabilny klucz cache i czysty adres URL. */
-function compactFilters(filters: DesignerListFilters): DesignerListFilters {
-  return Object.fromEntries(
-    Object.entries(filters).filter(([, value]) => value !== undefined && value.trim() !== ''),
-  );
-}
-
-export function toSearchParams(filters: DesignerListFilters): URLSearchParams {
+/** Adres listy. Puste filtry i pierwsza strona są pomijane. */
+export function toSearchParams(
+  { q, type, sort }: DesignerListFilters,
+  page: number,
+): URLSearchParams {
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(compactFilters(filters))) {
-    params.set(key, value.trim());
+  for (const [key, value] of Object.entries({ q, type, sort })) {
+    if (value) {
+      params.set(key, value);
+    }
+  }
+  if (page > 0) {
+    params.set('page', String(page));
   }
   return params;
-}
-
-export function countFilters(filters: DesignerListFilters): number {
-  return Object.keys(compactFilters(filters)).length;
-}
-
-/** Walidacja panelu przed wysłaniem - backend odrzuca numer bez cyfr odpowiedzią 400. */
-export function validateFieldFilters(
-  filters: DesignerFieldFilters,
-): Partial<Record<keyof DesignerFieldFilters, string>> {
-  const phone = filters.phoneNumber?.trim();
-  if (phone && !(isPhoneFragment(phone) && hasDigit(phone))) {
-    return { phoneNumber: 'Podaj fragment numeru złożony z cyfr.' };
-  }
-  return {};
 }
