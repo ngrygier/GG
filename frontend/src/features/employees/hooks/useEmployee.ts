@@ -1,14 +1,15 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import type { PageResponse } from '@/api/types';
 import { fetchEmployee } from '../api';
 import { employeeKeys } from '../queryKeys';
 import type { Employee } from '../types';
 
 /** Pracownik z już pobranej listy - profil po kliknięciu w wiersz wyświetla się od razu. */
 function findInLists(queryClient: QueryClient, id: number) {
-  for (const [queryKey, employees] of queryClient.getQueriesData<Employee[]>({
+  for (const [queryKey, page] of queryClient.getQueriesData<PageResponse<Employee>>({
     queryKey: employeeKeys.lists(),
   })) {
-    const employee = employees?.find((candidate) => candidate.id === id);
+    const employee = page?.content.find((candidate) => candidate.id === id);
     if (employee) {
       return { employee, updatedAt: queryClient.getQueryState(queryKey)?.dataUpdatedAt };
     }

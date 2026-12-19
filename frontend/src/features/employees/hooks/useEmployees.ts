@@ -1,13 +1,13 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { fetchEmployees } from '../api';
 import { employeeKeys } from '../queryKeys';
-import type { EmployeePosition } from '../types';
+import type { EmployeeListParams } from '../types';
 
-/** Lista pracowników z API. Przy zmianie stanowiska poprzednie wyniki zostają widoczne do czasu odpowiedzi. */
-export function useEmployees(position: EmployeePosition | undefined) {
+/** Strona listy pracowników z API. Przy zmianie strony, filtrów lub sortowania poprzednie wyniki zostają widoczne do czasu odpowiedzi. */
+export function useEmployees(params: EmployeeListParams) {
   return useQuery({
-    queryKey: employeeKeys.list(position),
-    queryFn: ({ signal }) => fetchEmployees(position, signal),
+    queryKey: employeeKeys.list(params),
+    queryFn: ({ signal }) => fetchEmployees(params, signal),
     placeholderData: keepPreviousData,
   });
 }

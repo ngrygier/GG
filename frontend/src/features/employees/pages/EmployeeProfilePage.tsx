@@ -8,7 +8,6 @@ import { BackLink } from '@/components/ui/BackLink';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { parseEntityId } from '@/utils/entityId';
-import { DeleteEmployeeButton } from '../components/DeleteEmployeeButton';
 import { EmployeeDetails } from '../components/EmployeeDetails';
 import { EmployeeQueryState } from '../components/EmployeeQueryState';
 import { EmployeeTasksSection } from '../components/EmployeeTasksSection';
@@ -17,7 +16,7 @@ import { useEmployee } from '../hooks/useEmployee';
 import { getListBackTarget, type EmployeesNavigationState } from '../navigation';
 import styles from './EmployeeProfilePage.module.scss';
 
-/** Profil pracownika (`GET /api/employees/{id}`) z edycją i usuwaniem zależnie od uprawnień. */
+/** Profil pracownika (`GET /api/employees/{id}`) z edycją zależnie od uprawnień. */
 export function EmployeeProfilePage() {
   const { id } = useParams();
   const location = useLocation();
@@ -32,9 +31,6 @@ export function EmployeeProfilePage() {
   const employee = isGone ? undefined : employeeQuery.data;
 
   const canEdit = hasPermission(session, Permissions.EMPLOYEE_UPDATE);
-  // Backend nigdy nie pozwala usunąć właściciela (409), więc nie proponujemy tej operacji.
-  const canDelete =
-    hasPermission(session, Permissions.EMPLOYEE_DELETE) && employee?.position !== 'OWNER';
 
   const openEdit = (targetId: number) => {
     const state: EmployeesNavigationState = { from: listBackTo, fromProfile: true };
@@ -43,15 +39,9 @@ export function EmployeeProfilePage() {
 
   return (
     <>
-      {employee && (canEdit || canDelete) && (
+      {employee && canEdit && (
         <PageActions>
-          {canDelete && (
-            <DeleteEmployeeButton
-              employee={employee}
-              onDeleted={() => navigate(listBackTo, { replace: true })}
-            />
-          )}
-          {canEdit && <Button onClick={() => openEdit(employee.id)}>Edytuj pracownika</Button>}
+          <Button onClick={() => openEdit(employee.id)}>Edytuj pracownika</Button>
         </PageActions>
       )}
 

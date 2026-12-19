@@ -24,10 +24,24 @@ export interface Employee {
   position: EmployeePosition;
 }
 
-/** Filtry listy: `position` to parametr `GET /api/employees`, `q` zawęża pobraną listę (zob. `fetchEmployees`). */
+/** Wartości `sort` używane na liście: `lastName` oznacza w backendzie nazwisko, a potem imię (`NAME_SORT`). */
+export const EMPLOYEE_SORTS = ['lastName,asc', 'lastName,desc'] as const;
+
+export type EmployeeSort = (typeof EMPLOYEE_SORTS)[number];
+
+/**
+ * Filtry i sortowanie listy: `position` i `sort` to parametry `GET /api/employees`, `q` nie ma w nim
+ * odpowiednika (zob. `searchEmployeesPage`).
+ */
 export interface EmployeeListFilters {
   q?: string;
   position?: EmployeePosition;
+  sort?: EmployeeSort;
+}
+
+/** Filtry razem ze stroną listy (od 0). */
+export interface EmployeeListParams extends EmployeeListFilters {
+  page: number;
 }
 
 /** `EmployeeUpdateRequestDTO` - body `PUT /api/employees/{id}`. Konta (e-mail, login) nie da się zmienić. */

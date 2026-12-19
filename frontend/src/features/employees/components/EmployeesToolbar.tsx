@@ -1,16 +1,25 @@
 import { useState } from 'react';
 import { Funnel } from 'lucide-react';
 import { IconButton } from '@/components/ui/IconButton';
+import { InlineSelect } from '@/components/ui/InlineSelect';
 import { Popover } from '@/components/ui/Popover';
 import { SearchInput } from '@/components/ui/SearchInput';
-import { SEARCH_MAX_LENGTH } from '../employeeFilters';
-import type { EmployeePosition } from '../types';
+import { DEFAULT_SORT, isEmployeeSort, SEARCH_MAX_LENGTH } from '../employeeFilters';
+import type { EmployeePosition, EmployeeSort } from '../types';
 import { EmployeeFiltersPanel } from './EmployeeFiltersPanel';
 import styles from './EmployeesToolbar.module.scss';
+
+/** Sortuje backend - po nazwisku, a przy takim samym nazwisku po imieniu. */
+const SORT_OPTIONS: readonly { value: EmployeeSort; label: string }[] = [
+  { value: 'lastName,asc', label: 'Alfabetycznie A–Z' },
+  { value: 'lastName,desc', label: 'Alfabetycznie Z–A' },
+];
 
 interface EmployeesToolbarProps {
   searchText: string;
   onSearchChange: (value: string) => void;
+  sort: EmployeeSort | undefined;
+  onSortChange: (sort: EmployeeSort) => void;
   position: EmployeePosition | undefined;
   onPositionChange: (position: EmployeePosition | undefined) => void;
 }
@@ -18,6 +27,8 @@ interface EmployeesToolbarProps {
 export function EmployeesToolbar({
   searchText,
   onSearchChange,
+  sort,
+  onSortChange,
   position,
   onPositionChange,
 }: EmployeesToolbarProps) {
@@ -33,6 +44,18 @@ export function EmployeesToolbar({
         maxLength={SEARCH_MAX_LENGTH}
         value={searchText}
         onChange={onSearchChange}
+      />
+
+      <InlineSelect
+        className={styles.sort}
+        label="Sortuj"
+        options={SORT_OPTIONS}
+        value={sort ?? DEFAULT_SORT}
+        onChange={(next) => {
+          if (isEmployeeSort(next)) {
+            onSortChange(next);
+          }
+        }}
       />
 
       <Popover

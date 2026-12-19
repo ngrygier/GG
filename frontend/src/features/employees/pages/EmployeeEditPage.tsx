@@ -1,8 +1,11 @@
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { employeePath } from '@/app/paths';
+import { hasPermission, Permissions } from '@/auth/permissions';
+import { useAuth } from '@/auth/useAuth';
 import { BackLink } from '@/components/ui/BackLink';
 import { Card } from '@/components/ui/Card';
 import { parseEntityId } from '@/utils/entityId';
+import { DeleteEmployeeSection } from '../components/DeleteEmployeeSection';
 import { EmployeeForm } from '../components/EmployeeForm';
 import { EmployeeQueryState } from '../components/EmployeeQueryState';
 import {
@@ -17,17 +20,22 @@ import { useUpdateEmployee } from '../hooks/useUpdateEmployee';
 import { getListBackTarget, isFromProfile, type EmployeesNavigationState } from '../navigation';
 import styles from './EmployeeFormPage.module.scss';
 
-/** Edycja danych pracownika (`PUT /api/employees/{id}`). */
+/** Edycja danych pracownika (`PUT /api/employees/{id}`) i usuwanie (`DELETE`). */
 export function EmployeeEditPage() {
   const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const { session } = useAuth();
 
   const employeeId = parseEntityId(id);
-  const profileState: EmployeesNavigationState = { from: getListBackTarget(location.state) };
+  const listBackTo = getListBackTarget(location.state);
+  const profileState: EmployeesNavigationState = { from: listBackTo };
   const employeeQuery = useEmployee(employeeId);
   const updateEmployeeMutation = useUpdateEmployee();
   const employee = employeeQuery.data;
+  // Backend nigdy nie pozwala usunąć właściciela (409), więc nie proponujemy tej operacji.
+  const canDelete =
+    hasPermission(session, Permissions.EMPLOYEE_DELETE) && employee?.position !== 'OWNER';
 
   /** Krok wstecz, jeśli edycję otwarto z profilu (bez dublowania wpisów w historii). */
   const returnToProfile = (targetId: number) => {
@@ -68,6 +76,12 @@ export function EmployeeEditPage() {
             onSubmit={(values) => handleSubmit(employee.id, values)}
             onCancel={() => returnToProfile(employee.id)}
           />
+          {canDelete && (
+            <DeleteEmployeeSection
+              employee={employee}
+              onDeleted={() => navigate(listBackTo, { replace: true })}
+            />
+          )}
         </>
       ) : (
         <EmployeeQueryState

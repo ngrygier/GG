@@ -1,8 +1,0 @@
-@use '@/styles/abstracts' as *;
-
-.error {
-  padding: $space-2 $space-3;
-  border-radius: $radius-sm;
-  background-color: var(--color-danger-bg);
-  color: var(--color-danger);
-}
