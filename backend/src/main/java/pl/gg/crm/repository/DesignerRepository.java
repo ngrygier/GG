@@ -14,15 +14,16 @@ public interface DesignerRepository extends JpaRepository<Designer, Integer> {
 
     // --- Searching (partial, case-insensitive) ---
 
-    List<Designer> findByFirstNameContainingIgnoreCase(String firstName);
+    List<Designer> findByFirstNameContainingIgnoreCase(String firstName, Sort sort);
 
-    List<Designer> findByLastNameContainingIgnoreCase(String lastName);
+    List<Designer> findByLastNameContainingIgnoreCase(String lastName, Sort sort);
 
-    List<Designer> findByFirstNameContainingIgnoreCaseAndLastNameContainingIgnoreCase(String firstName, String lastName);
+    List<Designer> findByFirstNameContainingIgnoreCaseAndLastNameContainingIgnoreCase(
+            String firstName, String lastName, Sort sort);
 
-    List<Designer> findByEmailContainingIgnoreCase(String email);
+    List<Designer> findByEmailContainingIgnoreCase(String email, Sort sort);
 
-    List<Designer> findByPhoneNumberContaining(String phoneNumber);
+    List<Designer> findByPhoneNumberContaining(String phoneNumber, Sort sort);
 
     /**
      * Free-text search: matches the phrase against first name, last name, company name, email or phone number.
@@ -60,19 +61,19 @@ public interface DesignerRepository extends JpaRepository<Designer, Integer> {
      * Designers who have at least one commission for the given client.
      */
     @Query("""
-            SELECT DISTINCT dc.designer FROM DesignerCommission dc
-            WHERE dc.client.id = :clientId
+            SELECT d FROM Designer d
+            WHERE d.id IN (SELECT dc.designer.id FROM DesignerCommission dc WHERE dc.client.id = :clientId)
             """)
-    List<Designer> findByCommissionClientId(@Param("clientId") Integer clientId);
+    List<Designer> findByCommissionClientId(@Param("clientId") Integer clientId, Sort sort);
 
     /**
      * Designers who have at least one commission with the given status.
      */
     @Query("""
-            SELECT DISTINCT dc.designer FROM DesignerCommission dc
-            WHERE LOWER(dc.status) = LOWER(:status)
+            SELECT d FROM Designer d
+            WHERE d.id IN (SELECT dc.designer.id FROM DesignerCommission dc WHERE LOWER(dc.status) = LOWER(:status))
             """)
-    List<Designer> findByCommissionStatus(@Param("status") String status);
+    List<Designer> findByCommissionStatus(@Param("status") String status, Sort sort);
 
     /** Czy projektant ma prowizje - takiego projektanta nie usuwamy (klucz obcy w {@code designer_commissions}). */
     @Query("""

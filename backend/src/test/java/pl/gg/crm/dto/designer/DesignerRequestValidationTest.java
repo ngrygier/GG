@@ -25,6 +25,7 @@ class DesignerRequestValidationTest {
         assertValid("Anna", "Nowak", null);
         assertValid(null, null, "Studio AN");
         assertValid("Anna", "Nowak", "Studio AN");
+        assertValid("Anna", null, "Studio AN");
     }
 
     @Test

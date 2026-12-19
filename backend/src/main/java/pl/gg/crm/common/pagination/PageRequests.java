@@ -5,8 +5,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import pl.gg.crm.exception.InvalidRequestException;
 
-import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -39,28 +39,30 @@ public final class PageRequests {
     }
 
     public static Pageable of(int page, int size, String sort, Sort defaultSort, Set<String> sortableFields) {
-        return of(page, size, sort, defaultSort, sortableFields, Sort.unsorted());
+        return of(page, size, sort, defaultSort, sortableFields, Map.of());
     }
 
-    /** {@code nameSort} - patrz {@link #parseSort}. */
+    /** {@code aliases} - patrz {@link #parseSort}. */
     public static Pageable of(
-            int page, int size, String sort, Sort defaultSort, Set<String> sortableFields, Sort nameSort) {
+            int page, int size, String sort, Sort defaultSort, Set<String> sortableFields, Map<String, Sort> aliases) {
         if (page < 0) {
             throw new InvalidRequestException("Page must not be negative");
         }
         if (size < 1 || size > MAX_SIZE) {
             throw new InvalidRequestException("Size must be between 1 and " + MAX_SIZE);
         }
-        return PageRequest.of(page, size, parseSort(sort, defaultSort, sortableFields, nameSort));
+        return PageRequest.of(page, size, parseSort(sort, defaultSort, sortableFields, aliases));
     }
 
     /**
      * Samo sortowanie, dla list bez paginacji.
      *
-     * @param nameSort pełne sortowanie alfabetyczne, np. {@code lastName, firstName, id}: wybór jego pierwszego
-     *                 pola ({@code sort=lastName,desc}) sortuje też po dalszych, w tym samym kierunku
+     * @param aliases pola z {@code sortableFields}, które oznaczają sortowanie po kilku polach, np.
+     *                {@code "lastName" -> lastName, firstName}. Przy {@code desc} każdy kierunek jest odwracany,
+     *                a pozycja wartości {@code null} zostaje bez zmian. Bez {@code id} - dokładamy je zawsze na końcu
      */
-    public static Sort parseSort(String sort, Sort defaultSort, Set<String> sortableFields, Sort nameSort) {
+    public static Sort parseSort(
+            String sort, Sort defaultSort, Set<String> sortableFields, Map<String, Sort> aliases) {
         if (sort == null || sort.isBlank()) {
             return defaultSort;
         }
@@ -76,22 +78,19 @@ public final class PageRequests {
         }
 
         Sort.Direction direction = parts.length == 2 ? parseDirection(parts[1]) : Sort.Direction.ASC;
-        Sort result = Sort.by(direction, field);
         if (ID.equals(field)) {
-            return result;
+            return Sort.by(direction, ID);
         }
 
-        List<String> nameFields = nameSort.stream().map(Sort.Order::getProperty).toList();
-        if (!nameFields.isEmpty() && nameFields.getFirst().equals(field)) {
-            for (String next : nameFields.subList(1, nameFields.size())) {
-                if (!ID.equals(next)) {
-                    result = result.and(Sort.by(direction, next));
-                }
-            }
-        }
+        Sort ascending = aliases.getOrDefault(field, Sort.by(field));
+        Sort result = direction.isAscending() ? ascending : reverse(ascending);
 
         // dodatkowo po id, żeby przy takich samych wartościach kolejność nie zmieniała się między stronami
         return result.and(Sort.by(ID));
+    }
+
+    private static Sort reverse(Sort sort) {
+        return Sort.by(sort.stream().map(Sort.Order::reverse).toList());
     }
 
     private static Sort.Direction parseDirection(String value) {

@@ -9,8 +9,10 @@ import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.Formula;
 
 @Getter
 @Setter
@@ -47,5 +49,13 @@ public class Designer {
 
     @Column(name = "note", length = Integer.MAX_VALUE)
     private String note;
+
+    /**
+     * Tylko do sortowania alfabetycznego: imię, o ile projektant ma nazwisko. Firma z samym imieniem (osoby
+     * kontaktowej) ma tu {@code null}, więc wśród firm o kolejności decyduje nazwa. Wyliczane w zapytaniu, bez kolumny.
+     */
+    @Setter(AccessLevel.NONE)
+    @Formula("case when last_name is not null then first_name end")
+    private String firstNameWithLastName;
 
 }

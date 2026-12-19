@@ -149,6 +149,19 @@ class EmployeeControllerTest {
 
     @Test
     @WithMockUser(authorities = "EMPLOYEE_READ")
+    void onlyLastNameSortIsExpanded() throws Exception {
+        Pageable byNameDescending = PageRequest.of(0, 10,
+                Sort.by(Sort.Direction.DESC, "lastName", "firstName").and(Sort.by("id")));
+        Pageable byFirstName = PageRequest.of(0, 10, Sort.by("firstName", "id"));
+
+        mvc.perform(get("/api/employees").param("sort", "lastName,desc")).andExpect(status().isOk());
+        verify(employeeService).filterEmployees(null, null, null, byNameDescending);
+        mvc.perform(get("/api/employees").param("sort", "firstName")).andExpect(status().isOk());
+        verify(employeeService).filterEmployees(null, null, null, byFirstName);
+    }
+
+    @Test
+    @WithMockUser(authorities = "EMPLOYEE_READ")
     void rejectsInvalidPagingParams() throws Exception {
         mvc.perform(get("/api/employees").param("page", "-1")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/employees").param("size", "0")).andExpect(status().isBadRequest());

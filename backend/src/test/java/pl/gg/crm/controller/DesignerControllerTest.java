@@ -206,7 +206,18 @@ class DesignerControllerTest {
         verify(designerService).getAll(Sort.by("id"));
 
         mvc.perform(get("/api/designers").param("sort", "lastName,asc")).andExpect(status().isOk());
-        verify(designerService).getAll(DesignerService.NAME_SORT);
+        verify(designerService).getAll(DesignerService.NAME_SORT.and(Sort.by("id")));
+    }
+
+    @Test
+    void descendingNameSortKeepsCompaniesLast() throws Exception {
+        mvc.perform(get("/api/designers").param("sort", "lastName,desc")).andExpect(status().isOk());
+
+        verify(designerService).getAll(Sort.by(
+                Sort.Order.desc("lastName").nullsLast(),
+                Sort.Order.desc("firstNameWithLastName").nullsLast(),
+                Sort.Order.desc("companyName").nullsLast(),
+                Sort.Order.asc("id")));
     }
 
     @Test
@@ -226,6 +237,9 @@ class DesignerControllerTest {
     void rejectsInvalidSort() throws Exception {
         mvc.perform(get("/api/designers").param("sort", "note")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/designers").param("sort", "id,up")).andExpect(status().isBadRequest());
+        for (String sort : List.of("lastName,", ",asc", "lastName,asc,x", "LASTNAME", "companyName")) {
+            mvc.perform(get("/api/designers").param("sort", sort)).andExpect(status().isBadRequest());
+        }
         mvc.perform(get("/api/designers/search").param("q", "x").param("sort", "note"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(designerService);

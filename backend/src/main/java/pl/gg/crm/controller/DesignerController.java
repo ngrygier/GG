@@ -61,7 +61,8 @@ public class DesignerController {
      * fragmenty łączone AND, bez rozróżniania wielkości liter.
      *
      * <p>Kolejność: {@code sort=id,desc} albo brak parametru - od najnowszych,
-     * {@code sort=id,asc} - od najstarszych, {@code sort=lastName,asc} - alfabetycznie ({@link DesignerService#NAME_SORT}).
+     * {@code sort=id,asc} - od najstarszych, {@code sort=lastName,asc|desc} - alfabetycznie,
+     * firmy bez nazwiska zawsze na końcu ({@link DesignerService#NAME_SORT}).
      */
     @GetMapping
     public List<DesignerResponseDTO> getDesigners(
@@ -144,7 +145,7 @@ public class DesignerController {
 
     private static Sort parseSort(String sort) {
         return PageRequests.parseSort(sort, DesignerService.DEFAULT_SORT, DesignerService.SORTABLE_FIELDS,
-                DesignerService.NAME_SORT);
+                DesignerService.SORT_ALIASES);
     }
 
     private static boolean allBlank(String... values) {

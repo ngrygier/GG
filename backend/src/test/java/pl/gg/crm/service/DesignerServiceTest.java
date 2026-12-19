@@ -158,11 +158,12 @@ class DesignerServiceTest {
 
     @Test
     void searchMethodsPassTrimmedValuesToRepository() {
-        given(designerRepository.findByFirstNameContainingIgnoreCase("an")).willReturn(List.of(designer(1)));
-        given(designerRepository.findByLastNameContainingIgnoreCase("now")).willReturn(List.of(designer(2)));
-        given(designerRepository.findByFirstNameContainingIgnoreCaseAndLastNameContainingIgnoreCase("an", "now"))
+        given(designerRepository.findByFirstNameContainingIgnoreCase("an", DesignerService.DEFAULT_SORT)).willReturn(List.of(designer(1)));
+        given(designerRepository.findByLastNameContainingIgnoreCase("now", DesignerService.DEFAULT_SORT)).willReturn(List.of(designer(2)));
+        given(designerRepository.findByFirstNameContainingIgnoreCaseAndLastNameContainingIgnoreCase(
+                "an", "now", DesignerService.DEFAULT_SORT))
                 .willReturn(List.of(designer(3)));
-        given(designerRepository.findByEmailContainingIgnoreCase("example")).willReturn(List.of(designer(4)));
+        given(designerRepository.findByEmailContainingIgnoreCase("example", DesignerService.DEFAULT_SORT)).willReturn(List.of(designer(4)));
         given(designerRepository.search("nowak", DesignerService.DEFAULT_SORT)).willReturn(List.of(designer(5)));
 
         assertThat(service().searchByFirstName(" an ")).extracting(DesignerResponseDTO::id).containsExactly(1);
@@ -174,7 +175,7 @@ class DesignerServiceTest {
 
     @Test
     void phoneSearchUsesNormalizedFragment() {
-        given(designerRepository.findByPhoneNumberContaining("600123")).willReturn(List.of(designer(1)));
+        given(designerRepository.findByPhoneNumberContaining("600123", DesignerService.DEFAULT_SORT)).willReturn(List.of(designer(1)));
 
         assertThat(service().searchByPhoneNumber("600 12-3")).extracting(DesignerResponseDTO::id).containsExactly(1);
     }
@@ -210,8 +211,8 @@ class DesignerServiceTest {
 
     @Test
     void filtersByCommissionClientAndStatus() {
-        given(designerRepository.findByCommissionClientId(7)).willReturn(List.of(designer(1)));
-        given(designerRepository.findByCommissionStatus("PAID")).willReturn(List.of(designer(2)));
+        given(designerRepository.findByCommissionClientId(7, DesignerService.DEFAULT_SORT)).willReturn(List.of(designer(1)));
+        given(designerRepository.findByCommissionStatus("PAID", DesignerService.DEFAULT_SORT)).willReturn(List.of(designer(2)));
 
         assertThat(service().findByCommissionClient(7)).extracting(DesignerResponseDTO::id).containsExactly(1);
         assertThat(service().findByCommissionStatus(" PAID ")).extracting(DesignerResponseDTO::id).containsExactly(2);

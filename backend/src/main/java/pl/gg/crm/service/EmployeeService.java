@@ -6,6 +6,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.gg.crm.common.pagination.PageRequests;
 import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.employee.EmployeeCreateRequestDTO;
 import pl.gg.crm.dto.employee.EmployeeCreatedResponseDTO;
@@ -22,8 +23,8 @@ import pl.gg.crm.repository.UserRepository;
 import pl.gg.crm.validation.PhoneNumbers;
 
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 @Service
@@ -35,7 +36,10 @@ public class EmployeeService {
     public static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "id");
 
     /** Alphabetical order, used for {@code sort=lastName}. */
-    public static final Sort NAME_SORT = Sort.by("lastName", "firstName", "id");
+    public static final Sort NAME_SORT = Sort.by("lastName", "firstName");
+
+    /** Expansions of sort fields, see {@link PageRequests#parseSort}. */
+    public static final Map<String, Sort> SORT_ALIASES = Map.of("lastName", NAME_SORT);
 
     /**
      * Fields the employee list may be sorted by ({@code sort} request parameter): {@code id,desc} - newest first (default),
@@ -49,14 +53,6 @@ public class EmployeeService {
     private final UserRepository userRepository;
     private final UserService userService;
 
-
-    @Transactional(readOnly = true)
-    public List<EmployeeResponseDTO> getAllEmployees() {
-        return employeeRepository.findAll(DEFAULT_SORT)
-                .stream()
-                .map(this::toDTO)
-                .toList();
-    }
 
     @Transactional(readOnly = true)
     public EmployeeResponseDTO getEmployeeById(Integer id) {

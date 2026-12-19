@@ -8,6 +8,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
+import pl.gg.crm.common.pagination.PageRequests;
 import pl.gg.crm.dto.designer.DesignerCreateRequestDTO;
 import pl.gg.crm.dto.designer.DesignerResponseDTO;
 import pl.gg.crm.dto.designer.DesignerUpdateRequestDTO;
@@ -20,6 +21,7 @@ import pl.gg.crm.repository.DesignerRepository;
 import pl.gg.crm.validation.PhoneNumbers;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -40,12 +42,21 @@ public class DesignerService {
     /** Od najnowszych (id pochodzi z sekwencji). */
     public static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "id");
 
-    /** Alfabetycznie ({@code sort=lastName}): po nazwisku, imieniu i nazwie firmy (firmy bez nazwiska na końcu). */
-    public static final Sort NAME_SORT = Sort.by("lastName", "firstName", "companyName", "id");
+    /**
+     * Alfabetycznie ({@code sort=lastName}): osoby po nazwisku i imieniu, a po nich firmy bez nazwiska po nazwie.
+     * Firmy są na końcu także przy {@code desc} - stąd jawne {@code nullsLast}.
+     */
+    public static final Sort NAME_SORT = Sort.by(
+            Sort.Order.by("lastName").nullsLast(),
+            Sort.Order.by("firstNameWithLastName").nullsLast(),
+            Sort.Order.by("companyName").nullsLast());
+
+    /** Rozwinięcia pól dla {@link PageRequests#parseSort}. */
+    public static final Map<String, Sort> SORT_ALIASES = Map.of("lastName", NAME_SORT);
 
     /**
      * Pola, po których można sortować listę parametrem {@code sort}: {@code id,desc} - od najnowszych (domyślnie),
-     * {@code id,asc} - od najstarszych, {@code lastName,asc} - alfabetycznie.
+     * {@code id,asc} - od najstarszych, {@code lastName,asc|desc} - alfabetycznie.
      */
     public static final Set<String> SORTABLE_FIELDS = Set.of("id", "lastName");
 
@@ -94,33 +105,35 @@ public class DesignerService {
         designerRepository.flush();
     }
 
-    // ---------- Wyszukiwanie ----------
+    // ---------- Wyszukiwanie (bez parametru sort - od najnowszych) ----------
 
     @PreAuthorize("hasAuthority('DESIGNER_READ')")
     public List<DesignerResponseDTO> searchByFirstName(String firstName) {
-        return toResponses(designerRepository.findByFirstNameContainingIgnoreCase(requireText(firstName, "firstName")));
+        return toResponses(designerRepository.findByFirstNameContainingIgnoreCase(
+                requireText(firstName, "firstName"), DEFAULT_SORT));
     }
 
     @PreAuthorize("hasAuthority('DESIGNER_READ')")
     public List<DesignerResponseDTO> searchByLastName(String lastName) {
-        return toResponses(designerRepository.findByLastNameContainingIgnoreCase(requireText(lastName, "lastName")));
+        return toResponses(designerRepository.findByLastNameContainingIgnoreCase(
+                requireText(lastName, "lastName"), DEFAULT_SORT));
     }
 
     @PreAuthorize("hasAuthority('DESIGNER_READ')")
     public List<DesignerResponseDTO> searchByFullName(String firstName, String lastName) {
         return toResponses(designerRepository.findByFirstNameContainingIgnoreCaseAndLastNameContainingIgnoreCase(
-                requireText(firstName, "firstName"), requireText(lastName, "lastName")));
+                requireText(firstName, "firstName"), requireText(lastName, "lastName"), DEFAULT_SORT));
     }
 
     @PreAuthorize("hasAuthority('DESIGNER_READ')")
     public List<DesignerResponseDTO> searchByEmail(String email) {
-        return toResponses(designerRepository.findByEmailContainingIgnoreCase(requireText(email, "email")));
+        return toResponses(designerRepository.findByEmailContainingIgnoreCase(requireText(email, "email"), DEFAULT_SORT));
     }
 
     @PreAuthorize("hasAuthority('DESIGNER_READ')")
     public List<DesignerResponseDTO> searchByPhoneNumber(String phoneNumber) {
         return toResponses(designerRepository.findByPhoneNumberContaining(
-                normalizePhoneFragment(requireText(phoneNumber, "phoneNumber"))));
+                normalizePhoneFragment(requireText(phoneNumber, "phoneNumber")), DEFAULT_SORT));
     }
 
     /** Wyszukiwanie tekstowe po imieniu, nazwisku, nazwie firmy, emailu lub telefonie naraz. */
@@ -147,13 +160,13 @@ public class DesignerService {
     /** Projektanci, którzy mają prowizję u danego klienta. */
     @PreAuthorize("hasAuthority('DESIGNER_READ')")
     public List<DesignerResponseDTO> findByCommissionClient(@NotNull Integer clientId) {
-        return toResponses(designerRepository.findByCommissionClientId(clientId));
+        return toResponses(designerRepository.findByCommissionClientId(clientId, DEFAULT_SORT));
     }
 
     /** Projektanci, którzy mają prowizję o danym statusie (bez rozróżniania wielkości liter). */
     @PreAuthorize("hasAuthority('DESIGNER_READ')")
     public List<DesignerResponseDTO> findByCommissionStatus(String status) {
-        return toResponses(designerRepository.findByCommissionStatus(requireText(status, "status")));
+        return toResponses(designerRepository.findByCommissionStatus(requireText(status, "status"), DEFAULT_SORT));
     }
 
     // ---------- Pomocnicze ----------
