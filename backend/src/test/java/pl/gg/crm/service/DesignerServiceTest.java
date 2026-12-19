@@ -48,7 +48,8 @@ class DesignerServiceTest {
         });
 
         DesignerResponseDTO response = service().create(
-                new DesignerCreateRequestDTO("  Anna ", " Nowak  ", "+48 600-123 456", " Anna.Nowak@Example.com "));
+                new DesignerCreateRequestDTO("  Anna ", " Nowak  ", " Studio AN ", "+48 600-123 456",
+                        " Anna.Nowak@Example.com ", " Poleca nas od lat "));
 
         ArgumentCaptor<Designer> saved = ArgumentCaptor.forClass(Designer.class);
         verify(designerRepository).save(saved.capture());
@@ -57,7 +58,8 @@ class DesignerServiceTest {
         assertThat(saved.getValue().getPhoneNumber()).isEqualTo("+48600123456");
         assertThat(saved.getValue().getEmail()).isEqualTo("anna.nowak@example.com");
         assertThat(response).isEqualTo(
-                new DesignerResponseDTO(3, "Anna", "Nowak", "+48600123456", "anna.nowak@example.com"));
+                new DesignerResponseDTO(3, "Anna", "Nowak", "Studio AN", "Studio AN", "+48600123456", "anna.nowak@example.com",
+                        "Poleca nas od lat"));
     }
 
     @Test
@@ -78,7 +80,7 @@ class DesignerServiceTest {
 
     @Test
     void getAllReturnsDesignersSortedByName() {
-        given(designerRepository.findAll(Sort.by("lastName", "firstName", "id")))
+        given(designerRepository.findAll(Sort.by("sortName", "id")))
                 .willReturn(List.of(designer(1), designer(2)));
 
         assertThat(service().getAll()).extracting(DesignerResponseDTO::id).containsExactly(1, 2);
@@ -90,11 +92,43 @@ class DesignerServiceTest {
         given(designerRepository.findById(3)).willReturn(Optional.of(existing));
 
         DesignerResponseDTO response = service().update(3,
-                new DesignerUpdateRequestDTO("Ewa", "Kowalska", "500 100 200", "EWA@example.com"));
+                new DesignerUpdateRequestDTO("Ewa", "Kowalska", null, "500 100 200", "EWA@example.com", null));
 
         assertThat(existing.getFirstName()).isEqualTo("Ewa");
         assertThat(existing.getPhoneNumber()).isEqualTo("500100200");
-        assertThat(response).isEqualTo(new DesignerResponseDTO(3, "Ewa", "Kowalska", "500100200", "ewa@example.com"));
+        assertThat(response).isEqualTo(new DesignerResponseDTO(3, "Ewa", "Kowalska", null, "Ewa Kowalska", "500100200", "ewa@example.com", null));
+    }
+
+    @Test
+    void updateToCompanyOnlyStoresBlankFieldsAsNull() {
+        Designer existing = designer(3);
+        existing.setNote("stara notatka");
+        given(designerRepository.findById(3)).willReturn(Optional.of(existing));
+
+        DesignerResponseDTO response = service().update(3,
+                new DesignerUpdateRequestDTO("  ", null, "Studio AN", "500100200", "biuro@example.com", " "));
+
+        assertThat(existing.getFirstName()).isNull();
+        assertThat(existing.getNote()).isNull();
+        assertThat(response).isEqualTo(
+                new DesignerResponseDTO(3, null, null, "Studio AN", "Studio AN", "500100200", "biuro@example.com", null));
+    }
+
+    @Test
+    void updateFromCompanyToPersonClearsCompanyName() {
+        for (String companyName : new String[]{null, "", " "}) {
+            Designer existing = designer(3);
+            existing.setFirstName(null);
+            existing.setLastName(null);
+            existing.setCompanyName("Studio AN");
+            given(designerRepository.findById(3)).willReturn(Optional.of(existing));
+
+            DesignerResponseDTO response = service().update(3, new DesignerUpdateRequestDTO(
+                    "Ewa", "Kowalska", companyName, "500100200", "ewa@example.com", null));
+
+            assertThat(existing.getCompanyName()).isNull();
+            assertThat(response.displayName()).isEqualTo("Ewa Kowalska");
+        }
     }
 
     @Test
@@ -102,7 +136,7 @@ class DesignerServiceTest {
         given(designerRepository.findById(5)).willReturn(Optional.empty());
 
         assertThatThrownBy(() -> service().update(5,
-                new DesignerUpdateRequestDTO("Ewa", "Kowalska", "500100200", "ewa@example.com")))
+                new DesignerUpdateRequestDTO("Ewa", "Kowalska", null, "500100200", "ewa@example.com", null)))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
@@ -178,17 +212,17 @@ class DesignerServiceTest {
 
     @Test
     void filterTurnsBlankParametersIntoNullAndNormalizesPhone() {
-        given(designerRepository.filter("Anna", null, null, "600123")).willReturn(List.of(designer(1)));
+        given(designerRepository.filter("Anna", null, "Studio", null, "600123")).willReturn(List.of(designer(1)));
 
-        assertThat(service().filter(" Anna ", "  ", null, "600-123"))
+        assertThat(service().filter(" Anna ", "  ", " Studio ", null, "600-123"))
                 .extracting(DesignerResponseDTO::id).containsExactly(1);
     }
 
     @Test
     void filterWithoutCriteriaPassesOnlyNulls() {
-        given(designerRepository.filter(null, null, null, null)).willReturn(List.of());
+        given(designerRepository.filter(null, null, null, null, null)).willReturn(List.of());
 
-        assertThat(service().filter(null, "", " ", null)).isEmpty();
+        assertThat(service().filter(null, "", " ", "\u2003", null)).isEmpty();
     }
 
     @Test
