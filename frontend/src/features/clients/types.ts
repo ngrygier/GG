@@ -1,3 +1,5 @@
+import type { PageParams } from '@/api/types';
+
 /**
  * Typy modułu Klienci - 1:1 z DTO backendu (`pl.gg.crm.dto.client`). Bez pól, których backend nie zwraca.
  */
@@ -8,6 +10,8 @@ export type ClientType = 'INDIVIDUAL' | 'COMPANY';
 /** `ClientAddressResponseDTO` */
 export interface ClientAddress {
   id: number;
+  /** Własna nazwa adresu, np. "Siedziba główna"; `null` = bez nazwy. */
+  label: string | null;
   street: string;
   buildingNumber: string;
   apartmentNumber: string | null;
@@ -18,8 +22,11 @@ export interface ClientAddress {
 /** `ClientDesignerDTO` - projektant, który polecił klienta firmie. */
 export interface ClientDesigner {
   id: number;
-  firstName: string;
-  lastName: string;
+  firstName: string | null;
+  lastName: string | null;
+  companyName: string | null;
+  /** Nazwa firmy albo "Imię Nazwisko". */
+  displayName: string;
 }
 
 /** `ClientResponseDTO` - ten sam kształt w liście (`GET /api/clients`) i szczegółach (`GET /api/clients/{id}`). */
@@ -36,6 +43,11 @@ export interface Client {
   active: boolean;
   /** `Instant` jako tekst ISO-8601. */
   createdAt: string;
+  /**
+   * Od kiedy klient ma przypisany projekt (ISO-8601); `null` = brak projektów.
+   * Informacja niezależna od statusu `active`.
+   */
+  activeSince: string | null;
   addresses: ClientAddress[];
   /** Projektant, który polecił klienta; `null` = brak. */
   designer: ClientDesigner | null;
@@ -46,23 +58,30 @@ export interface Client {
  * Nazwy i formaty dokładnie jak w backendzie; puste wartości klient HTTP pomija.
  */
 export interface ClientListFilters {
-  /** Wyszukiwanie tekstowe (max 100 znaków): imię, nazwisko, firma, e-mail, telefon, adres. */
+  /** Wyszukiwanie tekstowe (max 100 znaków): imię, nazwisko, firma, e-mail, telefon, adres i nazwa adresu. */
   q?: string;
+  /** Firma albo osoba prywatna; brak = wszyscy. */
+  type?: ClientType;
   active?: boolean;
   /** Fragment nazwy miejscowości (max 100). */
   city?: string;
   /** Fragment nazwy ulicy (max 100). */
   street?: string;
-  /** Prefiks kodu pocztowego (max 10). */
-  postalCode?: string;
   /** Data utworzenia od (włącznie), `yyyy-MM-dd`. */
   createdFrom?: string;
   /** Data utworzenia do (włącznie), `yyyy-MM-dd`. */
   createdTo?: string;
+  /** Sortowanie `pole,asc|desc` (np. `sortName,asc`); brak = najnowsi pierwsi. */
+  sort?: string;
 }
 
-/** `ClientAddressRequestDTO` - adres w żądaniu utworzenia klienta (i w przyszłych endpointach adresów). */
+/** Pełne parametry listy: filtry i sortowanie oraz strona (`page` od 0). Rozmiar strony jest stały (`api.ts`). */
+export type ClientListParams = ClientListFilters & Required<Pick<PageParams, 'page'>>;
+
+/** `ClientAddressRequestDTO` - adres w żądaniu utworzenia klienta i w endpointach adresów (`POST`, `PUT`). */
 export interface ClientAddressRequest {
+  /** Max 50 znaków. Pole obowiązkowe w typie, bo PUT adresu bez `label` usuwa zapisaną nazwę. */
+  label: string | null;
   street: string;
   buildingNumber: string;
   apartmentNumber: string | null;

@@ -1,7 +1,10 @@
 @use '@/styles/abstracts' as *;
 
+// Zmienne --data-table-* pozwalają widokowi dopasować wysokość tabeli do dostępnego miejsca;
+// bez nich tabela ma standardowe wysokości.
 .scroll {
   width: 100%;
+  max-height: var(--data-table-max-height, none);
   overflow-x: auto;
 }
 
@@ -21,7 +24,8 @@
 }
 
 .header-cell {
-  padding: $space-4 $space-3;
+  height: var(--data-table-header-height, auto);
+  padding: var(--data-table-cell-padding-y, $space-4) $space-3;
   border-bottom: 1px solid var(--color-border);
   font-size: $font-size-xs;
   font-weight: $font-weight-regular;
@@ -31,7 +35,8 @@
 }
 
 .cell {
-  padding: $space-4 $space-3;
+  height: var(--data-table-row-height, auto);
+  padding: var(--data-table-cell-padding-y, $space-4) $space-3;
   border-bottom: 1px solid var(--color-border);
   font-size: $font-size-sm;
   text-align: center;

@@ -2,7 +2,14 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { SelectField, TextField, type SelectOption } from '@/components/ui/FormField';
 import { FILTER_LIMITS, validatePanelFilters, type PanelFilters } from '../clientFilters';
+import type { ClientType } from '../types';
 import styles from './ClientFiltersPanel.module.scss';
+
+const TYPE_OPTIONS: readonly SelectOption[] = [
+  { value: '', label: 'Wszyscy' },
+  { value: 'COMPANY', label: 'Firma' },
+  { value: 'INDIVIDUAL', label: 'Osoba prywatna' },
+];
 
 const STATUS_OPTIONS: readonly SelectOption[] = [
   { value: '', label: 'Wszyscy' },
@@ -18,11 +25,15 @@ interface ClientFiltersPanelProps {
 
 /**
  * Panel filtrów - wyłącznie parametry obsługiwane przez `GET /api/clients`:
- * `active`, `city`, `street`, `postalCode`, `createdFrom`, `createdTo`.
+ * `type`, `active`, `city`, `street`, `createdFrom`, `createdTo`.
  * Imię, nazwisko, firmę, e-mail i telefon obejmuje wyszukiwarka (`q`).
  */
 export function ClientFiltersPanel({ value, onApply, onClear }: ClientFiltersPanelProps) {
-  const [draft, setDraft] = useState<PanelFilters>(value);
+  const [draft, setDraft] = useState<PanelFilters>(() => ({
+    ...value,
+    // Nieznany typ z adresu URL nie ma swojej opcji - panel pokazuje wtedy "Wszyscy" i tak samo go zapisuje.
+    type: TYPE_OPTIONS.some((option) => option.value === value.type) ? value.type : undefined,
+  }));
   const errors = validatePanelFilters(draft);
   const hasErrors = Object.keys(errors).length > 0;
 
@@ -43,6 +54,14 @@ export function ClientFiltersPanel({ value, onApply, onClear }: ClientFiltersPan
       <p className={styles.heading}>Filtry</p>
 
       <SelectField
+        label="Typ klienta"
+        options={TYPE_OPTIONS}
+        value={draft.type ?? ''}
+        onChange={(event) =>
+          update('type', (event.target.value || undefined) as ClientType | undefined)
+        }
+      />
+      <SelectField
         label="Status"
         options={STATUS_OPTIONS}
         value={statusValue}
@@ -61,13 +80,6 @@ export function ClientFiltersPanel({ value, onApply, onClear }: ClientFiltersPan
         maxLength={FILTER_LIMITS.street}
         value={draft.street ?? ''}
         onChange={(event) => update('street', event.target.value)}
-      />
-      <TextField
-        label="Kod pocztowy"
-        placeholder="np. 30-"
-        maxLength={FILTER_LIMITS.postalCode}
-        value={draft.postalCode ?? ''}
-        onChange={(event) => update('postalCode', event.target.value)}
       />
 
       <div className={styles.dates}>

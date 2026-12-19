@@ -1,7 +1,8 @@
-import { getErrorDetail, getErrorMessage, getFieldErrors } from '@/api/errorMessages';
+import { getErrorMessage } from '@/api/errorMessages';
 import { isApiError } from '@/api/ApiError';
 import { Button } from '@/components/ui/Button';
 import { StateMessage } from '@/components/ui/StateMessage';
+import { describeClientListError } from '../clientListError';
 
 interface ClientsListStateProps {
   isPending: boolean;
@@ -9,15 +10,8 @@ interface ClientsListStateProps {
   hasFilters: boolean;
   onRetry: () => void;
   onClearFilters: () => void;
-}
-
-function describeError(error: unknown): string | undefined {
-  // 400 z filtrów - pokazujemy komunikaty pól z backendu (np. "phone: must contain at least one digit").
-  const fieldErrors = Object.entries(getFieldErrors(error));
-  if (fieldErrors.length > 0) {
-    return fieldErrors.map(([field, message]) => `${field}: ${message}`).join('; ');
-  }
-  return getErrorDetail(error);
+  /** Lista bez filtrów i z domyślnym sortowaniem - wyjście z błędu 400 (np. niepoprawny link). */
+  onReset: () => void;
 }
 
 /**
@@ -30,6 +24,7 @@ export function ClientsListState({
   hasFilters,
   onRetry,
   onClearFilters,
+  onReset,
 }: ClientsListStateProps) {
   if (error) {
     const canRetry = !isApiError(error) || !error.isClientError;
@@ -37,15 +32,15 @@ export function ClientsListState({
       <StateMessage
         variant="error"
         title={getErrorMessage(error)}
-        description={describeError(error)}
+        description={describeClientListError(error)}
         action={
           canRetry ? (
             <Button variant="ghost" onClick={onRetry}>
               Spróbuj ponownie
             </Button>
-          ) : hasFilters ? (
-            <Button variant="ghost" onClick={onClearFilters}>
-              Wyczyść filtry
+          ) : error.status === 400 ? (
+            <Button variant="ghost" onClick={onReset}>
+              Wyczyść filtry i sortowanie
             </Button>
           ) : undefined
         }
