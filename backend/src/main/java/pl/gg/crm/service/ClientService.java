@@ -52,8 +52,12 @@ public class ClientService {
     /** Domyślna kolejność listy: najnowsi klienci pierwsi, {@code id} jako drugi klucz dla stabilnej kolejności. */
     public static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id"));
 
-    /** Pola, po których można sortować listę parametrem {@code sort}. */
-    public static final Set<String> SORTABLE_FIELDS = Set.of("id", "createdAt", "lastName", "firstName", "companyName", "email");
+    /**
+     * Pola, po których można sortować listę parametrem {@code sort}. {@code sortName} - alfabetycznie po nazwie
+     * klienta (firma po nazwie firmy, osoba po nazwisku i imieniu, jedna wspólna lista).
+     */
+    public static final Set<String> SORTABLE_FIELDS =
+            Set.of("id", "createdAt", "sortName", "lastName", "firstName", "companyName", "email");
 
     static final LocalDate MIN_DATE = LocalDate.of(1900, 1, 1);
     static final LocalDate MAX_DATE = LocalDate.of(9999, 12, 31);
@@ -92,7 +96,6 @@ public class ClientService {
                                                          String phone,
                                                          String city,
                                                          String street,
-                                                         String postalCode,
                                                          LocalDate createdFrom,
                                                          LocalDate createdTo,
                                                          String q,
@@ -116,8 +119,8 @@ public class ClientService {
         if (hasText(phone)) {
             spec = spec.and(ClientSpecifications.phoneContains(phone));
         }
-        if (hasText(city) || hasText(street) || hasText(postalCode)) {
-            spec = spec.and(ClientSpecifications.hasAddressMatching(city, street, postalCode));
+        if (hasText(city) || hasText(street)) {
+            spec = spec.and(ClientSpecifications.hasAddressMatching(city, street));
         }
         if (createdFrom != null) {
             spec = spec.and(ClientSpecifications.createdFrom(createdFrom));

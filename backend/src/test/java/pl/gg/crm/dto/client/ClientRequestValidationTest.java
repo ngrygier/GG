@@ -70,14 +70,14 @@ class ClientRequestValidationTest {
 
     @Test
     void nestedAddressesAreValidated() {
-        ClientAddressRequestDTO invalid = new ClientAddressRequestDTO("", "1", null, "00-001", "Warszawa");
+        ClientAddressRequestDTO invalid = new ClientAddressRequestDTO(null, "", "1", null, "00-001", "Warszawa");
         assertThat(paths(create("Jan", "Kowalski", null, "jan@example.com", "600123456", List.of(invalid))))
                 .containsExactly("addresses[0].street");
     }
 
     @Test
     void atMostTenAddressesOnCreate() {
-        ClientAddressRequestDTO address = new ClientAddressRequestDTO("Długa", "1", null, "00-001", "Warszawa");
+        ClientAddressRequestDTO address = new ClientAddressRequestDTO(null, "Długa", "1", null, "00-001", "Warszawa");
         List<ClientAddressRequestDTO> eleven = java.util.Collections.nCopies(11, address);
         assertThat(paths(create("Jan", "Kowalski", null, "jan@example.com", "600123456", eleven)))
                 .containsExactly("addresses");

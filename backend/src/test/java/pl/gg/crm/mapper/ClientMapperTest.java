@@ -7,11 +7,15 @@ import pl.gg.crm.dto.client.ClientDesignerDTO;
 import pl.gg.crm.dto.client.ClientResponseDTO;
 import pl.gg.crm.dto.client.ClientUpdateRequestDTO;
 import pl.gg.crm.entity.Client;
+import pl.gg.crm.entity.ClientAddress;
 import pl.gg.crm.entity.Designer;
 import pl.gg.crm.enums.ClientType;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.Instant;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -24,7 +28,7 @@ class ClientMapperTest {
     void toEntityNormalizesInputAndLinksAddresses() {
         ClientCreateRequestDTO request = new ClientCreateRequestDTO(" Jan ", " Kowalski ", "  ", " Jan@Example.COM ",
                 "+48 600-123-456",
-                List.of(new ClientAddressRequestDTO(" Długa ", " 5 ", " ", " 00-001 ", " Kraków ")), null, null);
+                List.of(new ClientAddressRequestDTO(" Magazyn ", " Długa ", " 5 ", " ", " 00-001 ", " Kraków ")), null, null);
 
         Client client = mapper.toEntity(request);
 
@@ -35,10 +39,20 @@ class ClientMapperTest {
         assertThat(client.getPhoneNumber()).isEqualTo("+48600123456");
         assertThat(client.getAddresses()).singleElement().satisfies(address -> {
             assertThat(address.getClient()).isSameAs(client);
+            assertThat(address.getLabel()).isEqualTo("Magazyn");
             assertThat(address.getStreet()).isEqualTo("Długa");
             assertThat(address.getApartmentNumber()).isNull();
             assertThat(address.getCity()).isEqualTo("Kraków");
         });
+    }
+
+    @Test
+    void blankAddressLabelIsStoredAsNullAndReturnedInResponse() {
+        ClientAddress address = mapper.toAddressEntity(new ClientAddressRequestDTO("  ", "Długa", "5", null, "00-001", "Kraków"));
+        assertThat(address.getLabel()).isNull();
+
+        mapper.applyAddressUpdate(address, new ClientAddressRequestDTO(" Biuro ", "Długa", "5", null, "00-001", "Kraków"));
+        assertThat(mapper.toAddressResponse(address).label()).isEqualTo("Biuro");
     }
 
     @Test
@@ -92,6 +106,17 @@ class ClientMapperTest {
         assertThat(personResponse.displayName()).isEqualTo("Jan Kowalski");
         assertThat(companyResponse.type()).isEqualTo(ClientType.COMPANY);
         assertThat(companyResponse.displayName()).isEqualTo("ACME");
+    }
+
+    @Test
+    void responseHasActiveSinceOnlyWhenClientHasProjects() {
+        Client client = mapper.toEntity(new ClientCreateRequestDTO("Jan", "Kowalski", null, "j@x.pl", "600123456", null, null, null));
+        assertThat(mapper.toResponse(client, client.getAddresses()).activeSince()).isNull();
+
+        // activeSince zapisuje tylko baza (ClientActivityService), encja nie ma settera
+        Instant since = Instant.parse("2026-03-01T09:00:00Z");
+        ReflectionTestUtils.setField(client, "activeSince", since);
+        assertThat(mapper.toResponse(client, client.getAddresses()).activeSince()).isEqualTo(since);
     }
 
     @Test

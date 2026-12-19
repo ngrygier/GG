@@ -54,7 +54,7 @@ class ClientServiceSecurityTest {
     void readPermissionAllowsReadingOnly() {
         given(clientRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
 
-        assertThatCode(() -> clientService.filterClients(null, null, null, null, null, null, null, null, null, null, null, null, PAGE)).doesNotThrowAnyException();
+        assertThatCode(() -> clientService.filterClients(null, null, null, null, null, null, null, null, null, null, null, PAGE)).doesNotThrowAnyException();
         assertThatThrownBy(() -> clientService.delete(1)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> clientService.create(null)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> clientService.update(1, update())).isInstanceOf(AccessDeniedException.class);
@@ -66,7 +66,7 @@ class ClientServiceSecurityTest {
     @WithMockUser(authorities = {"TASK_READ", "PROJECT_READ", "TASK_UPDATE"})
     void productionWorkerPermissionsDoNotGrantClientAccess() {
         assertThatThrownBy(() -> clientService.getById(1)).isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> clientService.filterClients(null, null, null, null, null, null, null, null, null, null, null, null, PAGE)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> clientService.filterClients(null, null, null, null, null, null, null, null, null, null, null, PAGE)).isInstanceOf(AccessDeniedException.class);
     }
 
     @Test

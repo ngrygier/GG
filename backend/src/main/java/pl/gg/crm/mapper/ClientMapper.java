@@ -51,6 +51,7 @@ public class ClientMapper {
     }
 
     public void applyAddressUpdate(ClientAddress address, ClientAddressRequestDTO request) {
+        address.setLabel(trimToNull(request.label()));
         address.setStreet(trim(request.street()));
         address.setBuildingNumber(trim(request.buildingNumber()));
         address.setApartmentNumber(Texts.stripToNull(request.apartmentNumber()));
@@ -70,6 +71,7 @@ public class ClientMapper {
                 client.getPhoneNumber(),
                 client.getIsActive(),
                 client.getCreatedAt(),
+                client.getActiveSince(),
                 addresses.stream().map(this::toAddressResponse).toList(),
                 toDesigner(client.getDesigner()));
     }
@@ -85,6 +87,7 @@ public class ClientMapper {
     public ClientAddressResponseDTO toAddressResponse(ClientAddress address) {
         return new ClientAddressResponseDTO(
                 address.getId(),
+                address.getLabel(),
                 address.getStreet(),
                 address.getBuildingNumber(),
                 address.getApartmentNumber(),

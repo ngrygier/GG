@@ -3,6 +3,7 @@ package pl.gg.crm.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
@@ -30,6 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -42,11 +44,14 @@ class ProjectServiceTest {
     @Mock
     private ClientRepository clientRepository;
 
+    @Mock
+    private ClientActivityService clientActivityService;
+
     private ProjectService projectService;
 
     @BeforeEach
     void setUp() {
-        projectService = new ProjectService(projectRepository, clientRepository);
+        projectService = new ProjectService(projectRepository, clientRepository, clientActivityService);
     }
 
     // ---------- List ----------
@@ -140,6 +145,32 @@ class ProjectServiceTest {
     }
 
     @Test
+    void movingProjectToAnotherClientUpdatesActivityDatesOfBothClients() {
+        Project project = project(3);
+        when(projectRepository.findById(3)).thenReturn(Optional.of(project));
+        when(clientRepository.findById(8)).thenReturn(Optional.of(client(8)));
+
+        projectService.updateProject(3, updateRequest(8, null, null));
+
+        // blokada klientów przed zmianą projektu, aktualizacja dat po niej
+        InOrder order = inOrder(clientActivityService);
+        order.verify(clientActivityService).lockClients(5, 8);
+        order.verify(clientActivityService).projectMoved(5, 8);
+        assertThat(project.getClient().getId()).isEqualTo(8);
+    }
+
+    @Test
+    void editingProjectWithoutChangingClientKeepsActivityDates() {
+        Project project = project(3);
+        when(projectRepository.findById(3)).thenReturn(Optional.of(project));
+        when(clientRepository.findById(5)).thenReturn(Optional.of(project.getClient()));
+
+        projectService.updateProject(3, updateRequest(5, null, null));
+
+        verifyNoInteractions(clientActivityService);
+    }
+
+    @Test
     void rejectsUpdateWithUnknownClient() {
         when(projectRepository.findById(3)).thenReturn(Optional.of(project(3)));
         when(clientRepository.findById(8)).thenReturn(Optional.empty());
@@ -159,6 +190,7 @@ class ProjectServiceTest {
         assertThatThrownBy(() -> projectService.updateProject(3, updateRequest(8, null, null)))
                 .isInstanceOf(BusinessRuleViolationException.class)
                 .hasMessage("Client is set as inactive");
+        verifyNoInteractions(clientActivityService);
     }
 
     @Test

@@ -58,9 +58,9 @@ public final class ClientSpecifications {
 
     /**
      * Klient ma co najmniej jeden adres spełniający naraz wszystkie podane kryteria (puste są pomijane):
-     * miasto i ulica - fragment, kod pocztowy - prefiks.
+     * miasto i ulica - fragment.
      */
-    public static Specification<Client> hasAddressMatching(String city, String street, String postalCode) {
+    public static Specification<Client> hasAddressMatching(String city, String street) {
         return hasAddress((cb, address) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (hasText(city)) {
@@ -68,9 +68,6 @@ public final class ClientSpecifications {
             }
             if (hasText(street)) {
                 predicates.add(contains(cb, address.get("street"), street));
-            }
-            if (hasText(postalCode)) {
-                predicates.add(startsWith(cb, address.get("postalCode"), postalCode));
             }
             return cb.and(predicates.toArray(Predicate[]::new));
         });
@@ -120,7 +117,7 @@ public final class ClientSpecifications {
 
     /**
      * Wyszukiwanie tekstowe: zapytanie dzielone na słowa (max {@value #MAX_QUERY_TOKENS}); każde słowo musi pasować
-     * do któregoś pola klienta lub jego adresu (OR między polami, AND między słowami).
+     * do któregoś pola klienta lub jego adresu, także nazwy adresu (OR między polami, AND między słowami).
      */
     public static Specification<Client> matchesQuery(String q) {
         List<Specification<Client>> perToken = tokenize(q).stream()
@@ -141,6 +138,7 @@ public final class ClientSpecifications {
                 predicates.add(cb.like(root.get("phoneNumber"), "%" + escapeLike(digits) + "%", ESCAPE));
             }
             predicates.add(addressExists(root, query, cb, (builder, address) -> builder.or(
+                    contains(builder, address.get("label"), token),
                     contains(builder, address.get("street"), token),
                     contains(builder, address.get("city"), token),
                     contains(builder, address.get("postalCode"), token))));
@@ -184,10 +182,6 @@ public final class ClientSpecifications {
 
     private static Predicate contains(CriteriaBuilder cb, Expression<String> field, String value) {
         return cb.like(cb.lower(field), "%" + escapeLike(normalize(value)) + "%", ESCAPE);
-    }
-
-    private static Predicate startsWith(CriteriaBuilder cb, Expression<String> field, String value) {
-        return cb.like(cb.lower(field), escapeLike(normalize(value)) + "%", ESCAPE);
     }
 
     private static String normalize(String value) {
