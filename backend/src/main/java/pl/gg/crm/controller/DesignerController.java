@@ -57,27 +57,32 @@ public class DesignerController {
     }
 
     /**
-     * Lista projektantów. Bez filtrów - wszyscy; z filtrami (np. {@code ?lastName=kow&phoneNumber=600}) -
+     * Lista projektantów. Bez filtrów - wszyscy; z filtrami (np. {@code ?companyName=studio&phoneNumber=600}) -
      * fragmenty łączone AND, bez rozróżniania wielkości liter.
      *
      * <p>Kolejność: {@code sort=id,desc} albo brak parametru - od najnowszych,
      * {@code sort=id,asc} - od najstarszych, {@code sort=lastName,asc|desc} - alfabetycznie,
-     * firmy bez nazwiska zawsze na końcu ({@link DesignerService#NAME_SORT}).
+     * firmy i osoby na jednej liście ({@link DesignerService#NAME_SORT}).
      */
     @GetMapping
     public List<DesignerResponseDTO> getDesigners(
             @RequestParam(required = false) @Size(max = 50) String firstName,
             @RequestParam(required = false) @Size(max = 50) String lastName,
+            @RequestParam(required = false) @Size(max = 150) String companyName,
             @RequestParam(required = false) @Size(max = 100) String email,
             @RequestParam(required = false) @Size(max = 20) String phoneNumber,
             @RequestParam(required = false) String sort) {
         Sort order = parseSort(sort);
-        if (allBlank(firstName, lastName, email, phoneNumber)) {
+        if (allBlank(firstName, lastName, companyName, email, phoneNumber)) {
             return designerService.getAll(order);
         }
-        return designerService.filter(firstName, lastName, email, phoneNumber, order);
+        return designerService.filter(firstName, lastName, companyName, email, phoneNumber, order);
     }
 
+    /**
+     * Zastępuje cały stan projektanta: pola pominięte w żądaniu, także {@code companyName} i {@code note},
+     * są czyszczone. Ekran edycji musi odesłać wszystkie pola, nie tylko zmienione.
+     */
     @PutMapping("/{id}")
     public DesignerResponseDTO update(@PathVariable Integer id, @Valid @RequestBody DesignerUpdateRequestDTO request) {
         return designerService.update(id, request);

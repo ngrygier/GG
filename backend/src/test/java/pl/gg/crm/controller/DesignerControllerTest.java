@@ -11,6 +11,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import pl.gg.crm.dto.designer.DesignerCreateRequestDTO;
 import pl.gg.crm.dto.designer.DesignerResponseDTO;
 import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.InvalidRequestException;
@@ -75,6 +76,30 @@ class DesignerControllerTest {
     }
 
     @Test
+    void createAcceptsCompanyNameOnly() throws Exception {
+        given(designerService.create(any())).willReturn(response(1));
+
+        mvc.perform(post("/api/designers").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"companyName":"Studio AN","phoneNumber":"600123456","email":"biuro@example.com"}
+                        """))
+                .andExpect(status().isCreated());
+
+        verify(designerService).create(
+                new DesignerCreateRequestDTO(null, null, "Studio AN", "600123456", "biuro@example.com", null));
+    }
+
+    @Test
+    void createRejectsBlankCompanyNameWithoutPerson() throws Exception {
+        for (String blank : List.of(" ", "\\u0001", "\\u2003")) {
+            mvc.perform(post("/api/designers").contentType(MediaType.APPLICATION_JSON).content(
+                            "{\"companyName\":\"" + blank + "\",\"phoneNumber\":\"600123456\",\"email\":\"a@example.com\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.nameProvided").exists());
+        }
+        verifyNoInteractions(designerService);
+    }
+
+    @Test
     void createWithInvalidBodyReturns400AndDoesNotCallService() throws Exception {
         mvc.perform(post("/api/designers").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"firstName\":\"Anna\",\"email\":\"nope\",\"phoneNumber\":\"abc\"}"))
@@ -94,6 +119,7 @@ class DesignerControllerTest {
                 .andExpect(jsonPath("$.firstName").value("Anna"))
                 .andExpect(jsonPath("$.lastName").value("Nowak"))
                 .andExpect(jsonPath("$.companyName").value("Studio AN"))
+                .andExpect(jsonPath("$.displayName").value("Studio AN"))
                 .andExpect(jsonPath("$.note").value("Notatka"));
     }
 
@@ -162,7 +188,7 @@ class DesignerControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2));
 
-        verify(designerService, never()).filter(any(), any(), any(), any(), any());
+        verify(designerService, never()).filter(any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -180,20 +206,21 @@ class DesignerControllerTest {
                 .andExpect(status().isOk());
 
         verify(designerService).getAll(DesignerService.DEFAULT_SORT);
-        verify(designerService, never()).filter(any(), any(), any(), any(), any());
+        verify(designerService, never()).filter(any(), any(), any(), any(), any(), any());
     }
 
     @Test
     void listBindsAllFilters() throws Exception {
-        given(designerService.filter(any(), any(), any(), any(), any())).willReturn(List.of(response(1)));
+        given(designerService.filter(any(), any(), any(), any(), any(), any())).willReturn(List.of(response(1)));
 
         mvc.perform(get("/api/designers")
                         .param("firstName", "an").param("lastName", "now")
+                        .param("companyName", "studio")
                         .param("email", "example").param("phoneNumber", "600 123"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(1));
 
-        verify(designerService).filter("an", "now", "example", "600 123", DesignerService.DEFAULT_SORT);
+        verify(designerService).filter("an", "now", "studio", "example", "600 123", DesignerService.DEFAULT_SORT);
         verify(designerService, never()).getAll(any());
     }
 
@@ -210,14 +237,11 @@ class DesignerControllerTest {
     }
 
     @Test
-    void descendingNameSortKeepsCompaniesLast() throws Exception {
+    void nameSortUsesOneKeyForCompaniesAndPeople() throws Exception {
         mvc.perform(get("/api/designers").param("sort", "lastName,desc")).andExpect(status().isOk());
 
         verify(designerService).getAll(Sort.by(
-                Sort.Order.desc("lastName").nullsLast(),
-                Sort.Order.desc("firstNameWithLastName").nullsLast(),
-                Sort.Order.desc("companyName").nullsLast(),
-                Sort.Order.asc("id")));
+                Sort.Order.desc("sortName"), Sort.Order.asc("id")));
     }
 
     @Test
@@ -226,7 +250,7 @@ class DesignerControllerTest {
 
         mvc.perform(get("/api/designers").param("lastName", "now").param("sort", "id,desc"))
                 .andExpect(status().isOk());
-        verify(designerService).filter(null, "now", null, null, newest);
+        verify(designerService).filter(null, "now", null, null, null, newest);
 
         mvc.perform(get("/api/designers/search").param("q", "now").param("sort", "id,desc"))
                 .andExpect(status().isOk());
@@ -250,6 +274,9 @@ class DesignerControllerTest {
         mvc.perform(get("/api/designers").param("lastName", "x".repeat(51)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.lastName").isNotEmpty());
+        mvc.perform(get("/api/designers").param("companyName", "x".repeat(151)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.companyName").isNotEmpty());
         mvc.perform(get("/api/designers").param("phoneNumber", "1".repeat(21)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.phoneNumber").isNotEmpty());
@@ -258,7 +285,7 @@ class DesignerControllerTest {
 
     @Test
     void phoneFilterWithoutDigitsIsBadRequest() throws Exception {
-        given(designerService.filter(any(), any(), any(), any(), any()))
+        given(designerService.filter(any(), any(), any(), any(), any(), any()))
                 .willThrow(new InvalidRequestException("phoneNumber must contain digits"));
 
         mvc.perform(get("/api/designers").param("phoneNumber", "abc"))
@@ -391,6 +418,6 @@ class DesignerControllerTest {
     }
 
     private static DesignerResponseDTO response(int id) {
-        return new DesignerResponseDTO(id, "Anna", "Nowak", "Studio AN", "600123456", "anna@example.com", "Notatka");
+        return new DesignerResponseDTO(id, "Anna", "Nowak", "Studio AN", "Studio AN", "600123456", "anna@example.com", "Notatka");
     }
 }

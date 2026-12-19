@@ -47,15 +47,17 @@ public class Designer {
     @Column(name = "email", nullable = false, length = 100)
     private String email;
 
+    @Size(max = 2000)
     @Column(name = "note", length = Integer.MAX_VALUE)
     private String note;
 
     /**
-     * Tylko do sortowania alfabetycznego: imię, o ile projektant ma nazwisko. Firma z samym imieniem (osoby
-     * kontaktowej) ma tu {@code null}, więc wśród firm o kolejności decyduje nazwa. Wyliczane w zapytaniu, bez kolumny.
+     * Klucz sortowania alfabetycznego: nazwa firmy albo "nazwisko imię", małymi literami - firmy i osoby tworzą jedną
+     * listę A-Z. Wyliczany w zapytaniu, bez kolumny w bazie.
      */
     @Setter(AccessLevel.NONE)
-    @Formula("case when last_name is not null then first_name end")
-    private String firstNameWithLastName;
+    @Formula("lower(coalesce(nullif(trim(company_name), ''), "
+            + "trim(coalesce(last_name, '') || ' ' || coalesce(first_name, ''))))")
+    private String sortName;
 
 }

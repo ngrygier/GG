@@ -9,6 +9,8 @@ import pl.gg.crm.dto.client.ClientUpdateRequestDTO;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.Designer;
 import pl.gg.crm.enums.ClientType;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 
@@ -105,6 +107,35 @@ class ClientMapperTest {
 
         client.setDesigner(designer);
         assertThat(mapper.toResponse(client, client.getAddresses()).designer())
-                .isEqualTo(new ClientDesignerDTO(3, "Anna", "Projektant", "Studio AN"));
+                .isEqualTo(new ClientDesignerDTO(3, "Anna", "Projektant", "Studio AN", "Studio AN"));
+
+        designer.setCompanyName(null);
+        assertThat(mapper.toResponse(client, client.getAddresses()).designer().displayName()).isEqualTo("Anna Projektant");
+    }
+
+    @Test
+    void companyOnlyDesignerHasNullNamesInJson() {
+        Client client = mapper.toEntity(new ClientCreateRequestDTO("Jan", "Kowalski", null, "j@x.pl", "600123456", null, null, null));
+        Designer designer = new Designer();
+        designer.setId(3);
+        designer.setCompanyName("Studio AN");
+        client.setDesigner(designer);
+
+        JsonNode json = new ObjectMapper().valueToTree(mapper.toResponse(client, client.getAddresses()).designer());
+
+        assertThat(json.has("firstName")).isTrue();
+        assertThat(json.get("firstName").isNull()).isTrue();
+        assertThat(json.has("lastName")).isTrue();
+        assertThat(json.get("lastName").isNull()).isTrue();
+        assertThat(json.get("displayName").asString()).isEqualTo("Studio AN");
+    }
+
+    @Test
+    void optionalFieldsWithOnlyInvisibleCharactersBecomeNull() {
+        Client client = mapper.toEntity(new ClientCreateRequestDTO(
+                "Jan", "\u2003Kowalski\u0001", "\u0001", "j@x.pl", "600123456", null, null, null));
+
+        assertThat(client.getLastName()).isEqualTo("Kowalski");
+        assertThat(client.getCompanyName()).isNull();
     }
 }

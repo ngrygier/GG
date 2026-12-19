@@ -19,6 +19,7 @@ import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.mapper.DesignerMapper;
 import pl.gg.crm.repository.DesignerRepository;
 import pl.gg.crm.validation.PhoneNumbers;
+import pl.gg.crm.validation.Texts;
 
 import java.util.List;
 import java.util.Map;
@@ -43,13 +44,10 @@ public class DesignerService {
     public static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "id");
 
     /**
-     * Alfabetycznie ({@code sort=lastName}): osoby po nazwisku i imieniu, a po nich firmy bez nazwiska po nazwie.
-     * Firmy są na końcu także przy {@code desc} - stąd jawne {@code nullsLast}.
+     * Alfabetycznie ({@code sort=lastName}): firmy (po nazwie) i osoby (po nazwisku i imieniu) na jednej liście,
+     * patrz {@code Designer.sortName}. Klucz nigdy nie jest pusty, więc kolejność nie zależy od pozycji {@code null}.
      */
-    public static final Sort NAME_SORT = Sort.by(
-            Sort.Order.by("lastName").nullsLast(),
-            Sort.Order.by("firstNameWithLastName").nullsLast(),
-            Sort.Order.by("companyName").nullsLast());
+    public static final Sort NAME_SORT = Sort.by("sortName");
 
     /** Rozwinięcia pól dla {@link PageRequests#parseSort}. */
     public static final Map<String, Sort> SORT_ALIASES = Map.of("lastName", NAME_SORT);
@@ -147,12 +145,14 @@ public class DesignerService {
     /** Filtry łączone AND; puste parametry są pomijane, a bez żadnego filtra zwracani są wszyscy. */
     @PreAuthorize("hasAuthority('DESIGNER_READ')")
     public List<DesignerResponseDTO> filter(
-            String firstName, String lastName, String email, String phoneNumber, Sort sort) {
-        String phone = trimToNull(phoneNumber);
+            String firstName, String lastName, String companyName, String email, String phoneNumber,
+            Sort sort) {
+        String phone = Texts.stripToNull(phoneNumber);
         return toResponses(designerRepository.filter(
-                trimToNull(firstName),
-                trimToNull(lastName),
-                trimToNull(email),
+                Texts.stripToNull(firstName),
+                Texts.stripToNull(lastName),
+                Texts.stripToNull(companyName),
+                Texts.stripToNull(email),
                 phone == null ? null : normalizePhoneFragment(phone),
                 sort));
     }
@@ -190,18 +190,10 @@ public class DesignerService {
     }
 
     private static String requireText(String value, String name) {
-        String trimmed = trimToNull(value);
+        String trimmed = Texts.stripToNull(value);
         if (trimmed == null) {
             throw new InvalidRequestException(name + " must not be blank");
         }
         return trimmed;
-    }
-
-    private static String trimToNull(String value) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
     }
 }
