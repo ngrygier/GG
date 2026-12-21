@@ -1,9 +1,9 @@
 package pl.gg.crm.mapper;
 
 import org.springframework.stereotype.Component;
+import pl.gg.crm.dto.task.TaskDetailsRequest;
 import pl.gg.crm.dto.task.TaskEmployeeDTO;
 import pl.gg.crm.dto.task.TaskProjectDTO;
-import pl.gg.crm.dto.task.TaskRequestDTO;
 import pl.gg.crm.dto.task.TaskResponseDTO;
 import pl.gg.crm.entity.Employee;
 import pl.gg.crm.entity.Project;
@@ -30,7 +30,7 @@ public class TaskMapper {
             .thenComparing(Employee::getId, Comparator.nullsLast(Comparator.<Integer>naturalOrder()));
 
     /** Pola tekstowe i termin z żądania (bez pracowników, projektu i statusu). */
-    public void applyDetails(Task task, TaskRequestDTO request) {
+    public void applyDetails(Task task, TaskDetailsRequest request) {
         task.setName(request.name().trim());
         task.setDescription(request.description().trim());
         task.setDeadline(toDatabasePrecision(request.deadline()));

@@ -25,6 +25,7 @@ public enum EmployeeRole {
             Permission.PROJECT_CREATE,
             Permission.PROJECT_UPDATE,
             Permission.TASK_READ,
+            Permission.TASK_CREATE_OWN,
             Permission.TASK_COMPLETE,
             // zadania ze wszystkimi przypisanymi oprócz właściciela; te z właścicielem ukrywa TaskService
             Permission.TASK_VIEW_ALL,

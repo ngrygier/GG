@@ -23,10 +23,12 @@ public enum Permission {
     PROJECT_UPDATE,
 
     // TASK_READ - własne zadania; TASK_VIEW_ALL - wszystkie zadania; TASK_UPDATE - pełna edycja dowolnego zadania;
-    // TASK_COMPLETE - oznaczenie własnego zadania jako zakończonego
+    // TASK_COMPLETE - oznaczenie własnego zadania jako zakończonego;
+    // TASK_CREATE_OWN - dodanie zadania w "Moich zadaniach", przypisanego automatycznie do siebie
     TASK_READ,
     TASK_VIEW_ALL,
     TASK_CREATE,
+    TASK_CREATE_OWN,
     TASK_UPDATE,
     TASK_COMPLETE,
     TASK_DELETE,
