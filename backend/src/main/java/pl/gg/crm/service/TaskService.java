@@ -18,8 +18,10 @@ import pl.gg.crm.dto.task.TaskSummaryResponseDTO;
 import pl.gg.crm.entity.Employee;
 import pl.gg.crm.entity.Project;
 import pl.gg.crm.entity.Task;
+import pl.gg.crm.enums.EmployeeRole;
 import pl.gg.crm.enums.TaskStatus;
 import pl.gg.crm.exception.BusinessRuleViolationException;
+import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.mapper.TaskMapper;
 import pl.gg.crm.repository.EmployeeRepository;
@@ -39,14 +41,21 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 /**
- * Zakładka "Zadania". Dwa rodzaje dostępu:
+ * Zakładka "Zadania". Rodzaje dostępu:
  * <ul>
- *     <li>właściciel ({@code TASK_VIEW_ALL}, {@code TASK_CREATE}, {@code TASK_UPDATE}, {@code TASK_DELETE}) -
- *         wszystkie zadania, pełne zarządzanie,</li>
- *     <li>pracownik ({@code TASK_READ}, {@code TASK_COMPLETE}) - wyłącznie zadania, wśród których przypisanych
- *         jest on sam. Pracownika ustala serwer z tokenu, więc nie da się podać cudzego; cudze zadanie daje 404,
- *         jakby nie istniało.</li>
+ *     <li>zarządzanie ({@code TASK_VIEW_ALL}, {@code TASK_CREATE}, {@code TASK_UPDATE}, {@code TASK_DELETE}) -
+ *         właściciel i pracownik biurowy. Właściciel widzi i zarządza wszystkimi zadaniami. Pozostali (pracownik
+ *         biurowy) nie mogą przypisać zadania właścicielowi (400), a zadania, wśród których przypisanych jest
+ *         właściciel, są przed nimi całkowicie ukryte: nie ma ich na liście ani w podsumowaniu, a odczyt, edycja,
+ *         zmiana statusu i usunięcie dają 404, jakby nie istniały. Pozostałe zadania, także utworzone przez
+ *         właściciela, mogą zarządzać w pełni,</li>
+ *     <li>własne zadania ({@code TASK_READ}, {@code TASK_COMPLETE}) - każdy pracownik, wyłącznie zadania, wśród
+ *         których przypisanych jest on sam. Pracownika ustala serwer z tokenu, więc nie da się podać cudzego;
+ *         cudze zadanie daje 404, jakby nie istniało.</li>
  * </ul>
+ *
+ * <p>"Właściciel" to pracownik ze stanowiskiem {@link EmployeeRole#OWNER} ({@code Employee.position}) - zarówno
+ * zalogowany, jak i przypisany do zadania.
  *
  * <p>Zadanie może mieć wielu przypisanych, ale status jest wspólny: gdy jeden z nich je rozpocznie albo zakończy,
  * zmienia się dla wszystkich.
@@ -77,15 +86,17 @@ public class TaskService {
     private final CurrentEmployeeResolver currentEmployeeResolver;
 
     // ------------------------------------------------------------------------------------------------------------
-    // Właściciel
+    // Zarządzanie (właściciel i pracownik biurowy)
     // ------------------------------------------------------------------------------------------------------------
 
     /**
-     * Wszystkie zadania z opcjonalnymi filtrami łączonymi AND: {@code q} - fragment nazwy, {@code statuses} -
-     * dowolny z podanych statusów ({@code null} lub pusty = wszystkie), {@code employeeId} - pracownik wśród
-     * przypisanych (widok "wszystkie zadania pracownika"), {@code projectId} - projekt, {@code deadlineFrom} /
+     * Wszystkie widoczne zadania (dla pracownika biurowego bez zadań właściciela) z opcjonalnymi filtrami
+     * łączonymi AND: {@code q} - fragment nazwy, {@code statuses} - dowolny z podanych statusów ({@code null} lub
+     * pusty = wszystkie), {@code employeeId} - pracownik wśród przypisanych (widok "wszystkie zadania pracownika";
+     * dla pracownika biurowego i id właściciela zawsze pusty), {@code projectId} - projekt, {@code deadlineFrom} /
      * {@code deadlineTo} i {@code createdFrom} / {@code createdTo} - zakresy dat (całe dni w strefie Europe/Warsaw,
-     * obie granice włącznie). Gdy podano granicę terminu, zadania bez terminu są pomijane. Niepoprawny zakres dat daje {@link pl.gg.crm.exception.InvalidRequestException} (400).
+     * obie granice włącznie). Gdy podano granicę terminu, zadania bez terminu są pomijane. Niepoprawny zakres dat
+     * daje {@link pl.gg.crm.exception.InvalidRequestException} (400).
      */
     @PreAuthorize("hasAuthority('TASK_VIEW_ALL')")
     public PageResponse<TaskResponseDTO> filterTasks(String q, Collection<TaskStatus> statuses, Integer employeeId,
@@ -93,18 +104,21 @@ public class TaskService {
                                                      LocalDate deadlineFrom, LocalDate deadlineTo,
                                                      LocalDate createdFrom, LocalDate createdTo,
                                                      @NotNull Pageable pageable) {
-        Specification<Task> spec = filter(q, statuses, employeeId, projectId,
-                deadlineFrom, deadlineTo, createdFrom, createdTo);
+        Specification<Task> spec = visibleToCurrentEmployee(filter(q, statuses, employeeId, projectId,
+                deadlineFrom, deadlineTo, createdFrom, createdTo));
         return PageResponse.from(taskRepository.findAll(spec, pageable), taskMapper::toResponse);
     }
 
-    /** Liczba zadań dla tych samych filtrów co lista, ale bez statusu - podsumowanie pokazuje wszystkie statusy. */
+    /**
+     * Liczba zadań dla tych samych filtrów co lista, ale bez statusu - podsumowanie pokazuje wszystkie statusy.
+     * Ukryte zadania właściciela nie liczą się w żadnym liczniku.
+     */
     @PreAuthorize("hasAuthority('TASK_VIEW_ALL')")
     public TaskSummaryResponseDTO getSummary(String q, Integer employeeId, Integer projectId,
                                              LocalDate deadlineFrom, LocalDate deadlineTo,
                                              LocalDate createdFrom, LocalDate createdTo) {
-        Specification<Task> spec = filter(q, null, employeeId, projectId,
-                deadlineFrom, deadlineTo, createdFrom, createdTo);
+        Specification<Task> spec = visibleToCurrentEmployee(filter(q, null, employeeId, projectId,
+                deadlineFrom, deadlineTo, createdFrom, createdTo));
         long total = taskRepository.count(spec);
         long inProgress = taskRepository.count(spec.and(hasStatus(TaskStatus.IN_PROGRESS)));
         long done = taskRepository.count(spec.and(hasStatus(TaskStatus.DONE)));
@@ -113,14 +127,15 @@ public class TaskService {
 
     @PreAuthorize("hasAuthority('TASK_VIEW_ALL')")
     public TaskResponseDTO getById(Integer id) {
-        return taskMapper.toResponse(getWithDetails(id));
+        return taskMapper.toResponse(getVisible(id, currentIsOwner()));
     }
 
+    /** Nowe zadanie w statusie TO_DO. Tylko właściciel może przypisać właściciela (pozostali dostają 400). */
     @PreAuthorize("hasAuthority('TASK_CREATE')")
     @Transactional
     public TaskResponseDTO create(@NotNull @Valid TaskRequestDTO request) {
         Task task = new Task();
-        applyRequest(task, request);
+        applyRequest(task, request, currentIsOwner());
         task.setStatus(TaskStatus.TO_DO);
         task.setCreatedAt(now());
         return taskMapper.toResponse(taskRepository.save(task));
@@ -128,21 +143,22 @@ public class TaskService {
 
     /**
      * Pełna edycja: nazwa, opis, przypisani pracownicy (cały zbiór zastępowany nowym), projekt i termin.
-     * Status zostaje bez zmian.
+     * Status zostaje bez zmian. Tylko właściciel może przypisać właściciela (pozostali dostają 400).
      */
     @PreAuthorize("hasAuthority('TASK_UPDATE')")
     @Transactional
     public TaskResponseDTO update(Integer id, @NotNull @Valid TaskRequestDTO request) {
-        Task task = getWithDetails(id);
-        applyRequest(task, request);
+        boolean owner = currentIsOwner();
+        Task task = getVisible(id, owner);
+        applyRequest(task, request, owner);
         return taskMapper.toResponse(task);
     }
 
-    /** Zmiana statusu dowolnego zadania na dowolny (TO_DO / IN_PROGRESS / DONE), także wstecz. */
+    /** Zmiana statusu dowolnego widocznego zadania na dowolny (TO_DO / IN_PROGRESS / DONE), także wstecz. */
     @PreAuthorize("hasAuthority('TASK_UPDATE')")
     @Transactional
     public TaskResponseDTO updateStatus(Integer id, @NotNull @Valid TaskStatusRequestDTO request) {
-        Task task = getWithDetails(id);
+        Task task = getVisible(id, currentIsOwner());
         task.changeStatus(request.status(), now());
         return taskMapper.toResponse(task);
     }
@@ -153,6 +169,7 @@ public class TaskService {
     public void delete(Integer id) {
         Task task = taskRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(RESOURCE, id));
+        requireVisible(task, id, currentIsOwner());
         taskRepository.delete(task);
     }
 
@@ -210,15 +227,47 @@ public class TaskService {
 
     // ------------------------------------------------------------------------------------------------------------
 
-    private void applyRequest(Task task, TaskRequestDTO request) {
+    /**
+     * Przypisanych sprawdza przed zmianą czegokolwiek w zadaniu. {@code owner} - czy zalogowany jest właścicielem;
+     * jeśli nie, przypisanie właściciela daje {@link InvalidRequestException} (400).
+     */
+    private void applyRequest(Task task, TaskRequestDTO request, boolean owner) {
+        List<Employee> assignees = findEmployees(request.employeeIds());
+        if (!owner && assignees.stream().anyMatch(TaskService::isOwner)) {
+            throw new InvalidRequestException("Only the owner can assign a task to the owner");
+        }
         taskMapper.applyDetails(task, request);
-        task.replaceAssignees(findEmployees(request.employeeIds()));
+        task.replaceAssignees(assignees);
         task.setProject(request.projectId() == null ? null : findProject(request.projectId()));
     }
 
-    private Task getWithDetails(Integer id) {
-        return taskRepository.findWithDetailsById(id)
+    /** Zadanie z przypisanymi i projektem; ukryte przed zalogowanym daje ten sam 404 co nieistniejące. */
+    private Task getVisible(Integer id, boolean owner) {
+        Task task = taskRepository.findWithDetailsById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(RESOURCE, id));
+        requireVisible(task, id, owner);
+        return task;
+    }
+
+    /** Zadanie z właścicielem wśród przypisanych istnieje tylko dla właściciela; pozostali dostają 404. */
+    private static void requireVisible(Task task, Integer id, boolean owner) {
+        if (!owner && task.getAssignees().stream().anyMatch(TaskService::isOwner)) {
+            throw new ResourceNotFoundException(RESOURCE, id);
+        }
+    }
+
+    /** Lista i podsumowanie: pracownik niebędący właścicielem nie widzi zadań, do których przypisano właściciela. */
+    private Specification<Task> visibleToCurrentEmployee(Specification<Task> spec) {
+        return currentIsOwner() ? spec : spec.and(TaskSpecifications.noOwnerAssigned());
+    }
+
+    /** Czy zalogowany jest właścicielem. Fail-closed: pracownik bez stanowiska podlega ograniczeniom. */
+    private boolean currentIsOwner() {
+        return isOwner(currentEmployeeResolver.currentEmployee());
+    }
+
+    private static boolean isOwner(Employee employee) {
+        return employee.getPosition() == EmployeeRole.OWNER;
     }
 
     /** Zadanie zalogowanego pracownika; cudze daje ten sam 404 co nieistniejące. */

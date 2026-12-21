@@ -15,14 +15,21 @@ class EmployeeRoleTest {
     }
 
     @Test
-    void workersSeeAndCompleteOnlyOwnTasksAndReadAnnouncements() {
-        for (EmployeeRole role : new EmployeeRole[]{EmployeeRole.OFFICE_WORKER, EmployeeRole.PRODUCTION_WORKER}) {
-            assertThat(role.getPermissions())
-                    .as(role.name())
-                    .contains(Permission.TASK_READ, Permission.TASK_COMPLETE, Permission.ANNOUNCEMENT_READ)
-                    .doesNotContain(Permission.TASK_VIEW_ALL, Permission.TASK_CREATE, Permission.TASK_UPDATE,
-                            Permission.TASK_DELETE, Permission.ANNOUNCEMENT_CREATE, Permission.ANNOUNCEMENT_UPDATE,
-                            Permission.ANNOUNCEMENT_DELETE);
-        }
+    void officeWorkerManagesTasksButOnlyReadsAnnouncements() {
+        assertThat(EmployeeRole.OFFICE_WORKER.getPermissions())
+                .contains(Permission.TASK_READ, Permission.TASK_COMPLETE, Permission.TASK_VIEW_ALL,
+                        Permission.TASK_CREATE, Permission.TASK_UPDATE, Permission.TASK_DELETE,
+                        Permission.ANNOUNCEMENT_READ)
+                .doesNotContain(Permission.ANNOUNCEMENT_CREATE, Permission.ANNOUNCEMENT_UPDATE,
+                        Permission.ANNOUNCEMENT_DELETE);
+    }
+
+    @Test
+    void productionWorkerSeesAndCompletesOnlyOwnTasksAndReadsAnnouncements() {
+        assertThat(EmployeeRole.PRODUCTION_WORKER.getPermissions())
+                .contains(Permission.TASK_READ, Permission.TASK_COMPLETE, Permission.ANNOUNCEMENT_READ)
+                .doesNotContain(Permission.TASK_VIEW_ALL, Permission.TASK_CREATE, Permission.TASK_UPDATE,
+                        Permission.TASK_DELETE, Permission.ANNOUNCEMENT_CREATE, Permission.ANNOUNCEMENT_UPDATE,
+                        Permission.ANNOUNCEMENT_DELETE);
     }
 }

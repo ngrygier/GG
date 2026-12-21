@@ -1,6 +1,7 @@
 package pl.gg.crm.service;
 
 import jakarta.persistence.criteria.Path;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -19,6 +20,7 @@ import pl.gg.crm.dto.task.TaskSummaryResponseDTO;
 import pl.gg.crm.entity.Employee;
 import pl.gg.crm.entity.Project;
 import pl.gg.crm.entity.Task;
+import pl.gg.crm.enums.EmployeeRole;
 import pl.gg.crm.enums.TaskStatus;
 import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.InvalidRequestException;
@@ -44,6 +46,7 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -66,6 +69,16 @@ class TaskServiceTest {
 
     private TaskService service() {
         return new TaskService(taskRepository, employeeRepository, new TaskMapper(), currentEmployeeResolver);
+    }
+
+    /** Domyślnie zalogowany jest właściciel (bez ograniczeń); testy pracowników ustawiają własnego. */
+    @BeforeEach
+    void actAsOwner() {
+        lenient().when(currentEmployeeResolver.currentEmployee()).thenReturn(owner(1));
+    }
+
+    private void actAs(Employee employee) {
+        given(currentEmployeeResolver.currentEmployee()).willReturn(employee);
     }
 
     // --- tworzenie i edycja (właściciel) ---
@@ -642,6 +655,209 @@ class TaskServiceTest {
         verify(taskRepository, never()).findWithDetailsById(any());
     }
 
+    // --- pracownik biurowy: zarządzanie bez zadań właściciela ---
+
+    @Test
+    void officeWorkerCreatesTaskForOfficeAndProductionWorkersIncludingSelf() {
+        Employee me = officeWorker(5);
+        actAs(me);
+        given(employeeRepository.findAllById(Set.of(5, 6, 7)))
+                .willReturn(List.of(me, officeWorker(6), productionWorker(7)));
+        given(taskRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
+
+        TaskResponseDTO response = service().create(new TaskRequestDTO("Montaż", "Opis", Set.of(5, 6, 7), null, null));
+
+        assertThat(response.employees()).extracting(TaskEmployeeDTO::id).containsExactlyInAnyOrder(5, 6, 7);
+        assertThat(response.status()).isEqualTo(TO_DO);
+    }
+
+    @Test
+    void officeWorkerCannotAssignOwnerWhenCreating() {
+        actAs(officeWorker(5));
+        given(employeeRepository.findAllById(Set.of(1, 6))).willReturn(List.of(owner(1), productionWorker(6)));
+
+        assertThatThrownBy(() -> service().create(new TaskRequestDTO("A", "B", Set.of(1, 6), null, null)))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("Only the owner can assign a task to the owner");
+        verify(taskRepository, never()).save(any());
+    }
+
+    @Test
+    void officeWorkerCannotAssignOwnerWhenUpdatingAndTaskStaysUnchanged() {
+        actAs(officeWorker(5));
+        Task task = task(1, productionWorker(6), TO_DO);
+        given(taskRepository.findWithDetailsById(1)).willReturn(Optional.of(task));
+        given(employeeRepository.findAllById(Set.of(1))).willReturn(List.of(owner(1)));
+
+        assertThatThrownBy(() -> service().update(1, new TaskRequestDTO("Nowa", "Nowy", Set.of(1), null, null)))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("Only the owner can assign a task to the owner");
+        assertThat(task.getName()).isEqualTo("Zadanie 1");
+        assertThat(task.getAssignees()).extracting(Employee::getId).containsExactly(6);
+    }
+
+    @Test
+    void employeeWithoutPositionIsTreatedAsNonOwner() {
+        actAs(employee(5));
+        given(employeeRepository.findAllById(Set.of(1))).willReturn(List.of(owner(1)));
+
+        assertThatThrownBy(() -> service().create(new TaskRequestDTO("A", "B", Set.of(1), null, null)))
+                .isInstanceOf(InvalidRequestException.class);
+    }
+
+    @Test
+    void officeWorkerEditsChangesStatusAndDeletesTaskOfOtherEmployees() {
+        actAs(officeWorker(5));
+        // np. utworzone przez właściciela dla pracownika produkcji - właściciela nie ma wśród przypisanych
+        Task task = task(1, List.of(productionWorker(6), officeWorker(7)), TO_DO);
+        given(taskRepository.findWithDetailsById(1)).willReturn(Optional.of(task));
+        given(taskRepository.findById(1)).willReturn(Optional.of(task));
+        given(employeeRepository.findAllById(Set.of(6))).willReturn(List.of(productionWorker(6)));
+
+        assertThat(service().getById(1).id()).isEqualTo(1);
+        TaskResponseDTO updated = service().update(1, new TaskRequestDTO("Nowa", "Nowy", Set.of(6), null, null));
+        assertThat(updated.name()).isEqualTo("Nowa");
+        assertThat(updated.employees()).extracting(TaskEmployeeDTO::id).containsExactly(6);
+        assertThat(service().updateStatus(1, new TaskStatusRequestDTO(DONE)).status()).isEqualTo(DONE);
+        service().delete(1);
+
+        verify(taskRepository).delete(task);
+    }
+
+    @Test
+    void taskWithOwnerAmongAssigneesDoesNotExistForOfficeWorker() {
+        actAs(officeWorker(5));
+        // właściciel razem z pracownikiem biurowym, który mimo to go nie widzi
+        Task task = task(1, List.of(owner(1), officeWorker(5)), TO_DO);
+        given(taskRepository.findWithDetailsById(1)).willReturn(Optional.of(task));
+        given(taskRepository.findById(1)).willReturn(Optional.of(task));
+
+        assertThatThrownBy(() -> service().getById(1))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Task with id 1 not found");
+        assertThatThrownBy(() -> service().update(1, new TaskRequestDTO("Nowa", "Nowy", Set.of(5), null, null)))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Task with id 1 not found");
+        assertThatThrownBy(() -> service().updateStatus(1, new TaskStatusRequestDTO(DONE)))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Task with id 1 not found");
+        assertThatThrownBy(() -> service().delete(1))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Task with id 1 not found");
+
+        assertThat(task.getName()).isEqualTo("Zadanie 1");
+        assertThat(task.getStatus()).isEqualTo(TO_DO);
+        assertThat(task.getAssignees()).extracting(Employee::getId).containsExactlyInAnyOrder(1, 5);
+        verifyNoInteractions(employeeRepository);
+        verify(taskRepository, never()).delete(any(Task.class));
+    }
+
+    @Test
+    void taskAssignedOnlyToOwnerDoesNotExistForOfficeWorker() {
+        actAs(officeWorker(5));
+        given(taskRepository.findWithDetailsById(1)).willReturn(Optional.of(task(1, owner(1), TO_DO)));
+
+        assertThatThrownBy(() -> service().getById(1)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void ownerSeesEditsAndDeletesTaskAssignedToOwner() {
+        Task task = task(1, List.of(owner(1), officeWorker(5)), TO_DO);
+        given(taskRepository.findWithDetailsById(1)).willReturn(Optional.of(task));
+        given(taskRepository.findById(1)).willReturn(Optional.of(task));
+        given(employeeRepository.findAllById(Set.of(1))).willReturn(List.of(owner(1)));
+
+        assertThat(service().getById(1).employees()).extracting(TaskEmployeeDTO::id).containsExactly(1, 5);
+        assertThat(service().update(1, new TaskRequestDTO("Nowa", "Nowy", Set.of(1), null, null)).employees())
+                .extracting(TaskEmployeeDTO::id).containsExactly(1);
+        assertThat(service().updateStatus(1, new TaskStatusRequestDTO(IN_PROGRESS)).status()).isEqualTo(IN_PROGRESS);
+        service().delete(1);
+
+        verify(taskRepository).delete(task);
+    }
+
+    @Test
+    void ownerCanAssignOwner() {
+        given(employeeRepository.findAllById(Set.of(1, 6))).willReturn(List.of(owner(1), productionWorker(6)));
+        given(taskRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
+
+        TaskResponseDTO response = service().create(new TaskRequestDTO("A", "B", Set.of(1, 6), null, null));
+
+        assertThat(response.employees()).extracting(TaskEmployeeDTO::id).containsExactly(1, 6);
+    }
+
+    @Test
+    void ownerListHasNoOwnerCondition() {
+        given(taskRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
+
+        service().filterTasks(null, null, null, null, null, null, null, null, Pageable.ofSize(10));
+
+        CriteriaMocks<Task> criteria = applyCapturedSpecification();
+        verify(criteria.query, never()).subquery(any(Class.class));
+        verify(criteria.cb, never()).not(any());
+    }
+
+    @Test
+    void officeWorkerListHidesTasksWithOwnerAmongAssignees() {
+        actAs(officeWorker(5));
+        given(taskRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
+
+        service().filterTasks("blat", Set.of(TO_DO), null, null, null, null, null, null, Pageable.ofSize(10));
+
+        CriteriaMocks<Task> criteria = applyCapturedSpecification();
+        verifyNoOwnerAssigned(criteria);
+        verify(criteria.cb).like(criteria.lower("name"), "%blat%", '\\');
+        verify(criteria.path("status")).in(List.of(TO_DO));
+    }
+
+    @Test
+    void officeWorkerFilteringByOwnerGetsBothConditionsSoNothingMatches() {
+        actAs(officeWorker(5));
+        given(taskRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
+
+        PageResponse<TaskResponseDTO> page = service().filterTasks(null, null, 1, null, null, null, null, null,
+                Pageable.ofSize(10));
+
+        assertThat(page.content()).isEmpty();
+        CriteriaMocks<Task> criteria = applyCapturedSpecification();
+        // EXISTS (właściciel wśród przypisanych) AND NOT EXISTS (właściciel wśród przypisanych) - zawsze fałsz
+        verify(criteria.subquery, times(2)).correlate(criteria.root);
+        verify(criteria.cb).equal(criteria.path("assignees.id"), 1);
+        verify(criteria.cb).equal(criteria.path("assignees.position"), EmployeeRole.OWNER);
+        verify(criteria.cb, times(2)).exists(criteria.subquery);
+        verify(criteria.cb).not(criteria.exists);
+        verify(criteria.root, never()).join(anyString());
+    }
+
+    @Test
+    void officeWorkerSummaryDoesNotCountTasksWithOwnerInAnyCounter() {
+        actAs(officeWorker(5));
+        given(taskRepository.count(any(Specification.class))).willReturn(4L, 1L, 2L);
+
+        TaskSummaryResponseDTO summary = service().getSummary(null, null, null, null, null, null, null);
+
+        assertThat(summary).isEqualTo(new TaskSummaryResponseDTO(4, 1, 1, 2));
+        ArgumentCaptor<Specification<Task>> specs = ArgumentCaptor.forClass(Specification.class);
+        verify(taskRepository, times(3)).count(specs.capture());
+        for (Specification<Task> spec : specs.getAllValues()) {
+            CriteriaMocks<Task> criteria = new CriteriaMocks<>();
+            criteria.apply(spec);
+            verifyNoOwnerAssigned(criteria);
+        }
+    }
+
+    @Test
+    void officeWorkerOwnTasksAreNotChangedByOwnerRule() {
+        actAs(officeWorker(5));
+        given(taskRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
+
+        service().filterMyTasks(null, null, null, null, null, null, null, Pageable.ofSize(10));
+
+        CriteriaMocks<Task> criteria = applyCapturedSpecification();
+        verifyAssignedTo(criteria, 5);
+        verify(criteria.cb, never()).not(any());
+    }
+
     /** Warunek "pracownik wśród przypisanych": skorelowane EXISTS po złączeniu z przypisanymi, nie JOIN w zapytaniu głównym. */
     private static void verifyAssignedTo(CriteriaMocks<Task> criteria, int employeeId) {
         verify(criteria.subquery).correlate(criteria.root);
@@ -649,6 +865,17 @@ class TaskServiceTest {
         verify(criteria.cb).equal(criteria.path("assignees.id"), employeeId);
         verify(criteria.cb).exists(criteria.subquery);
         // bez JOIN w zapytaniu głównym - zadanie z kilkoma przypisanymi nie dubluje wierszy ani licznika
+        verify(criteria.root, never()).join(anyString());
+        verify(criteria.root, never()).get("assignees");
+    }
+
+    /** Warunek "bez właściciela wśród przypisanych": skorelowane NOT EXISTS po złączeniu z przypisanymi. */
+    private static void verifyNoOwnerAssigned(CriteriaMocks<Task> criteria) {
+        verify(criteria.subquery).correlate(criteria.root);
+        verify(criteria.correlatedRoot).join("assignees");
+        verify(criteria.cb).equal(criteria.path("assignees.position"), EmployeeRole.OWNER);
+        verify(criteria.cb).exists(criteria.subquery);
+        verify(criteria.cb).not(criteria.exists);
         verify(criteria.root, never()).join(anyString());
         verify(criteria.root, never()).get("assignees");
     }
@@ -670,6 +897,24 @@ class TaskServiceTest {
         employee.setId(id);
         employee.setFirstName(firstName);
         employee.setLastName(lastName);
+        return employee;
+    }
+
+    static Employee owner(int id) {
+        return employee(id, EmployeeRole.OWNER);
+    }
+
+    static Employee officeWorker(int id) {
+        return employee(id, EmployeeRole.OFFICE_WORKER);
+    }
+
+    static Employee productionWorker(int id) {
+        return employee(id, EmployeeRole.PRODUCTION_WORKER);
+    }
+
+    private static Employee employee(int id, EmployeeRole position) {
+        Employee employee = employee(id);
+        employee.setPosition(position);
         return employee;
     }
 
