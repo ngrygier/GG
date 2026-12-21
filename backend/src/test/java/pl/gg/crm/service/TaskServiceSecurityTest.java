@@ -50,7 +50,7 @@ class TaskServiceSecurityTest {
     static class Config {
     }
 
-    private static final TaskRequestDTO REQUEST = new TaskRequestDTO("Pomiar", "Opis", 5, null, null);
+    private static final TaskRequestDTO REQUEST = new TaskRequestDTO("Pomiar", "Opis", Set.of(5), null, null);
 
     @Autowired
     private TaskService taskService;

@@ -5,13 +5,15 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.ColumnDefault;
-import org.hibernate.annotations.OnDelete;
-import org.hibernate.annotations.OnDeleteAction;
 import pl.gg.crm.enums.TaskStatus;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.Objects;
+import java.util.Set;
 
 @Getter
 @Setter
@@ -30,12 +32,17 @@ public class Task {
     private Project project;
 
     /**
-     * Nullable tylko po usunięciu pracownika (SET NULL, migracja V3). API wymaga pracownika przy tworzeniu i edycji.
+     * Przypisani pracownicy (tabela {@code task_assignees}, migracja V14). API wymaga co najmniej jednego przy
+     * tworzeniu i edycji, ale zbiór może zostać pusty, gdy wszystkich przypisanych usunięto (ON DELETE CASCADE).
+     * Listy zadań doładowują przypisanych paczkami ({@code @BatchSize}) zamiast fetch joina, żeby paginacja
+     * zostawała w bazie.
      */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @OnDelete(action = OnDeleteAction.SET_NULL)
-    @JoinColumn(name = "assigned_to")
-    private Employee assignedTo;
+    @ManyToMany
+    @JoinTable(name = "task_assignees",
+            joinColumns = @JoinColumn(name = "task_id"),
+            inverseJoinColumns = @JoinColumn(name = "employee_id"))
+    @BatchSize(size = 50)
+    private Set<Employee> assignees = new HashSet<>();
 
     @Size(max = 255)
     @NotNull
@@ -64,6 +71,13 @@ public class Task {
     @ColumnDefault("CURRENT_TIMESTAMP")
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
+
+    /** Zastępuje cały zbiór przypisanych (edycja nie dopisuje do dotychczasowych, tylko ustawia nowy stan). */
+    public void replaceAssignees(Collection<Employee> employees) {
+        Objects.requireNonNull(employees, "employees");
+        assignees.clear();
+        assignees.addAll(employees);
+    }
 
     /**
      * Zmienia status razem z {@code completedAt}: ustawiane przy przejściu do DONE, czyszczone przy wyjściu z DONE.

@@ -5,13 +5,17 @@ import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
 import org.junit.jupiter.api.AfterAll;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
 import pl.gg.crm.enums.TaskStatus;
 
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static org.assertj.core.api.Assertions.as;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class TaskRequestValidationTest {
@@ -26,27 +30,45 @@ class TaskRequestValidationTest {
 
     @Test
     void taskWithoutProjectAndDeadlineIsValid() {
-        assertThat(paths(new TaskRequestDTO("Pomiar", "Opis", 5, null, null))).isEmpty();
+        assertThat(paths(new TaskRequestDTO("Pomiar", "Opis", Set.of(5), null, null))).isEmpty();
     }
 
     @Test
-    void nameDescriptionAndEmployeeAreRequired() {
+    void nameDescriptionAndEmployeesAreRequired() {
         assertThat(paths(new TaskRequestDTO(" ", "", null, 3, null)))
-                .containsExactlyInAnyOrder("name", "description", "employeeId");
+                .containsExactlyInAnyOrder("name", "description", "employeeIds");
+    }
+
+    @Test
+    void atLeastOneEmployeeIsRequired() {
+        assertThat(paths(new TaskRequestDTO("A", "B", Set.of(), null, null))).containsExactly("employeeIds");
+    }
+
+    @Test
+    void severalEmployeesAreValid() {
+        assertThat(paths(new TaskRequestDTO("A", "B", Set.of(5, 6, 7), null, null))).isEmpty();
+    }
+
+    @Test
+    void employeeIdsMustNotContainNull() {
+        Set<Integer> ids = new HashSet<>(Arrays.asList(5, null));
+
+        assertThat(paths(new TaskRequestDTO("A", "B", ids, null, null)))
+                .singleElement(as(InstanceOfAssertFactories.STRING)).startsWith("employeeIds");
     }
 
     @Test
     void lengthsAreLimited() {
-        assertThat(paths(new TaskRequestDTO("x".repeat(256), "x".repeat(TaskRequestDTO.MAX_DESCRIPTION_LENGTH + 1), 5,
+        assertThat(paths(new TaskRequestDTO("x".repeat(256), "x".repeat(TaskRequestDTO.MAX_DESCRIPTION_LENGTH + 1), Set.of(5),
                 null, null)))
                 .containsExactlyInAnyOrder("name", "description");
     }
 
     @Test
     void deadlineMustBeInSupportedRange() {
-        assertThat(paths(new TaskRequestDTO("A", "B", 5, null, Instant.parse("1899-12-31T23:59:59Z"))))
+        assertThat(paths(new TaskRequestDTO("A", "B", Set.of(5), null, Instant.parse("1899-12-31T23:59:59Z"))))
                 .containsExactly("deadlineSupported");
-        assertThat(paths(new TaskRequestDTO("A", "B", 5, null, Instant.parse("2026-12-20T15:00:00Z")))).isEmpty();
+        assertThat(paths(new TaskRequestDTO("A", "B", Set.of(5), null, Instant.parse("2026-12-20T15:00:00Z")))).isEmpty();
     }
 
     @Test

@@ -11,15 +11,25 @@ import pl.gg.crm.entity.Task;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
 
 /**
- * Mapowanie zadań na DTO i z powrotem. Pracownika i projekt ustawia serwis (musi je najpierw znaleźć);
- * do odpowiedzi serwis ładuje je razem z zadaniem, więc mapper nie wywołuje dodatkowych zapytań.
+ * Mapowanie zadań na DTO i z powrotem. Pracowników i projekt ustawia serwis (musi je najpierw znaleźć);
+ * do odpowiedzi serwis ładuje je razem z zadaniem (pojedyncze zadanie) albo paczkami dla całej strony
+ * ({@code @BatchSize} na {@link Task#getAssignees()}), więc mapper nie robi N+1.
  */
 @Component
 public class TaskMapper {
 
-    /** Pola tekstowe i termin z żądania (bez pracownika, projektu i statusu). */
+    /** Kolejność przypisanych w odpowiedzi: nazwisko, imię, id - stabilna niezależnie od kolejności w bazie. */
+    static final Comparator<Employee> EMPLOYEE_ORDER = Comparator
+            .comparing(Employee::getLastName, Comparator.nullsLast(Comparator.<String>naturalOrder()))
+            .thenComparing(Employee::getFirstName, Comparator.nullsLast(Comparator.<String>naturalOrder()))
+            .thenComparing(Employee::getId, Comparator.nullsLast(Comparator.<Integer>naturalOrder()));
+
+    /** Pola tekstowe i termin z żądania (bez pracowników, projektu i statusu). */
     public void applyDetails(Task task, TaskRequestDTO request) {
         task.setName(request.name().trim());
         task.setDescription(request.description().trim());
@@ -35,7 +45,7 @@ public class TaskMapper {
                 task.getCompletedAt(),
                 task.getDeadline(),
                 task.getCreatedAt(),
-                toEmployee(task.getAssignedTo()),
+                toEmployees(task.getAssignees()),
                 toProject(task.getProject()));
     }
 
@@ -44,9 +54,11 @@ public class TaskMapper {
         return value == null ? null : value.truncatedTo(ChronoUnit.MICROS);
     }
 
-    private static TaskEmployeeDTO toEmployee(Employee employee) {
-        return employee == null ? null
-                : new TaskEmployeeDTO(employee.getId(), employee.getFirstName(), employee.getLastName());
+    private static List<TaskEmployeeDTO> toEmployees(Collection<Employee> employees) {
+        return employees.stream()
+                .sorted(EMPLOYEE_ORDER)
+                .map(employee -> new TaskEmployeeDTO(employee.getId(), employee.getFirstName(), employee.getLastName()))
+                .toList();
     }
 
     private static TaskProjectDTO toProject(Project project) {

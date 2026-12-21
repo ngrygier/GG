@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 import pl.gg.crm.enums.TaskStatus;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -74,5 +76,39 @@ class TaskTest {
 
         assertThatThrownBy(() -> task.changeStatus(null, FIRST)).isInstanceOf(NullPointerException.class);
         assertThat(task.getStatus()).isEqualTo(TaskStatus.TO_DO);
+    }
+
+    @Test
+    void newTaskHasNoAssignees() {
+        assertThat(new Task().getAssignees()).isEmpty();
+    }
+
+    @Test
+    void replacingAssigneesSetsWholeNewSet() {
+        Employee first = employee(1);
+        Employee second = employee(2);
+        Employee third = employee(3);
+        Task task = new Task();
+        task.replaceAssignees(List.of(first, second));
+        Set<Employee> assignees = task.getAssignees();
+
+        task.replaceAssignees(List.of(second, third));
+
+        assertThat(task.getAssignees()).containsExactlyInAnyOrder(second, third);
+        // ta sama kolekcja - Hibernate śledzi zmiany w zarządzanym zbiorze zamiast podmieniać go w całości
+        assertThat(task.getAssignees()).isSameAs(assignees);
+    }
+
+    @Test
+    void assigneesAreRequired() {
+        Task task = new Task();
+
+        assertThatThrownBy(() -> task.replaceAssignees(null)).isInstanceOf(NullPointerException.class);
+    }
+
+    private static Employee employee(int id) {
+        Employee employee = new Employee();
+        employee.setId(id);
+        return employee;
     }
 }
