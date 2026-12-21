@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 import pl.gg.crm.common.pagination.PageResponse;
+import pl.gg.crm.dto.task.MyTaskRequestDTO;
 import pl.gg.crm.dto.task.TaskRequestDTO;
 import pl.gg.crm.dto.task.TaskResponseDTO;
 import pl.gg.crm.dto.task.TaskStatusRequestDTO;
@@ -53,6 +54,8 @@ import java.util.stream.Collectors;
  *         których przypisanych jest on sam. Pracownika ustala serwer z tokenu, więc nie da się podać cudzego;
  *         cudze zadanie daje 404, jakby nie istniało.</li>
  * </ul>
+ * Owner i pracownik biurowy ({@code TASK_CREATE_OWN}) mogą też dodać zadanie w "Moich zadaniach" - przypisane
+ * wyłącznie do siebie.
  *
  * <p>"Właściciel" to pracownik ze stanowiskiem {@link EmployeeRole#OWNER} ({@code Employee.position}) - zarówno
  * zalogowany, jak i przypisany do zadania.
@@ -198,6 +201,22 @@ public class TaskService {
     }
 
     /**
+     * Nowe zadanie w "Moich zadaniach": przypisanym jest wyłącznie zalogowany pracownik (z tokenu, nie z body),
+     * status TO_DO. Projekt jak przy {@link #create} - nieistniejący daje 404.
+     */
+    @PreAuthorize("hasAuthority('TASK_CREATE_OWN')")
+    @Transactional
+    public TaskResponseDTO createMyTask(@NotNull @Valid MyTaskRequestDTO request) {
+        Task task = new Task();
+        taskMapper.applyDetails(task, request);
+        task.replaceAssignees(List.of(currentEmployeeResolver.currentEmployee()));
+        task.setProject(findProjectOrNull(request.projectId()));
+        task.setStatus(TaskStatus.TO_DO);
+        task.setCreatedAt(now());
+        return taskMapper.toResponse(taskRepository.save(task));
+    }
+
+    /**
      * Rozpoczyna własne zadanie (TO_DO -> IN_PROGRESS) i nie zmienia innych pól. Ponowne wywołanie dla zadania
      * w trakcie niczego nie zmienia; zakończonego zadania nie da się w ten sposób cofnąć
      * ({@link BusinessRuleViolationException}, 409).
@@ -238,7 +257,7 @@ public class TaskService {
         }
         taskMapper.applyDetails(task, request);
         task.replaceAssignees(assignees);
-        task.setProject(request.projectId() == null ? null : findProject(request.projectId()));
+        task.setProject(findProjectOrNull(request.projectId()));
     }
 
     /** Zadanie z przypisanymi i projektem; ukryte przed zalogowanym daje ten sam 404 co nieistniejące. */
@@ -291,7 +310,11 @@ public class TaskService {
         return employees;
     }
 
-    private Project findProject(Integer id) {
+    /** Projekt jest opcjonalny: {@code null} daje {@code null}, nieistniejący - 404. */
+    private Project findProjectOrNull(Integer id) {
+        if (id == null) {
+            return null;
+        }
         return taskRepository.findProjectById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Project", id));
     }
