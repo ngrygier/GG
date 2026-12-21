@@ -9,6 +9,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -36,6 +37,7 @@ import static org.hamcrest.Matchers.endsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
@@ -374,6 +376,58 @@ class TaskControllerTest {
     void deleteReturns204() throws Exception {
         mvc.perform(delete("/api/tasks/1")).andExpect(status().isNoContent());
         verify(taskService).delete(1);
+    }
+
+    @Test
+    void assigningOwnerByNonOwnerReturns400() throws Exception {
+        given(taskService.create(any()))
+                .willThrow(new InvalidRequestException("Only the owner can assign a task to the owner"));
+        given(taskService.update(eq(1), any()))
+                .willThrow(new InvalidRequestException("Only the owner can assign a task to the owner"));
+
+        mvc.perform(post("/api/tasks").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Only the owner can assign a task to the owner"));
+        mvc.perform(put("/api/tasks/1").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Only the owner can assign a task to the owner"));
+    }
+
+    /** Zadanie z właścicielem wśród przypisanych - dla pracownika biurowego serwis zgłasza je jak nieistniejące. */
+    @Test
+    void taskHiddenFromOfficeWorkerReturns404OnEveryEndpoint() throws Exception {
+        ResourceNotFoundException hidden = new ResourceNotFoundException("Task", 2);
+        given(taskService.getById(2)).willThrow(hidden);
+        given(taskService.update(eq(2), any())).willThrow(hidden);
+        given(taskService.updateStatus(eq(2), any())).willThrow(hidden);
+        willThrow(hidden).given(taskService).delete(2);
+
+        mvc.perform(get("/api/tasks/2"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Task with id 2 not found"));
+        mvc.perform(put("/api/tasks/2").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isNotFound());
+        mvc.perform(patch("/api/tasks/2/status").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"DONE\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/tasks/2")).andExpect(status().isNotFound());
+    }
+
+    /** Odmowę z {@code @PreAuthorize} (pracownik produkcji) sprawdza {@code TaskServiceSecurityTest}; tu - że daje 403. */
+    @Test
+    void deniedTaskManagementReturns403() throws Exception {
+        AccessDeniedException denied = new AccessDeniedException("Access Denied");
+        given(filterTasks()).willThrow(denied);
+        given(taskService.create(any())).willThrow(denied);
+        given(taskService.update(eq(1), any())).willThrow(denied);
+        willThrow(denied).given(taskService).delete(1);
+
+        mvc.perform(get("/api/tasks")).andExpect(status().isForbidden());
+        mvc.perform(post("/api/tasks").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/tasks/1").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/tasks/1")).andExpect(status().isForbidden());
     }
 
     @Test
