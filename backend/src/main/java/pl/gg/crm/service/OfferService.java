@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.offer.OfferRequestDTO;
 import pl.gg.crm.dto.offer.OfferResponseDTO;
+import pl.gg.crm.dto.offer.OfferStatusRequestDTO;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.Employee;
 import pl.gg.crm.entity.Offer;
@@ -126,6 +127,14 @@ public class OfferService {
         apply(offer, dto);
 
         return toDTO(saveOrThrowDuplicate(offer));
+    }
+
+    /** Zmienia tylko status, reszta oferty zostaje bez zmian. */
+    public OfferResponseDTO updateOfferStatus(Integer id, OfferStatusRequestDTO dto) {
+        Offer offer = findOfferOrThrow(id);
+        offer.setStatus(dto.status().name());
+
+        return toDTO(offerRepository.save(offer));
     }
 
     /** Usuwa ofertę z bazy. Oferta powiązana z projektem nie zostanie usunięta. */
