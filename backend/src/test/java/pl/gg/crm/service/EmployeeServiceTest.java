@@ -93,11 +93,12 @@ class EmployeeServiceTest {
 
         EmployeeCreatedResponseDTO result = employeeService.createEmployee(new EmployeeCreateRequestDTO(
                 "  Ada ", " Lovelace  ", "ada@example.com", " +48 600-111-111 ",
-                LocalDate.of(2020, 1, 1), EmployeeRole.OFFICE_WORKER));
+                LocalDate.of(2020, 1, 1), LocalDate.of(2021, 12, 31), EmployeeRole.OFFICE_WORKER));
 
         assertThat(result.employee().firstName()).isEqualTo("Ada");
         assertThat(result.employee().lastName()).isEqualTo("Lovelace");
         assertThat(result.employee().phoneNumber()).isEqualTo("+48600111111");
+        assertThat(result.employee().contractExpireDate()).isEqualTo(LocalDate.of(2021, 12, 31));
     }
 
     @Test
@@ -306,11 +307,11 @@ class EmployeeServiceTest {
 
     private static EmployeeCreateRequestDTO createRequest() {
         return new EmployeeCreateRequestDTO("Ada", "Lovelace", "ada@example.com", "600111111",
-                LocalDate.of(2020, 1, 1), EmployeeRole.OFFICE_WORKER);
+                LocalDate.of(2020, 1, 1), null, EmployeeRole.OFFICE_WORKER);
     }
 
     private static EmployeeUpdateRequestDTO updateRequest(String firstName, EmployeeRole position) {
-        return new EmployeeUpdateRequestDTO(firstName, "Hopper", "222", LocalDate.of(2020, 2, 2), position);
+        return new EmployeeUpdateRequestDTO(firstName, "Hopper", "222", LocalDate.of(2020, 2, 2), null, position);
     }
 
     private static User user(Integer id) {
