@@ -15,6 +15,7 @@ import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.project.ProjectResponseDTO;
 import pl.gg.crm.dto.project.ProjectStatusRequestDTO;
 import pl.gg.crm.dto.project.ProjectUpdateRequestDTO;
+import pl.gg.crm.enums.ProjectStatus;
 import pl.gg.crm.exception.GlobalExceptionHandler;
 import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
@@ -39,14 +40,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ProjectControllerTest {
 
     private static final String VALID_UPDATE_BODY = """
-            {"clientId": 5, "projectName": "Nagrobek", "description": "granit", "status": "IN_PROGRESS",
+            {"clientId": 5, "projectName": "Nagrobek", "description": "granit", "status": "IN_PRODUCTION",
              "startDate": "2026-01-01", "endDate": "2026-02-01",
              "installationStreet": "Lipowa", "installationBuildingNumber": "2",
              "installationPostalCode": "00-002", "installationCity": "Kraków"}
             """;
 
     private static final String VALID_STATUS_BODY = """
-            {"status": "DONE", "endDate": "2026-03-01"}
+            {"status": "COMPLETED", "endDate": "2026-03-01"}
             """;
 
     @Autowired
@@ -76,14 +77,14 @@ class ProjectControllerTest {
     @WithMockUser(authorities = "PROJECT_READ")
     void passesFiltersAndPaginationParameters() throws Exception {
         Pageable pageable = PageRequest.of(2, 5, Sort.by(Sort.Direction.DESC, "projectName").and(Sort.by("id")));
-        when(projectService.filterProjects("kowalski blat", 5, "IN_PROGRESS", "krak",
+        when(projectService.filterProjects("kowalski blat", 5, ProjectStatus.IN_PRODUCTION, "krak",
                 LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30), pageable))
                 .thenReturn(new PageResponse<>(List.of(), 2, 5, 0, 0, false, true, false, true));
 
         mvc.perform(get("/api/projects")
                         .param("q", "kowalski blat")
                         .param("clientId", "5")
-                        .param("status", "IN_PROGRESS")
+                        .param("status", "IN_PRODUCTION")
                         .param("city", "krak")
                         .param("endDateFrom", "2026-01-01")
                         .param("endDateTo", "2026-06-30")
@@ -101,6 +102,14 @@ class ProjectControllerTest {
         mvc.perform(get("/api/projects").param("size", "500"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Size must be between 1 and 100"));
+        verifyNoInteractions(projectService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "PROJECT_READ")
+    void returns400ForUnknownStatusFilter() throws Exception {
+        mvc.perform(get("/api/projects").param("status", "WHATEVER"))
+                .andExpect(status().isBadRequest());
         verifyNoInteractions(projectService);
     }
 
@@ -151,6 +160,7 @@ class ProjectControllerTest {
                 .andExpect(jsonPath("$.id").value(3))
                 .andExpect(jsonPath("$.clientId").value(5))
                 .andExpect(jsonPath("$.projectName").value("Nagrobek"))
+                .andExpect(jsonPath("$.status").value("IN_PRODUCTION"))
                 .andExpect(jsonPath("$.endDate").value("2026-02-01"));
     }
 
@@ -231,12 +241,22 @@ class ProjectControllerTest {
 
     @Test
     @WithMockUser(authorities = "PROJECT_UPDATE")
-    void rejectsBlankStatus() throws Exception {
+    void rejectsMissingStatus() throws Exception {
         mvc.perform(patch("/api/projects/3/status")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\": \" \"}"))
+                        .content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.status").exists());
+        verifyNoInteractions(projectService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "PROJECT_UPDATE")
+    void rejectsUnknownStatus() throws Exception {
+        mvc.perform(patch("/api/projects/3/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"DONE\"}"))
+                .andExpect(status().isBadRequest());
         verifyNoInteractions(projectService);
     }
 
@@ -251,7 +271,7 @@ class ProjectControllerTest {
     }
 
     private static ProjectResponseDTO project(Integer id) {
-        return new ProjectResponseDTO(id, 5, null, "Nagrobek", "granit", "IN_PROGRESS",
+        return new ProjectResponseDTO(id, 5, null, "Nagrobek", "granit", ProjectStatus.IN_PRODUCTION,
                 LocalDate.of(2026, 1, 1), LocalDate.of(2026, 2, 1),
                 "Lipowa", "2", null, "00-002", "Kraków");
     }

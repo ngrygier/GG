@@ -12,6 +12,7 @@ import pl.gg.crm.dto.project.ProjectStatusRequestDTO;
 import pl.gg.crm.dto.project.ProjectUpdateRequestDTO;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.Project;
+import pl.gg.crm.enums.ProjectStatus;
 import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
@@ -45,7 +46,7 @@ public class ProjectService {
     @Transactional(readOnly = true)
     public PageResponse<ProjectResponseDTO> filterProjects(String q,
                                                            Integer clientId,
-                                                           String status,
+                                                           ProjectStatus status,
                                                            String city,
                                                            LocalDate endDateFrom,
                                                            LocalDate endDateTo,
@@ -61,7 +62,7 @@ public class ProjectService {
         if (clientId != null) {
             specs.add(ProjectSpecifications.hasClient(clientId));
         }
-        if (hasText(status)) {
+        if (status != null) {
             specs.add(ProjectSpecifications.hasStatus(status));
         }
         if (hasText(city)) {
@@ -102,7 +103,7 @@ public class ProjectService {
         project.setClient(client);
         project.setProjectName(dto.projectName().trim());
         project.setDescription(trimToNull(dto.description()));
-        project.setStatus(dto.status().trim());
+        project.setStatus(dto.status());
         project.setStartDate(dto.startDate());
         project.setEndDate(dto.endDate());
         project.setInstallationStreet(dto.installationStreet().trim());
@@ -120,7 +121,7 @@ public class ProjectService {
     public ProjectResponseDTO updateStatus(Integer id, ProjectStatusRequestDTO dto) {
         Project project = findProjectOrThrow(id);
 
-        project.setStatus(dto.status().trim());
+        project.setStatus(dto.status());
         if (dto.endDate() != null) {
             ensureValidDates(project.getStartDate(), dto.endDate());
             project.setEndDate(dto.endDate());

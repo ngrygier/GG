@@ -19,6 +19,7 @@ import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.project.ProjectResponseDTO;
 import pl.gg.crm.dto.project.ProjectStatusRequestDTO;
 import pl.gg.crm.dto.project.ProjectUpdateRequestDTO;
+import pl.gg.crm.enums.ProjectStatus;
 import pl.gg.crm.service.ProjectService;
 
 import java.time.LocalDate;
@@ -32,7 +33,7 @@ public class ProjectController {
 
     /**
      * Lista z opcjonalnymi filtrami łączonymi AND (WF15), np.
-     * {@code ?q=kowalski blat&clientId=5&status=IN_PROGRESS&city=krak&endDateFrom=2026-01-01&endDateTo=2026-06-30}.
+     * {@code ?q=kowalski blat&clientId=5&status=IN_PRODUCTION&city=krak&endDateFrom=2026-01-01&endDateTo=2026-06-30}.
      * {@code q} - wyszukiwanie po nazwie, opisie, adresie montażu i nazwie klienta, {@code city} - fragment,
      * daty {@code yyyy-MM-dd} włącznie.
      */
@@ -41,7 +42,7 @@ public class ProjectController {
     public PageResponse<ProjectResponseDTO> getProjects(
             @RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) Integer clientId,
-            @RequestParam(required = false) @Size(max = 30) String status,
+            @RequestParam(required = false) ProjectStatus status,
             @RequestParam(required = false) @Size(max = 100) String city,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDateFrom,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDateTo,
