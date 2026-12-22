@@ -9,14 +9,20 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import pl.gg.crm.common.pagination.PageResponse;
+import pl.gg.crm.dto.contract.ContractRequestDTO;
 import pl.gg.crm.dto.contract.ContractResponseDTO;
+import pl.gg.crm.dto.contract.ContractStatusRequestDTO;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.Contract;
 import pl.gg.crm.entity.Offer;
 import pl.gg.crm.entity.Project;
 import pl.gg.crm.enums.ContractStatus;
+import pl.gg.crm.exception.BusinessRuleViolationException;
+import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
+import pl.gg.crm.repository.ClientRepository;
 import pl.gg.crm.repository.ContractRepository;
+import pl.gg.crm.repository.ProjectRepository;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -25,6 +31,9 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -32,6 +41,12 @@ class ContractServiceTest {
 
     @Mock
     private ContractRepository contractRepository;
+
+    @Mock
+    private ClientRepository clientRepository;
+
+    @Mock
+    private ProjectRepository projectRepository;
 
     @InjectMocks
     private ContractService contractService;
@@ -72,12 +87,146 @@ class ContractServiceTest {
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
-    private static Contract draft() {
+    // ---------- Create, update ----------
+
+    @Test
+    void createsContractWithProjectOfTheSameClient() {
+        when(clientRepository.findById(5)).thenReturn(Optional.of(client(5)));
+        when(projectRepository.findById(8)).thenReturn(Optional.of(project(8, 5)));
+        when(contractRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ContractResponseDTO result = contractService.createContract(request(" UM/2 ", 8, null, ContractStatus.DRAFT));
+
+        assertThat(result).isEqualTo(new ContractResponseDTO(null, 5, null, 8, "UM/2", null,
+                new BigDecimal("2000.00"), ContractStatus.DRAFT));
+    }
+
+    @Test
+    void updateKeepsOfferAndAllowsTheSameNumberAndProject() {
+        Contract contract = draft();
+        Offer offer = new Offer();
+        offer.setId(3);
+        contract.setOffer(offer);
+        contract.setProject(project(8, 5));
+        when(contractRepository.findById(1)).thenReturn(Optional.of(contract));
+        when(clientRepository.findById(5)).thenReturn(Optional.of(client(5)));
+        when(projectRepository.findById(8)).thenReturn(Optional.of(project(8, 5)));
+        when(contractRepository.save(contract)).thenReturn(contract);
+
+        ContractResponseDTO result = contractService.updateContract(1,
+                request("UM/1", 8, LocalDate.of(2026, 12, 1), ContractStatus.SIGNED));
+
+        assertThat(result).isEqualTo(new ContractResponseDTO(1, 5, 3, 8, "UM/1", LocalDate.of(2026, 12, 1),
+                new BigDecimal("2000.00"), ContractStatus.SIGNED));
+        verify(contractRepository, never()).existsByContractNumber(any());
+        verify(contractRepository, never()).existsByProject_Id(any());
+    }
+
+    @Test
+    void rejectsDuplicateNumber() {
+        when(contractRepository.existsByContractNumber("UM/2")).thenReturn(true);
+
+        assertThatThrownBy(() -> contractService.createContract(request("UM/2", null, null, ContractStatus.DRAFT)))
+                .isInstanceOf(BusinessRuleViolationException.class);
+        verify(contractRepository, never()).save(any());
+    }
+
+    @Test
+    void rejectsMissingClient() {
+        when(clientRepository.findById(5)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> contractService.createContract(request("UM/2", null, null, ContractStatus.DRAFT)))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void rejectsProjectOfAnotherClientOrWithContract() {
+        when(clientRepository.findById(5)).thenReturn(Optional.of(client(5)));
+        when(projectRepository.findById(8)).thenReturn(Optional.of(project(8, 6)));
+        when(projectRepository.findById(9)).thenReturn(Optional.of(project(9, 5)));
+        when(contractRepository.existsByProject_Id(9)).thenReturn(true);
+
+        assertThatThrownBy(() -> contractService.createContract(request("UM/2", 8, null, ContractStatus.DRAFT)))
+                .isInstanceOf(InvalidRequestException.class);
+        assertThatThrownBy(() -> contractService.createContract(request("UM/2", 9, null, ContractStatus.DRAFT)))
+                .isInstanceOf(BusinessRuleViolationException.class);
+        verify(contractRepository, never()).save(any());
+    }
+
+    @Test
+    void signedDateMustMatchStatus() {
+        when(clientRepository.findById(5)).thenReturn(Optional.of(client(5)));
+
+        assertThatThrownBy(() -> contractService.createContract(request("UM/2", null, null, ContractStatus.SIGNED)))
+                .isInstanceOf(InvalidRequestException.class);
+        assertThatThrownBy(() -> contractService.createContract(
+                request("UM/2", null, LocalDate.of(2026, 12, 1), ContractStatus.SENT)))
+                .isInstanceOf(InvalidRequestException.class);
+        verify(contractRepository, never()).save(any());
+    }
+
+    // ---------- Status ----------
+
+    @Test
+    void signsContractKeepsDateAndClearsItWhenReverted() {
+        Contract contract = draft();
+        when(contractRepository.findById(1)).thenReturn(Optional.of(contract));
+        when(contractRepository.save(contract)).thenReturn(contract);
+        LocalDate signedDate = LocalDate.of(2026, 12, 1);
+
+        assertThatThrownBy(() -> changeStatus(ContractStatus.SIGNED, null)).isInstanceOf(InvalidRequestException.class);
+        assertThat(changeStatus(ContractStatus.SIGNED, signedDate).signedDate()).isEqualTo(signedDate);
+        assertThat(changeStatus(ContractStatus.SIGNED, null).signedDate()).isEqualTo(signedDate);
+
+        ContractResponseDTO reverted = changeStatus(ContractStatus.SENT, null);
+        assertThat(reverted.status()).isEqualTo(ContractStatus.SENT);
+        assertThat(reverted.signedDate()).isNull();
+    }
+
+    // ---------- Delete ----------
+
+    @Test
+    void deletesOnlyUnsignedContract() {
+        Contract contract = draft();
+        when(contractRepository.findById(1)).thenReturn(Optional.of(contract));
+
+        contract.setStatus(ContractStatus.SIGNED);
+        assertThatThrownBy(() -> contractService.deleteContract(1)).isInstanceOf(BusinessRuleViolationException.class);
+        verify(contractRepository, never()).delete(any());
+
+        contract.setStatus(ContractStatus.SENT);
+        contractService.deleteContract(1);
+        verify(contractRepository).delete(contract);
+    }
+
+    // ---------- Helpers ----------
+
+    private ContractResponseDTO changeStatus(ContractStatus status, LocalDate signedDate) {
+        return contractService.updateContractStatus(1, new ContractStatusRequestDTO(status, signedDate));
+    }
+
+    private static ContractRequestDTO request(String number, Integer projectId, LocalDate signedDate,
+                                              ContractStatus status) {
+        return new ContractRequestDTO(5, projectId, number, signedDate, new BigDecimal("2000.00"), status);
+    }
+
+    private static Client client(Integer id) {
         Client client = new Client();
-        client.setId(5);
+        client.setId(id);
+        return client;
+    }
+
+    private static Project project(Integer id, Integer clientId) {
+        Project project = new Project();
+        project.setId(id);
+        project.setClient(client(clientId));
+        return project;
+    }
+
+    private static Contract draft() {
         Contract contract = new Contract();
         contract.setId(1);
-        contract.setClient(client);
+        contract.setClient(client(5));
         contract.setContractNumber("UM/1");
         contract.setContractValue(new BigDecimal("1000.00"));
         contract.setStatus(ContractStatus.DRAFT);

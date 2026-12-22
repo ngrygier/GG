@@ -30,7 +30,9 @@ public enum EmployeeRole {
             Permission.OFFER_READ,
             Permission.OFFER_CREATE,
             Permission.OFFER_UPDATE,
-            Permission.CONTRACT_READ
+            Permission.CONTRACT_READ,
+            Permission.CONTRACT_CREATE,
+            Permission.CONTRACT_UPDATE
     )),
 
     PRODUCTION_WORKER(Set.of(
