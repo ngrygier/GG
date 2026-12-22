@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.offer.OfferRequestDTO;
 import pl.gg.crm.dto.offer.OfferResponseDTO;
+import pl.gg.crm.dto.offer.OfferStatusRequestDTO;
 import pl.gg.crm.enums.OfferStatus;
 import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.GlobalExceptionHandler;
@@ -34,6 +35,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -46,7 +48,7 @@ class OfferControllerTest {
 
     private static final String VALID_BODY = """
             {"clientId": 5, "offerNumber": "OF/1", "offerDate": "2026-11-01", "validUntil": "2026-12-01",
-             "totalAmount": 1000.00, "status": "NEW", "description": "granit"}
+             "totalAmount": 1000.00, "status": "DRAFT", "description": "granit"}
             """;
 
     @Autowired
@@ -216,7 +218,7 @@ class OfferControllerTest {
     void rejectsUnknownStatus() throws Exception {
         mvc.perform(post("/api/offers")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(VALID_BODY.replace("\"NEW\"", "\"WHATEVER\"")))
+                        .content(VALID_BODY.replace("\"DRAFT\"", "\"WHATEVER\"")))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(offerService);
     }
@@ -268,6 +270,42 @@ class OfferControllerTest {
         verifyNoInteractions(offerService);
     }
 
+    // ---------- Status ----------
+
+    @Test
+    @WithMockUser(authorities = "OFFER_UPDATE")
+    void updatesOfferStatus() throws Exception {
+        when(offerService.updateOfferStatus(1, new OfferStatusRequestDTO(OfferStatus.ACCEPTED))).thenReturn(offer(1));
+
+        mvc.perform(patch("/api/offers/1/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"ACCEPTED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1));
+    }
+
+    @Test
+    @WithMockUser(authorities = "OFFER_UPDATE")
+    void rejectsMissingOrUnknownStatus() throws Exception {
+        for (String body : List.of("{}", "{\"status\": \"NEW\"}")) {
+            mvc.perform(patch("/api/offers/1/status")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(offerService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "OFFER_READ")
+    void rejectsStatusUpdateWithoutOfferUpdate() throws Exception {
+        mvc.perform(patch("/api/offers/1/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"ACCEPTED\"}"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(offerService);
+    }
+
     // ---------- Delete ----------
 
     @Test
@@ -298,6 +336,6 @@ class OfferControllerTest {
 
     private static OfferResponseDTO offer(Integer id) {
         return new OfferResponseDTO(id, 5, 7, "OF/1", LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 1),
-                new BigDecimal("1000.00"), "NEW", "granit");
+                new BigDecimal("1000.00"), "DRAFT", "granit");
     }
 }

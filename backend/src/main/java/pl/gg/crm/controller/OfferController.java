@@ -10,6 +10,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -22,6 +23,7 @@ import pl.gg.crm.common.pagination.PageRequests;
 import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.offer.OfferRequestDTO;
 import pl.gg.crm.dto.offer.OfferResponseDTO;
+import pl.gg.crm.dto.offer.OfferStatusRequestDTO;
 import pl.gg.crm.enums.OfferStatus;
 import pl.gg.crm.service.OfferService;
 
@@ -85,6 +87,15 @@ public class OfferController {
     @PreAuthorize("hasAuthority('OFFER_UPDATE')")
     public OfferResponseDTO updateOffer(@PathVariable Integer id, @Valid @RequestBody OfferRequestDTO request) {
         return offerService.updateOffer(id, request);
+    }
+
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAuthority('OFFER_UPDATE')")
+    public OfferResponseDTO updateOfferStatus(
+            @PathVariable Integer id,
+            @Valid @RequestBody OfferStatusRequestDTO request
+    ) {
+        return offerService.updateOfferStatus(id, request);
     }
 
     // Nie ma jeszcze uprawnienia OFFER_DELETE, więc na razie usuwać może tylko właściciel
