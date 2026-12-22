@@ -8,4 +8,6 @@ public interface ContractRepository extends JpaRepository<Contract, Integer> {
     boolean existsByContractNumber(String contractNumber);
 
     boolean existsByProject_Id(Integer projectId);
+
+    boolean existsByOffer_Id(Integer offerId);
 }

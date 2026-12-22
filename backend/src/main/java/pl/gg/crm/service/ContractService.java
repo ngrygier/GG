@@ -6,24 +6,28 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.gg.crm.common.pagination.PageResponse;
+import pl.gg.crm.dto.contract.ContractFromOfferRequestDTO;
 import pl.gg.crm.dto.contract.ContractRequestDTO;
 import pl.gg.crm.dto.contract.ContractResponseDTO;
 import pl.gg.crm.dto.contract.ContractStatusRequestDTO;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.Contract;
+import pl.gg.crm.entity.Offer;
 import pl.gg.crm.entity.Project;
 import pl.gg.crm.enums.ContractStatus;
+import pl.gg.crm.enums.OfferStatus;
 import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.repository.ClientRepository;
 import pl.gg.crm.repository.ContractRepository;
+import pl.gg.crm.repository.OfferRepository;
 import pl.gg.crm.repository.ProjectRepository;
 
 import java.time.LocalDate;
 import java.util.Set;
 
-/** Moduł umów (WF27, WF28, WF29). */
+/** Moduł umów (WF27, WF28, WF29, WF31). */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -37,6 +41,7 @@ public class ContractService {
     private final ContractRepository contractRepository;
     private final ClientRepository clientRepository;
     private final ProjectRepository projectRepository;
+    private final OfferRepository offerRepository;
 
     public PageResponse<ContractResponseDTO> getContracts(Pageable pageable) {
         return PageResponse.from(contractRepository.findAll(pageable), ContractService::toDTO);
@@ -50,6 +55,27 @@ public class ContractService {
     public ContractResponseDTO createContract(ContractRequestDTO dto) {
         Contract contract = new Contract();
         apply(contract, dto);
+        return toDTO(contractRepository.save(contract));
+    }
+
+    /** Szkic umowy z klientem i kwotą zaakceptowanej oferty. Z jednej oferty powstaje najwyżej jedna umowa. */
+    @Transactional
+    public ContractResponseDTO createContractFromOffer(Integer offerId, ContractFromOfferRequestDTO dto) {
+        Offer offer = offerRepository.findById(offerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Offer", offerId));
+        if (!OfferStatus.ACCEPTED.name().equals(offer.getStatus())) {
+            throw new BusinessRuleViolationException("Contract can be created only from an accepted offer");
+        }
+        if (contractRepository.existsByOffer_Id(offerId)) {
+            throw new BusinessRuleViolationException("Offer already has a contract");
+        }
+
+        Contract contract = new Contract();
+        applyNumber(contract, dto.contractNumber());
+        contract.setClient(offer.getClient());
+        contract.setOffer(offer);
+        contract.setContractValue(offer.getTotalAmount());
+        contract.setStatus(ContractStatus.DRAFT);
         return toDTO(contractRepository.save(contract));
     }
 
@@ -87,13 +113,21 @@ public class ContractService {
                 .orElseThrow(() -> new ResourceNotFoundException("Contract", id));
     }
 
-    // Równoczesne zapisy tego samego numeru lub projektu zatrzyma unique w bazie (409)
-    private void apply(Contract contract, ContractRequestDTO dto) {
-        String contractNumber = dto.contractNumber().trim();
+    // Równoczesne zapisy tego samego numeru, projektu lub oferty zatrzyma unique w bazie (409)
+    private void applyNumber(Contract contract, String number) {
+        String contractNumber = number.trim();
         if (!contractNumber.equals(contract.getContractNumber())
                 && contractRepository.existsByContractNumber(contractNumber)) {
             throw new BusinessRuleViolationException("Contract with this number already exists");
         }
+        contract.setContractNumber(contractNumber);
+    }
+
+    private void apply(Contract contract, ContractRequestDTO dto) {
+        if (contract.getOffer() != null && !contract.getClient().getId().equals(dto.clientId())) {
+            throw new InvalidRequestException("Client of a contract created from an offer cannot be changed");
+        }
+        applyNumber(contract, dto.contractNumber());
 
         Client client = clientRepository.findById(dto.clientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Client", dto.clientId()));
@@ -102,7 +136,6 @@ public class ContractService {
 
         contract.setClient(client);
         contract.setProject(project);
-        contract.setContractNumber(contractNumber);
         contract.setContractValue(dto.contractValue());
     }
 

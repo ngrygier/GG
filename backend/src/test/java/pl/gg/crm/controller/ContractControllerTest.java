@@ -11,6 +11,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pl.gg.crm.common.pagination.PageResponse;
+import pl.gg.crm.dto.contract.ContractFromOfferRequestDTO;
 import pl.gg.crm.dto.contract.ContractRequestDTO;
 import pl.gg.crm.dto.contract.ContractResponseDTO;
 import pl.gg.crm.dto.contract.ContractStatusRequestDTO;
@@ -131,6 +132,27 @@ class ContractControllerTest {
 
     @Test
     @WithMockUser(authorities = "CONTRACT_CREATE")
+    void createsContractFromOffer() throws Exception {
+        when(contractService.createContractFromOffer(3, new ContractFromOfferRequestDTO("UM/1"))).thenReturn(contract());
+
+        mvc.perform(post("/api/contracts/from-offer/3").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"contractNumber\": \"UM/1\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "http://localhost/api/contracts/1"))
+                .andExpect(jsonPath("$.offerId").value(3));
+    }
+
+    @Test
+    @WithMockUser(authorities = "CONTRACT_CREATE")
+    void rejectsContractFromOfferWithoutNumber() throws Exception {
+        mvc.perform(post("/api/contracts/from-offer/3").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.contractNumber").exists());
+        verifyNoInteractions(contractService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "CONTRACT_CREATE")
     void rejectsInvalidBody() throws Exception {
         mvc.perform(post("/api/contracts").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"contractNumber\": \" \", \"contractValue\": 1.999}"))
@@ -182,6 +204,9 @@ class ContractControllerTest {
     @WithMockUser(authorities = "CONTRACT_READ")
     void rejectsChangesWithReadOnlyAccess() throws Exception {
         mvc.perform(post("/api/contracts").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/contracts/from-offer/3").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"contractNumber\": \"UM/1\"}"))
                 .andExpect(status().isForbidden());
         mvc.perform(put("/api/contracts/1").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
                 .andExpect(status().isForbidden());

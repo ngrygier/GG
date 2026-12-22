@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import pl.gg.crm.common.pagination.PageRequests;
 import pl.gg.crm.common.pagination.PageResponse;
+import pl.gg.crm.dto.contract.ContractFromOfferRequestDTO;
 import pl.gg.crm.dto.contract.ContractRequestDTO;
 import pl.gg.crm.dto.contract.ContractResponseDTO;
 import pl.gg.crm.dto.contract.ContractStatusRequestDTO;
@@ -51,12 +52,17 @@ public class ContractController {
     @PostMapping
     @PreAuthorize("hasAuthority('CONTRACT_CREATE')")
     public ResponseEntity<ContractResponseDTO> createContract(@Valid @RequestBody ContractRequestDTO request) {
-        ContractResponseDTO created = contractService.createContract(request);
-        URI location = ServletUriComponentsBuilder.fromCurrentRequestUri()
-                .path("/{id}")
-                .buildAndExpand(created.id())
-                .toUri();
-        return ResponseEntity.created(location).body(created);
+        return created(contractService.createContract(request));
+    }
+
+    /** Przycisk "Utwórz umowę" przy zaakceptowanej ofercie. */
+    @PostMapping("/from-offer/{offerId}")
+    @PreAuthorize("hasAuthority('CONTRACT_CREATE')")
+    public ResponseEntity<ContractResponseDTO> createContractFromOffer(
+            @PathVariable Integer offerId,
+            @Valid @RequestBody ContractFromOfferRequestDTO request
+    ) {
+        return created(contractService.createContractFromOffer(offerId, request));
     }
 
     @PutMapping("/{id}")
@@ -79,5 +85,13 @@ public class ContractController {
     public ResponseEntity<Void> deleteContract(@PathVariable Integer id) {
         contractService.deleteContract(id);
         return ResponseEntity.noContent().build();
+    }
+
+    private static ResponseEntity<ContractResponseDTO> created(ContractResponseDTO contract) {
+        URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/api/contracts/{id}")
+                .buildAndExpand(contract.id())
+                .toUri();
+        return ResponseEntity.created(location).body(contract);
     }
 }

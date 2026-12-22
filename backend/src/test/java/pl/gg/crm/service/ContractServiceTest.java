@@ -9,6 +9,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import pl.gg.crm.common.pagination.PageResponse;
+import pl.gg.crm.dto.contract.ContractFromOfferRequestDTO;
 import pl.gg.crm.dto.contract.ContractRequestDTO;
 import pl.gg.crm.dto.contract.ContractResponseDTO;
 import pl.gg.crm.dto.contract.ContractStatusRequestDTO;
@@ -22,6 +23,7 @@ import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.repository.ClientRepository;
 import pl.gg.crm.repository.ContractRepository;
+import pl.gg.crm.repository.OfferRepository;
 import pl.gg.crm.repository.ProjectRepository;
 
 import java.math.BigDecimal;
@@ -47,6 +49,9 @@ class ContractServiceTest {
 
     @Mock
     private ProjectRepository projectRepository;
+
+    @Mock
+    private OfferRepository offerRepository;
 
     @InjectMocks
     private ContractService contractService;
@@ -165,6 +170,56 @@ class ContractServiceTest {
         verify(contractRepository, never()).save(any());
     }
 
+    @Test
+    void rejectsChangingClientOfContractFromOffer() {
+        Contract contract = draft();
+        contract.setClient(client(6));
+        contract.setOffer(new Offer());
+        when(contractRepository.findById(1)).thenReturn(Optional.of(contract));
+
+        assertThatThrownBy(() -> contractService.updateContract(1, request("UM/1", null, null, ContractStatus.DRAFT)))
+                .isInstanceOf(InvalidRequestException.class);
+        verify(contractRepository, never()).save(any());
+    }
+
+    // ---------- From offer ----------
+
+    @Test
+    void createsDraftWithClientAndAmountFromAcceptedOffer() {
+        when(offerRepository.findById(3)).thenReturn(Optional.of(offer("ACCEPTED")));
+        when(contractRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ContractResponseDTO result = contractService.createContractFromOffer(3, new ContractFromOfferRequestDTO(" UM/2 "));
+
+        assertThat(result).isEqualTo(new ContractResponseDTO(null, 5, 3, null, "UM/2", null,
+                new BigDecimal("1500.00"), ContractStatus.DRAFT));
+    }
+
+    @Test
+    void rejectsOfferThatIsNotAcceptedOrDoesNotExist() {
+        when(offerRepository.findById(3)).thenReturn(Optional.of(offer("SENT")));
+        when(offerRepository.findById(99)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> contractService.createContractFromOffer(3, new ContractFromOfferRequestDTO("UM/2")))
+                .isInstanceOf(BusinessRuleViolationException.class);
+        assertThatThrownBy(() -> contractService.createContractFromOffer(99, new ContractFromOfferRequestDTO("UM/2")))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verify(contractRepository, never()).save(any());
+    }
+
+    @Test
+    void rejectsSecondContractFromTheSameOfferAndDuplicateNumber() {
+        when(offerRepository.findById(3)).thenReturn(Optional.of(offer("ACCEPTED")));
+        when(contractRepository.existsByOffer_Id(3)).thenReturn(true, false);
+        when(contractRepository.existsByContractNumber("UM/2")).thenReturn(true);
+
+        assertThatThrownBy(() -> contractService.createContractFromOffer(3, new ContractFromOfferRequestDTO("UM/2")))
+                .isInstanceOf(BusinessRuleViolationException.class).hasMessage("Offer already has a contract");
+        assertThatThrownBy(() -> contractService.createContractFromOffer(3, new ContractFromOfferRequestDTO("UM/2")))
+                .isInstanceOf(BusinessRuleViolationException.class).hasMessage("Contract with this number already exists");
+        verify(contractRepository, never()).save(any());
+    }
+
     // ---------- Status ----------
 
     @Test
@@ -208,6 +263,15 @@ class ContractServiceTest {
     private static ContractRequestDTO request(String number, Integer projectId, LocalDate signedDate,
                                               ContractStatus status) {
         return new ContractRequestDTO(5, projectId, number, signedDate, new BigDecimal("2000.00"), status);
+    }
+
+    private static Offer offer(String status) {
+        Offer offer = new Offer();
+        offer.setId(3);
+        offer.setClient(client(5));
+        offer.setTotalAmount(new BigDecimal("1500.00"));
+        offer.setStatus(status);
+        return offer;
     }
 
     private static Client client(Integer id) {

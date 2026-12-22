@@ -135,7 +135,7 @@ public class OfferService {
             offerRepository.delete(offer);
             offerRepository.flush();
         } catch (DataIntegrityViolationException e) {
-            throw new BusinessRuleViolationException("Offer is linked to a project and cannot be deleted");
+            throw new BusinessRuleViolationException("Offer is linked to a project or contract and cannot be deleted");
         }
     }
 
