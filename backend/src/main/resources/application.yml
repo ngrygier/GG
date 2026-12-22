@@ -17,6 +17,16 @@ spring:
       ddl-auto: validate
   flyway:
     baseline-on-migrate: true
+  # Offer attachments (PDF, photos); the default limit is 1 MB per file.
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+
+# Read the rest of a too large upload, so the client gets 413 instead of a dropped connection.
+server:
+  tomcat:
+    max-swallow-size: 50MB
 
 # --- CORS (pl.gg.crm.config.CorsProperties) ---
 # Comma-separated origins; '*' is not permitted. Defaults to the React/Vite dev server.
