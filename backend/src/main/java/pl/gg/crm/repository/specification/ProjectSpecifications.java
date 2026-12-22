@@ -5,6 +5,7 @@ import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.jpa.domain.Specification;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.Project;
+import pl.gg.crm.enums.ProjectStatus;
 
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -29,9 +30,9 @@ public final class ProjectSpecifications {
         return (root, query, cb) -> cb.equal(root.get("client").get("id"), clientId);
     }
 
-    /** Status bez rozróżniania wielkości liter - w bazie jest zwykłym tekstem. */
-    public static Specification<Project> hasStatus(String status) {
-        return (root, query, cb) -> cb.equal(cb.lower(root.get("status")), status.trim().toLowerCase(Locale.ROOT));
+    /** Projekty w danym statusie. */
+    public static Specification<Project> hasStatus(ProjectStatus status) {
+        return (root, query, cb) -> cb.equal(root.get("status"), status);
     }
 
     /** Fragment miasta montażu. */

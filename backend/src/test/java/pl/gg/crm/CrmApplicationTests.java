@@ -11,6 +11,9 @@ import pl.gg.crm.repository.ClientAddressRepository;
 import pl.gg.crm.repository.ClientRepository;
 import pl.gg.crm.repository.DesignerRepository;
 import pl.gg.crm.repository.EmployeeRepository;
+import pl.gg.crm.repository.OfferRepository;
+import pl.gg.crm.repository.ProjectMessageRepository;
+import pl.gg.crm.repository.ProjectRepository;
 import pl.gg.crm.repository.TaskRepository;
 import pl.gg.crm.repository.UserRepository;
 import pl.gg.crm.security.access.ResourceAccessService;
@@ -53,6 +56,15 @@ class CrmApplicationTests {
 
 	@MockitoBean
 	private AnnouncementRepository announcementRepository;
+
+	@MockitoBean
+	private OfferRepository offerRepository;
+
+	@MockitoBean
+	private ProjectRepository projectRepository;
+
+	@MockitoBean
+	private ProjectMessageRepository projectMessageRepository;
 
 	@Test
 	void contextLoads() {
