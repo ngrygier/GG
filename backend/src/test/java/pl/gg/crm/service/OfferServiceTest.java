@@ -304,7 +304,7 @@ class OfferServiceTest {
 
         assertThatThrownBy(() -> offerService.deleteOffer(1))
                 .isInstanceOf(BusinessRuleViolationException.class)
-                .hasMessage("Offer is linked to a project and cannot be deleted");
+                .hasMessage("Offer is linked to a project or contract and cannot be deleted");
     }
 
     // ---------- Helpers ----------
