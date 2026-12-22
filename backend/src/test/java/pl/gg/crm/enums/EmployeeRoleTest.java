@@ -25,4 +25,12 @@ class EmployeeRoleTest {
                             Permission.ANNOUNCEMENT_DELETE);
         }
     }
+
+    @Test
+    void officeWorkerEditsContractsButOnlyOwnerDeletesThem() {
+        assertThat(EmployeeRole.OWNER.getPermissions()).contains(Permission.CONTRACT_DELETE);
+        assertThat(EmployeeRole.OFFICE_WORKER.getPermissions())
+                .contains(Permission.CONTRACT_CREATE, Permission.CONTRACT_UPDATE)
+                .doesNotContain(Permission.CONTRACT_DELETE);
+    }
 }
