@@ -39,6 +39,8 @@ export interface EmployeeFormValues {
   email: string;
   phoneNumber: string;
   hireDate: string;
+  /** Pusta - umowa na czas nieokreślony (`null` w API). */
+  contractExpireDate: string;
   position: EmployeePosition | '';
 }
 
@@ -56,6 +58,7 @@ export const EMPTY_EMPLOYEE_FORM: EmployeeFormValues = {
   email: '',
   phoneNumber: '',
   hireDate: '',
+  contractExpireDate: '',
   position: '',
 };
 
@@ -66,6 +69,7 @@ export function toFormValues(employee: Employee): EmployeeFormValues {
     email: '',
     phoneNumber: employee.phoneNumber,
     hireDate: employee.hireDate,
+    contractExpireDate: employee.contractExpireDate ?? '',
     position: employee.position,
   };
 }
@@ -75,6 +79,21 @@ function validateDate(value: string): string | undefined {
     return REQUIRED_MESSAGE;
   }
   return ISO_DATE.test(value) ? undefined : 'Podaj poprawną datę.';
+}
+
+const CONTRACT_BEFORE_HIRE_MESSAGE =
+  'Data zakończenia umowy nie może być wcześniejsza niż data zatrudnienia.';
+
+/** Data końca umowy jest opcjonalna; jak w backendzie (`ContractDates`) nie może poprzedzać zatrudnienia. */
+function validateContractExpireDate(value: string, hireDate: string): string | undefined {
+  if (value === '') {
+    return undefined;
+  }
+  if (!ISO_DATE.test(value)) {
+    return 'Podaj poprawną datę.';
+  }
+  // Daty `yyyy-MM-dd` porównują się poprawnie jako tekst - bez konwersji stref czasowych.
+  return ISO_DATE.test(hireDate) && value < hireDate ? CONTRACT_BEFORE_HIRE_MESSAGE : undefined;
 }
 
 /** Zwraca wyłącznie pola z błędami. `withEmail` - formularz dodawania. */
@@ -88,6 +107,7 @@ export function validateEmployeeForm(
     email: withEmail ? validateEmail(values.email, EMPLOYEE_LIMITS.email) : undefined,
     phoneNumber: validatePhoneNumber(values.phoneNumber, EMPLOYEE_LIMITS.phoneNumber),
     hireDate: validateDate(values.hireDate),
+    contractExpireDate: validateContractExpireDate(values.contractExpireDate, values.hireDate),
     position: values.position === '' ? REQUIRED_MESSAGE : undefined,
   };
   return Object.fromEntries(Object.entries(errors).filter(([, message]) => message));
@@ -103,6 +123,7 @@ export function toUpdateRequest(values: EmployeeFormValues): EmployeeUpdateReque
     lastName: values.lastName.trim(),
     phoneNumber: values.phoneNumber.trim(),
     hireDate: values.hireDate,
+    contractExpireDate: values.contractExpireDate === '' ? null : values.contractExpireDate,
     position: values.position,
   };
 }
@@ -116,12 +137,17 @@ const FIELD_NAMES = Object.keys(EMPTY_EMPLOYEE_FORM) as EmployeeFieldName[];
 
 /** Odpowiedź 400 wskazuje pola, ale komunikaty ma po angielsku - pokazujemy własne. */
 function mapServerFieldErrors(fieldErrors: Readonly<Record<string, string>>): EmployeeFormErrors {
-  return Object.fromEntries(
+  const errors: EmployeeFormErrors = Object.fromEntries(
     FIELD_NAMES.filter((field) => field in fieldErrors).map((field) => [
       field,
       field === 'email' ? INVALID_EMAIL_MESSAGE : 'Nieprawidłowa wartość.',
     ]),
   );
+  // `@AssertTrue isContractExpireDateValid()` w DTO - błąd zgłaszany pod nazwą właściwości metody.
+  if ('contractExpireDateValid' in fieldErrors) {
+    errors.contractExpireDate = CONTRACT_BEFORE_HIRE_MESSAGE;
+  }
+  return errors;
 }
 
 /** Reguły biznesowe (409) z `UserService` i `EmployeeService`, rozpoznawane po `detail`. */
