@@ -11,5 +11,6 @@ public record EmployeeResponseDTO(
         String lastName,
         String phoneNumber,
         LocalDate hireDate,
-        EmployeeRole position
+        EmployeeRole position,
+        LocalDate contractExpireDate
 ) {}

@@ -83,6 +83,7 @@ class EmployeeControllerTest {
                 .andExpect(jsonPath("$.content[0].firstName").value("Ada"))
                 .andExpect(jsonPath("$.content[0].hireDate").value("2020-01-01"))
                 .andExpect(jsonPath("$.content[0].position").value("OFFICE_WORKER"))
+                .andExpect(jsonPath("$.content[0].contractExpireDate").value("2021-12-31"))
                 .andExpect(jsonPath("$.content[0].passwordHash").doesNotExist())
                 .andExpect(jsonPath("$.content[0].user").doesNotExist())
                 .andExpect(jsonPath("$.page").value(0))
@@ -219,7 +220,7 @@ class EmployeeControllerTest {
                 .andExpect(jsonPath("$.temporaryPassword").value("Tmp-Pass-1234"));
 
         verify(employeeService).createEmployee(new EmployeeCreateRequestDTO(
-                "Ada", "Lovelace", "ada@example.com", "600111111", LocalDate.of(2020, 1, 1), EmployeeRole.OFFICE_WORKER));
+                "Ada", "Lovelace", "ada@example.com", "600111111", LocalDate.of(2020, 1, 1), null, EmployeeRole.OFFICE_WORKER));
     }
 
     @Test
@@ -235,6 +236,21 @@ class EmployeeControllerTest {
                 .andExpect(jsonPath("$.errors.email").exists())
                 .andExpect(jsonPath("$.errors.firstName").exists())
                 .andExpect(jsonPath("$.errors.hireDate").exists());
+        verifyNoInteractions(employeeService);
+    }
+
+    @Test
+    @WithMockUser(authorities = {"EMPLOYEE_CREATE", "EMPLOYEE_UPDATE"})
+    void rejectsContractExpiringBeforeHireDate() throws Exception {
+        String createBody = VALID_CREATE_BODY.replace("\"hireDate\"", "\"contractExpireDate\": \"2019-12-31\", \"hireDate\"");
+        String updateBody = VALID_UPDATE_BODY.replace("\"hireDate\"", "\"contractExpireDate\": \"2020-02-01\", \"hireDate\"");
+
+        mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON).content(createBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.contractExpireDateValid").exists());
+        mvc.perform(put("/api/employees/5").contentType(MediaType.APPLICATION_JSON).content(updateBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.contractExpireDateValid").exists());
         verifyNoInteractions(employeeService);
     }
 
@@ -283,7 +299,7 @@ class EmployeeControllerTest {
                 .andExpect(jsonPath("$.id").value(11));
 
         verify(employeeService).updateEmployee(11, new EmployeeUpdateRequestDTO(
-                "Grace", "Hopper", "600222222", LocalDate.of(2020, 2, 2), EmployeeRole.PRODUCTION_WORKER));
+                "Grace", "Hopper", "600222222", LocalDate.of(2020, 2, 2), null, EmployeeRole.PRODUCTION_WORKER));
     }
 
     @Test
@@ -444,7 +460,7 @@ class EmployeeControllerTest {
 
     private static EmployeeResponseDTO employee(Integer id) {
         return new EmployeeResponseDTO(id, 7, "Ada", "Lovelace", "600111111",
-                LocalDate.of(2020, 1, 1), EmployeeRole.OFFICE_WORKER);
+                LocalDate.of(2020, 1, 1), EmployeeRole.OFFICE_WORKER, LocalDate.of(2021, 12, 31));
     }
 
     private static PageResponse<EmployeeResponseDTO> page(Pageable pageable, EmployeeResponseDTO... employees) {
