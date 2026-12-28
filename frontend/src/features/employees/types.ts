@@ -85,6 +85,7 @@ export interface EmployeePasswordReset {
 export interface EmployeeTaskSummary {
   total: number;
   todo: number;
+  inProgress: number;
   done: number;
 }
 

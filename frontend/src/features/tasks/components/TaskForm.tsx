@@ -1,16 +1,19 @@
 import { Button } from '@/components/ui/Button';
 import { TextAreaField, TextField } from '@/components/ui/FormField';
 import { TASK_LIMITS, validateTaskForm, type SubmitFailure, type TaskFormValues } from '../forms';
+import { getPersonName } from '../format';
 import { useEntityForm } from '../hooks/useEntityForm';
 import { useEmployeeOptions, useProjectOptions } from '../hooks/useSelectOptions';
+import type { PersonRef } from '../types';
 import styles from './Form.module.scss';
+import { MultiOptionsSelect } from './MultiOptionsSelect';
 import { OptionsSelect } from './OptionsSelect';
 
 interface TaskFormProps {
   initialValues: TaskFormValues;
   submitLabel: string;
-  /** Nazwy bieżącego pracownika i projektu - widoczne, zanim wczytają się listy. */
-  employeeLabel?: string;
+  /** Bieżący przypisani pracownicy i nazwa projektu - widoczne, zanim wczytają się listy. */
+  currentEmployees?: readonly PersonRef[];
   projectLabel?: string;
   onSubmit: (values: TaskFormValues) => Promise<SubmitFailure<TaskFormValues> | undefined>;
   onCancel: () => void;
@@ -20,18 +23,22 @@ interface TaskFormProps {
 export function TaskForm({
   initialValues,
   submitLabel,
-  employeeLabel,
+  currentEmployees,
   projectLabel,
   onSubmit,
   onCancel,
 }: TaskFormProps) {
   const employees = useEmployeeOptions();
   const projects = useProjectOptions();
-  const { formRef, formError, isSubmitting, handleSubmit, fieldProps } = useEntityForm({
-    initialValues,
-    validate: validateTaskForm,
-    onSubmit,
-  });
+  const employeeLabels = Object.fromEntries(
+    (currentEmployees ?? []).map((employee) => [String(employee.id), getPersonName(employee)]),
+  );
+  const { formRef, formError, isSubmitting, handleSubmit, fieldProps, listFieldProps } =
+    useEntityForm({
+      initialValues,
+      validate: validateTaskForm,
+      onSubmit,
+    });
 
   return (
     <form ref={formRef} className={styles.form} onSubmit={handleSubmit} noValidate>
@@ -58,14 +65,16 @@ export function TaskForm({
             {...fieldProps('description')}
           />
         </div>
-        <OptionsSelect
-          label="Pracownik"
-          required
-          emptyLabel="Wybierz pracownika…"
-          query={employees}
-          currentLabel={employeeLabel}
-          {...fieldProps('employeeId')}
-        />
+        <div className={styles.fullWidth}>
+          <MultiOptionsSelect
+            label="Pracownicy"
+            required
+            emptyLabel="Dodaj pracownika…"
+            query={employees}
+            currentLabels={employeeLabels}
+            {...listFieldProps('employeeIds')}
+          />
+        </div>
         <OptionsSelect
           label="Projekt"
           emptyLabel="Bez projektu"

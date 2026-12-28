@@ -13,21 +13,25 @@ function describeTask({ deadline, project }: EmployeeTask): string {
   return project ? `${project.name} · ${term}` : term;
 }
 
-/** Zadania przypisane do pracownika: liczby i najbliższe niezakończone. Wymaga `TASK_VIEW_ALL`. */
+/**
+ * Zadania, wśród których przypisanych jest pracownik (filtr `employeeId` backendu): liczby i najbliższe
+ * niezakończone. Wymaga `TASK_VIEW_ALL`.
+ */
 export function EmployeeTasksSection({ employeeId }: { employeeId: number }) {
   const { data, error, refetch } = useEmployeeTasks(employeeId);
 
   let content;
   if (data) {
     const { summary, openTasks } = data;
-    const hiddenCount = summary.todo - openTasks.length;
+    const hiddenCount = summary.todo + summary.inProgress - openTasks.length;
     content =
       summary.total === 0 ? (
         <p className={styles.summary}>Pracownik nie ma przypisanych zadań.</p>
       ) : (
         <>
           <p className={styles.summary}>
-            Do zrobienia: {summary.todo} · Zakończone: {summary.done}
+            Do zrobienia: {summary.todo} · W trakcie: {summary.inProgress} · Zakończone:{' '}
+            {summary.done}
           </p>
           {openTasks.length > 0 && (
             <ul className={styles.list}>
@@ -40,7 +44,7 @@ export function EmployeeTasksSection({ employeeId }: { employeeId: number }) {
             </ul>
           )}
           {hiddenCount > 0 && (
-            <p className={styles.more}>Pozostałe zadania do zrobienia: {hiddenCount}</p>
+            <p className={styles.more}>Pozostałe niezakończone zadania: {hiddenCount}</p>
           )}
         </>
       );

@@ -1,5 +1,7 @@
 /** Typy modułu "Zadania i ogłoszenia" - odpowiedniki DTO backendu (`dto.task`, `dto.announcement`). */
 
+import type { EmployeePosition } from '@/features/employees/types';
+
 /** `pl.gg.crm.enums.TaskStatus` */
 export type TaskStatus = 'TO_DO' | 'IN_PROGRESS' | 'DONE';
 
@@ -25,8 +27,11 @@ export interface Task {
   completedAt: string | null;
   deadline: string | null;
   createdAt: string;
-  /** `null`, gdy przypisany pracownik został usunięty. */
-  employee: PersonRef | null;
+  /**
+   * Przypisani pracownicy posortowani po nazwisku, imieniu i id. Pusta lista tylko wtedy, gdy wszyscy
+   * przypisani zostali usunięci.
+   */
+  employees: PersonRef[];
   /** `null`, gdy zadanie nie jest związane z projektem. */
   project: ProjectRef | null;
 }
@@ -35,7 +40,8 @@ export interface Task {
 export interface TaskRequest {
   name: string;
   description: string;
-  employeeId: number;
+  /** Co najmniej jeden; przy edycji zastępuje cały dotychczasowy zbiór przypisanych. */
+  employeeIds: number[];
   projectId: number | null;
   deadline: string | null;
 }
@@ -107,7 +113,9 @@ export interface AnnouncementListFilters extends AnnouncementPanelFilters {
 }
 
 /** Używane pola `EmployeeResponseDTO`. */
-export type EmployeeListItem = PersonRef;
+export interface EmployeeListItem extends PersonRef {
+  position: EmployeePosition;
+}
 
 /** Używane pola `ProjectResponseDTO`. */
 export interface ProjectListItem {

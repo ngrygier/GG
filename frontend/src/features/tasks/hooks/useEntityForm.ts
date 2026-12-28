@@ -20,8 +20,16 @@ function findIncompleteInputs<T>(form: HTMLFormElement): FormErrors<T> {
   ) as FormErrors<T>;
 }
 
-/** Stan formularza: wartości tekstowe, błędy pól, zapis i fokus na pierwszym błędnym polu. */
-export function useEntityForm<T extends Record<keyof T, string>>({
+type FieldValue = string | readonly string[];
+
+/** Pola z pojedynczą wartością tekstową. */
+type TextKey<T> = { [K in keyof T]: T[K] extends string ? K : never }[keyof T] & string;
+
+/** Pola z listą wartości (np. wielu wybranych pracowników). */
+type ListKey<T> = { [K in keyof T]: T[K] extends readonly string[] ? K : never }[keyof T] & string;
+
+/** Stan formularza: wartości pól, błędy pól, zapis i fokus na pierwszym błędnym polu. */
+export function useEntityForm<T extends Record<keyof T, FieldValue>>({
   initialValues,
   validate,
   onSubmit,
@@ -52,7 +60,7 @@ export function useEntityForm<T extends Record<keyof T, string>>({
     setFocusRequest((count) => count + 1);
   };
 
-  const setField = (field: keyof T, value: string) => {
+  const setField = <K extends keyof T>(field: K, value: T[K]) => {
     setValues((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
   };
@@ -83,13 +91,23 @@ export function useEntityForm<T extends Record<keyof T, string>>({
   };
 
   /** Wspólne właściwości pola formularza. */
-  const fieldProps = (field: keyof T & string) => ({
+  const fieldProps = (field: TextKey<T>) => ({
     name: field,
     value: values[field] as string,
     error: errors[field],
     disabled: isSubmitting,
-    onChange: (event: { target: { value: string } }) => setField(field, event.target.value),
+    onChange: (event: { target: { value: string } }) =>
+      setField(field, event.target.value as T[typeof field]),
   });
 
-  return { formRef, formError, isSubmitting, handleSubmit, fieldProps };
+  /** Właściwości pola z listą wartości. */
+  const listFieldProps = (field: ListKey<T>) => ({
+    name: field,
+    values: values[field] as readonly string[],
+    error: errors[field],
+    disabled: isSubmitting,
+    onChange: (next: readonly string[]) => setField(field, next as T[typeof field]),
+  });
+
+  return { formRef, formError, isSubmitting, handleSubmit, fieldProps, listFieldProps };
 }
