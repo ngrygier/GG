@@ -5,6 +5,7 @@ import type {
   AnnouncementListFilters,
   AnnouncementRequest,
   EmployeeListItem,
+  MyTaskRequest,
   ProjectListItem,
   Task,
   TaskListFilters,
@@ -87,6 +88,14 @@ export function fetchTask(scope: TaskScope, id: number, signal?: AbortSignal): P
 /** `POST /api/tasks` - nowe zadanie ma zawsze status `TO_DO`. Wymaga `TASK_CREATE`. */
 export function createTask(request: TaskRequest): Promise<Task> {
   return http.post<Task>(TASKS_PATH, request);
+}
+
+/**
+ * `POST /api/tasks/my` - nowe zadanie w "Moich zadaniach", status `TO_DO`. Przypisanego ustala serwer
+ * (zalogowany pracownik). Wymaga `TASK_CREATE_OWN`.
+ */
+export function createMyTask(request: MyTaskRequest): Promise<Task> {
+  return http.post<Task>(MY_TASKS_PATH, request);
 }
 
 /** `PUT /api/tasks/{id}` - wszystkie pola oprócz statusu. Wymaga `TASK_UPDATE`. */

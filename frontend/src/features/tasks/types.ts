@@ -46,6 +46,12 @@ export interface TaskRequest {
   deadline: string | null;
 }
 
+/**
+ * `MyTaskRequestDTO` - `POST /api/tasks/my`. Bez pracowników: przypisanym zostaje zawsze zalogowany pracownik
+ * (z tokenu).
+ */
+export type MyTaskRequest = Omit<TaskRequest, 'employeeIds'>;
+
 /** `TaskSummaryResponseDTO` */
 export interface TaskSummary {
   total: number;

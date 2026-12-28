@@ -50,22 +50,31 @@ function TaskInfo({ task }: { task: Task }) {
   );
 }
 
+interface TaskDetailsPageProps {
+  /**
+   * Szczegóły otwarte z "Moich zadań": zawsze `/api/tasks/my/{id}` i zmiana statusu tylko naprzód
+   * (`/start`, `/complete`). Backend nie ma tam edycji ani usuwania, więc tych akcji nie ma.
+   */
+  ownTasks?: boolean;
+}
+
 /** Szczegóły zadania z opisem i zmianą statusu; właściciel może je też edytować i usunąć. */
-export function TaskDetailsPage() {
+export function TaskDetailsPage({ ownTasks = false }: TaskDetailsPageProps) {
   const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
   const { session } = useAuth();
   const showToast = useToast();
-  const scope = useTaskScope();
+  const tabScope = useTaskScope();
+  const scope = ownTasks ? 'my' : tabScope;
   const taskId = parseId(id);
   const taskQuery = useTask(scope, taskId);
   const deleteTask = useDeleteTask();
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const backTo = getListBackTarget(location.state, paths.tasks);
-  const canEdit = hasPermission(session, Permissions.TASK_UPDATE);
-  const canDelete = hasPermission(session, Permissions.TASK_DELETE);
+  const backTo = getListBackTarget(location.state, ownTasks ? paths.myTasks : paths.tasks);
+  const canEdit = !ownTasks && hasPermission(session, Permissions.TASK_UPDATE);
+  const canDelete = !ownTasks && hasPermission(session, Permissions.TASK_DELETE);
   // Po odświeżeniu zadanie mogło zniknąć (404) - nie pokazujemy wtedy danych z cache.
   const isGone = isApiError(taskQuery.error) && taskQuery.error.isNotFound;
   const task = isGone ? undefined : taskQuery.data;

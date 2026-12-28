@@ -1,7 +1,7 @@
 import { isApiError } from '@/api/ApiError';
 import { getErrorDetail, getErrorMessage } from '@/api/errorMessages';
 import { toDateTimeInput, toInstant, validateDateTimeInput } from './dateTime';
-import type { Announcement, AnnouncementRequest, Task, TaskRequest } from './types';
+import type { Announcement, AnnouncementRequest, MyTaskRequest, Task, TaskRequest } from './types';
 
 /**
  * Modele formularzy zadania i ogłoszenia, walidacja i budowa żądań. Reguły i limity są takie jak w
@@ -75,6 +75,11 @@ export function validateTaskForm(values: TaskFormValues): FormErrors<TaskFormVal
   });
 }
 
+/** Własne zadanie (`MyTaskRequestDTO`) - bez pracowników, reszta reguł jak w {@link validateTaskForm}. */
+export function validateMyTaskForm(values: TaskFormValues): FormErrors<TaskFormValues> {
+  return onlyErrors<TaskFormValues>({ ...validateTaskForm(values), employeeIds: undefined });
+}
+
 /** @param publishedAt data publikacji edytowanego ogłoszenia; `null` dla nowego (publikacja teraz) */
 export function validateAnnouncementForm(
   values: AnnouncementFormValues,
@@ -124,6 +129,12 @@ export function toTaskRequest(
     projectId: values.projectId === '' ? null : Number(values.projectId),
     deadline: toInstant(values.deadline, originalDeadline),
   };
+}
+
+/** Żądanie `POST /api/tasks/my` - bez `employeeIds`, przypisanego ustala serwer. */
+export function toMyTaskRequest(values: TaskFormValues): MyTaskRequest {
+  const { employeeIds: _employeeIds, ...request } = toTaskRequest(values);
+  return request;
 }
 
 export function toAnnouncementRequest(

@@ -29,6 +29,9 @@ export const paths = {
   taskNew: '/tasks/new',
   taskDetails: '/tasks/:id',
   taskEdit: '/tasks/:id/edit',
+  myTasks: '/my-tasks',
+  myTaskNew: '/my-tasks/new',
+  myTaskDetails: '/my-tasks/:id',
   announcements: '/tasks/announcements',
   announcementNew: '/tasks/announcements/new',
   announcementEdit: '/tasks/announcements/:id/edit',
@@ -49,6 +52,10 @@ export function taskPath(id: number): string {
 
 export function taskEditPath(id: number): string {
   return `${taskPath(id)}/edit`;
+}
+
+export function myTaskPath(id: number): string {
+  return `${paths.myTasks}/${id}`;
 }
 
 export function announcementEditPath(id: number): string {

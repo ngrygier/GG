@@ -8,6 +8,7 @@ import {
 import { employeeKeys } from '@/features/employees/queryKeys';
 import {
   changeTaskStatus,
+  createMyTask,
   createTask,
   deleteTask,
   fetchTask,
@@ -66,6 +67,15 @@ export function useCreateTask() {
   return useMutation({
     mutationFn: createTask,
     onSuccess: (task) => storeTask(queryClient, 'all', task),
+  });
+}
+
+/** Nowe zadanie w "Moich zadaniach" (`POST /api/tasks/my`). */
+export function useCreateMyTask() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createMyTask,
+    onSuccess: (task) => storeTask(queryClient, 'my', task),
   });
 }
 
