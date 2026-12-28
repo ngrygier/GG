@@ -1,0 +1,12 @@
+@use '@/styles/abstracts' as *;
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  margin: $space-4 0 $space-2;
+}
+
+.search {
+  flex: 1 1 auto;
+}

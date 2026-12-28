@@ -17,6 +17,10 @@ import { EmployeeCreatePage } from '@/features/employees/pages/EmployeeCreatePag
 import { EmployeeEditPage } from '@/features/employees/pages/EmployeeEditPage';
 import { EmployeeProfilePage } from '@/features/employees/pages/EmployeeProfilePage';
 import { EmployeesListPage } from '@/features/employees/pages/EmployeesListPage';
+import { OfferCreatePage } from '@/features/offers/pages/OfferCreatePage';
+import { OfferDetailsPage } from '@/features/offers/pages/OfferDetailsPage';
+import { OfferEditPage } from '@/features/offers/pages/OfferEditPage';
+import { OffersListPage } from '@/features/offers/pages/OffersListPage';
 import { AnnouncementCreatePage } from '@/features/tasks/pages/AnnouncementCreatePage';
 import { AnnouncementEditPage } from '@/features/tasks/pages/AnnouncementEditPage';
 import { AnnouncementsListPage } from '@/features/tasks/pages/AnnouncementsListPage';
@@ -98,6 +102,34 @@ export const router = createBrowserRouter([
             element: (
               <RequirePermission permission={Permissions.DESIGNER_UPDATE}>
                 <DesignerEditPage />
+              </RequirePermission>
+            ),
+          },
+        ],
+      },
+      {
+        path: paths.offers,
+        element: (
+          <RequirePermission permission={Permissions.OFFER_READ}>
+            <Outlet />
+          </RequirePermission>
+        ),
+        children: [
+          { index: true, element: <OffersListPage /> },
+          {
+            path: paths.offerNew,
+            element: (
+              <RequirePermission permission={Permissions.OFFER_CREATE}>
+                <OfferCreatePage />
+              </RequirePermission>
+            ),
+          },
+          { path: paths.offerDetails, element: <OfferDetailsPage /> },
+          {
+            path: paths.offerEdit,
+            element: (
+              <RequirePermission permission={Permissions.OFFER_UPDATE}>
+                <OfferEditPage />
               </RequirePermission>
             ),
           },

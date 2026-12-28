@@ -16,6 +16,9 @@ export const paths = {
   designerDetails: '/designers/:id',
   designerEdit: '/designers/:id/edit',
   offers: '/offers',
+  offerNew: '/offers/new',
+  offerDetails: '/offers/:id',
+  offerEdit: '/offers/:id/edit',
   projects: '/projects',
   contracts: '/contracts',
   calendar: '/calendar',
@@ -59,6 +62,14 @@ export function designerPath(id: number): string {
 
 export function designerEditPath(id: number): string {
   return `${designerPath(id)}/edit`;
+}
+
+export function offerPath(id: number): string {
+  return `${paths.offers}/${id}`;
+}
+
+export function offerEditPath(id: number): string {
+  return `${offerPath(id)}/edit`;
 }
 
 export function employeePath(id: number): string {
