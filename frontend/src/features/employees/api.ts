@@ -118,7 +118,10 @@ export function deleteEmployee(id: number): Promise<void> {
   return http.delete<void>(`${EMPLOYEES_PATH}/${id}`);
 }
 
-/** `GET /api/tasks/summary?employeeId=` - liczba zadań pracownika. Wymaga `TASK_VIEW_ALL`. */
+/**
+ * `GET /api/tasks/summary?employeeId=` - liczba zadań, wśród których przypisanych jest pracownik.
+ * Wymaga `TASK_VIEW_ALL`.
+ */
 export function fetchEmployeeTaskSummary(
   employeeId: number,
   signal?: AbortSignal,
@@ -126,14 +129,17 @@ export function fetchEmployeeTaskSummary(
   return http.get<EmployeeTaskSummary>(`${TASKS_PATH}/summary`, { query: { employeeId }, signal });
 }
 
-/** `GET /api/tasks` - niezakończone zadania pracownika, najbliższe terminy pierwsze. Wymaga `TASK_VIEW_ALL`. */
+/**
+ * `GET /api/tasks?employeeId=` - niezakończone zadania, wśród których przypisanych jest pracownik (także razem
+ * z innymi osobami), najbliższe terminy pierwsze. Wymaga `TASK_VIEW_ALL`.
+ */
 export async function fetchEmployeeOpenTasks(
   employeeId: number,
   size: number,
   signal?: AbortSignal,
 ): Promise<EmployeeTask[]> {
   const page = await http.get<PageResponse<EmployeeTask>>(TASKS_PATH, {
-    query: { employeeId, completed: false, size },
+    query: { employeeId, status: ['TO_DO', 'IN_PROGRESS'], size },
     signal,
   });
   return page.content;

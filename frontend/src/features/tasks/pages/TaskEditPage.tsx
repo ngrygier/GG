@@ -6,7 +6,7 @@ import { useToast } from '@/components/ui/useToast';
 import { DetailState } from '../components/DetailState';
 import { TaskForm } from '../components/TaskForm';
 import { toSubmitFailure, toTaskFormValues, toTaskRequest, type TaskFormValues } from '../forms';
-import { getPersonName, parseId } from '../format';
+import { parseId } from '../format';
 import { useTask, useUpdateTask } from '../hooks/useTasks';
 import { getListBackTarget, isFromDetails, type ListNavigationState } from '../navigation';
 import type { Task } from '../types';
@@ -19,7 +19,7 @@ export function TaskEditPage() {
   const navigate = useNavigate();
   const showToast = useToast();
   const taskId = parseId(id);
-  // `TASK_UPDATE` ma tylko właściciel, więc zawsze zakres `all`.
+  // `TASK_UPDATE` mają tylko role z `TASK_VIEW_ALL` (właściciel, pracownik biurowy), więc zawsze zakres `all`.
   const taskQuery = useTask('all', taskId);
   const updateTask = useUpdateTask();
   const backTo = getListBackTarget(location.state, paths.tasks);
@@ -60,7 +60,7 @@ export function TaskEditPage() {
             key={task.id}
             initialValues={toTaskFormValues(task)}
             submitLabel="Zapisz zmiany"
-            employeeLabel={task.employee ? getPersonName(task.employee) : undefined}
+            currentEmployees={task.employees}
             projectLabel={task.project?.name}
             onSubmit={(values) => save(task, values)}
             onCancel={() => returnToDetails(task)}

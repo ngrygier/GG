@@ -20,8 +20,8 @@ export interface SubmitFailure<T> {
 export interface TaskFormValues {
   name: string;
   description: string;
-  /** Id z pola wyboru; pusty tekst = nie wybrano. */
-  employeeId: string;
+  /** Id wybranych pracowników w kolejności wyboru. */
+  employeeIds: readonly string[];
   projectId: string;
   /** Wartość pola `datetime-local`; pusty tekst = bez terminu. */
   deadline: string;
@@ -36,7 +36,7 @@ export interface AnnouncementFormValues {
 export const EMPTY_TASK_FORM: TaskFormValues = {
   name: '',
   description: '',
-  employeeId: '',
+  employeeIds: [],
   projectId: '',
   deadline: '',
 };
@@ -69,7 +69,8 @@ export function validateTaskForm(values: TaskFormValues): FormErrors<TaskFormVal
   return onlyErrors<TaskFormValues>({
     name: validateText(values.name, TASK_LIMITS.name),
     description: validateText(values.description, TASK_LIMITS.description),
-    employeeId: values.employeeId === '' ? 'Wybierz pracownika.' : undefined,
+    employeeIds:
+      values.employeeIds.length === 0 ? 'Wybierz co najmniej jednego pracownika.' : undefined,
     deadline: validateDateTimeInput(values.deadline),
   });
 }
@@ -98,7 +99,7 @@ export function toTaskFormValues(task: Task): TaskFormValues {
   return {
     name: task.name,
     description: task.description,
-    employeeId: task.employee ? String(task.employee.id) : '',
+    employeeIds: task.employees.map((employee) => String(employee.id)),
     projectId: task.project ? String(task.project.id) : '',
     deadline: toDateTimeInput(task.deadline),
   };
@@ -119,7 +120,7 @@ export function toTaskRequest(
   return {
     name: values.name.trim(),
     description: values.description.trim(),
-    employeeId: Number(values.employeeId),
+    employeeIds: values.employeeIds.map(Number),
     projectId: values.projectId === '' ? null : Number(values.projectId),
     deadline: toInstant(values.deadline, originalDeadline),
   };

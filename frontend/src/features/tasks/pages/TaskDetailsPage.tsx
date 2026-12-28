@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
-import { CalendarClock, CalendarPlus, CircleCheck, FolderOpen, Trash2, User } from 'lucide-react';
+import { CalendarClock, CalendarPlus, CircleCheck, FolderOpen, Trash2, Users } from 'lucide-react';
 import { isApiError } from '@/api/ApiError';
 import { paths, taskEditPath } from '@/app/paths';
 import { hasPermission, Permissions } from '@/auth/permissions';
@@ -17,7 +17,7 @@ import { DetailState } from '../components/DetailState';
 import { TaskStatusBadge } from '../components/TaskStatusBadge';
 import { TaskStatusControl } from '../components/TaskStatusControl';
 import { formatDateTime } from '../dateTime';
-import { getPersonName, parseId } from '../format';
+import { getPeopleNames, parseId } from '../format';
 import { useDeleteTask, useTask } from '../hooks/useTasks';
 import { useTaskScope } from '../hooks/useTaskScope';
 import { getListBackTarget, type ListNavigationState } from '../navigation';
@@ -28,9 +28,13 @@ function TaskInfo({ task }: { task: Task }) {
   return (
     <div className={styles.tiles}>
       <InfoTile
-        icon={User}
-        label="Pracownik"
-        value={task.employee ? getPersonName(task.employee) : 'Pracownik usunięty'}
+        icon={Users}
+        label={task.employees.length > 1 ? 'Pracownicy' : 'Pracownik'}
+        value={
+          task.employees.length > 0
+            ? getPeopleNames(task.employees)
+            : 'Brak przypisanych pracowników'
+        }
       />
       <InfoTile icon={FolderOpen} label="Projekt" value={task.project?.name ?? 'Bez projektu'} />
       <InfoTile

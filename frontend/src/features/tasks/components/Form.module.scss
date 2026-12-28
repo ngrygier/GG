@@ -49,6 +49,78 @@
   color: var(--color-danger);
 }
 
+.picker {
+  display: flex;
+  align-items: flex-start;
+  gap: $space-2;
+}
+
+.picker-field {
+  flex: 1;
+  min-width: 0;
+}
+
+// Wyrównanie z polem listy - pod etykietą pola (wysokość linii etykiety + odstęp).
+.picker-add {
+  flex-shrink: 0;
+  margin-top: calc(#{$font-size-xs} * 1.5 + #{$space-1});
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-2;
+  margin: $space-2 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-1;
+  max-width: 100%;
+  padding: $space-1 $space-1 $space-1 $space-3;
+  border-radius: $radius-full;
+  background-color: var(--color-surface-muted);
+  font-size: $font-size-sm;
+}
+
+.chip-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chip-remove {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: $radius-full;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: background-color $transition-fast;
+
+  &:hover:not(:disabled) {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

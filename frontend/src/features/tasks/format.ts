@@ -10,6 +10,13 @@ export function getPersonName(person: Pick<PersonRef, 'firstName' | 'lastName'>)
   return `${person.firstName} ${person.lastName}`.trim();
 }
 
+/** Imiona i nazwiska osób w kolejności z API, rozdzielone przecinkami. */
+export function getPeopleNames(
+  people: readonly Pick<PersonRef, 'firstName' | 'lastName'>[],
+): string {
+  return people.map(getPersonName).join(', ');
+}
+
 /** Największa wartość `Integer` w Javie - typ identyfikatorów w backendzie. */
 const MAX_ID = 2_147_483_647;
 
