@@ -23,14 +23,14 @@ export function TasksListPage() {
     <>
       <ModuleHeader
         action={
-          <Button
-            icon={<Plus size={14} strokeWidth={2.25} />}
-            disabled={!canCreate}
-            title={canCreate ? undefined : 'Brak uprawnień do dodawania zadań'}
-            onClick={() => navigate(paths.taskNew, { state: navigationState })}
-          >
-            Dodaj zadanie
-          </Button>
+          canCreate && (
+            <Button
+              icon={<Plus size={14} strokeWidth={2.25} />}
+              onClick={() => navigate(paths.taskNew, { state: navigationState })}
+            >
+              Dodaj zadanie
+            </Button>
+          )
         }
       />
 

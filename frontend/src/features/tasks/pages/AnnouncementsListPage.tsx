@@ -84,14 +84,14 @@ export function AnnouncementsListPage() {
     <>
       <ModuleHeader
         action={
-          <Button
-            icon={<Plus size={14} strokeWidth={2.25} />}
-            disabled={!canCreate}
-            title={canCreate ? undefined : 'Brak uprawnień do dodawania ogłoszeń'}
-            onClick={() => navigate(paths.announcementNew, { state: navigationState })}
-          >
-            Dodaj ogłoszenie
-          </Button>
+          canCreate && (
+            <Button
+              icon={<Plus size={14} strokeWidth={2.25} />}
+              onClick={() => navigate(paths.announcementNew, { state: navigationState })}
+            >
+              Dodaj ogłoszenie
+            </Button>
+          )
         }
       />
 
