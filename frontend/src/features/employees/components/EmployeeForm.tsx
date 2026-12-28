@@ -175,8 +175,19 @@ export function EmployeeForm({
             {...field('position')}
           />
           <TextField label="Data zatrudnienia" type="date" max={MAX_DATE} {...field('hireDate')} />
+          <TextField
+            label="Data zakończenia umowy"
+            type="date"
+            min={values.hireDate || undefined}
+            max={MAX_DATE}
+            {...field('contractExpireDate')}
+            required={false}
+          />
         </div>
-        <p className={styles.hint}>Stanowisko decyduje o uprawnieniach w systemie.</p>
+        <p className={styles.hint}>
+          Stanowisko decyduje o uprawnieniach w systemie. Datę zakończenia umowy pozostaw pustą przy
+          umowie na czas nieokreślony.
+        </p>
       </SectionCard>
 
       {extraSections}

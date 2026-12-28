@@ -1,4 +1,4 @@
-import { Briefcase, CalendarDays, IdCard, Phone, User } from 'lucide-react';
+import { Briefcase, CalendarClock, CalendarDays, IdCard, Phone, User } from 'lucide-react';
 import { InfoTile } from '@/components/ui/InfoTile';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { formatDate, formatPhone } from '@/utils/format';
@@ -23,6 +23,15 @@ export function EmployeeDetails({ employee }: { employee: Employee }) {
             icon={CalendarDays}
             label="Data zatrudnienia"
             value={formatDate(employee.hireDate)}
+          />
+          <InfoTile
+            icon={CalendarClock}
+            label="Data zakończenia umowy"
+            value={
+              employee.contractExpireDate
+                ? formatDate(employee.contractExpireDate)
+                : 'Nie określono'
+            }
           />
         </div>
       </SectionCard>

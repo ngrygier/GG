@@ -22,6 +22,8 @@ export interface Employee {
   /** `LocalDate`, `yyyy-MM-dd`. */
   hireDate: string;
   position: EmployeePosition;
+  /** `LocalDate`, `yyyy-MM-dd`; `null` - umowa na czas nieokreślony. */
+  contractExpireDate: string | null;
 }
 
 /** Wartości `sort` używane na liście: `lastName` oznacza w backendzie nazwisko, a potem imię (`NAME_SORT`). */
@@ -50,6 +52,11 @@ export interface EmployeeUpdateRequest {
   lastName: string;
   phoneNumber: string;
   hireDate: string;
+  /**
+   * `null` - umowa na czas nieokreślony. `PUT` zapisuje wszystkie pola, więc pominięcie wartości wyczyściłoby
+   * datę - zawsze wysyłamy bieżącą.
+   */
+  contractExpireDate: string | null;
   position: EmployeePosition;
 }
 
