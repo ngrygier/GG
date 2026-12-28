@@ -6,12 +6,16 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pl.gg.crm.common.pagination.PageResponse;
+import pl.gg.crm.dto.contract.ContractRequestDTO;
 import pl.gg.crm.dto.contract.ContractResponseDTO;
+import pl.gg.crm.dto.contract.ContractStatusRequestDTO;
 import pl.gg.crm.enums.ContractStatus;
+import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.security.support.SecurityTestConfig;
 import pl.gg.crm.service.ContractService;
@@ -20,15 +24,28 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = ContractController.class)
 @Import(SecurityTestConfig.class)
 class ContractControllerTest {
+
+    private static final String VALID_BODY = """
+            {"clientId": 5, "contractNumber": "UM/1", "contractValue": 1000.00, "status": "DRAFT"}
+            """;
+    private static final ContractRequestDTO REQUEST = new ContractRequestDTO(5, null, "UM/1", null,
+            new BigDecimal("1000.00"), ContractStatus.DRAFT);
 
     @Autowired
     private MockMvc mvc;
@@ -98,6 +115,80 @@ class ContractControllerTest {
     @Test
     void rejectsUnauthenticatedRequest() throws Exception {
         mvc.perform(get("/api/contracts")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(contractService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "CONTRACT_CREATE")
+    void createsContract() throws Exception {
+        when(contractService.createContract(REQUEST)).thenReturn(contract());
+
+        mvc.perform(post("/api/contracts").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "http://localhost/api/contracts/1"))
+                .andExpect(jsonPath("$.id").value(1));
+    }
+
+    @Test
+    @WithMockUser(authorities = "CONTRACT_CREATE")
+    void rejectsInvalidBody() throws Exception {
+        mvc.perform(post("/api/contracts").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"contractNumber\": \" \", \"contractValue\": 1.999}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.clientId").exists())
+                .andExpect(jsonPath("$.errors.contractNumber").exists())
+                .andExpect(jsonPath("$.errors.contractValue").exists())
+                .andExpect(jsonPath("$.errors.status").exists());
+        verifyNoInteractions(contractService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "CONTRACT_UPDATE")
+    void updatesContractAndStatus() throws Exception {
+        when(contractService.updateContract(1, REQUEST)).thenReturn(contract());
+        when(contractService.updateContractStatus(1,
+                new ContractStatusRequestDTO(ContractStatus.SIGNED, LocalDate.of(2026, 12, 1)))).thenReturn(contract());
+
+        mvc.perform(put("/api/contracts/1").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isOk());
+        mvc.perform(patch("/api/contracts/1/status").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"SIGNED\", \"signedDate\": \"2026-12-01\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SIGNED"));
+    }
+
+    @Test
+    @WithMockUser(authorities = "CONTRACT_UPDATE")
+    void rejectsMissingOrUnknownStatus() throws Exception {
+        for (String body : List.of("{}", "{\"status\": \"NEW\"}")) {
+            mvc.perform(patch("/api/contracts/1/status").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(contractService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "CONTRACT_DELETE")
+    void deletesContractUnlessSigned() throws Exception {
+        mvc.perform(delete("/api/contracts/1")).andExpect(status().isNoContent());
+        verify(contractService).deleteContract(1);
+
+        doThrow(new BusinessRuleViolationException("Signed contract cannot be deleted"))
+                .when(contractService).deleteContract(2);
+        mvc.perform(delete("/api/contracts/2")).andExpect(status().isConflict());
+    }
+
+    @Test
+    @WithMockUser(authorities = "CONTRACT_READ")
+    void rejectsChangesWithReadOnlyAccess() throws Exception {
+        mvc.perform(post("/api/contracts").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/contracts/1").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isForbidden());
+        mvc.perform(patch("/api/contracts/1/status").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"SENT\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/contracts/1")).andExpect(status().isForbidden());
         verifyNoInteractions(contractService);
     }
 

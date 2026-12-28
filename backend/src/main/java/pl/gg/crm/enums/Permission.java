@@ -42,5 +42,8 @@ public enum Permission {
     OFFER_CREATE,
     OFFER_UPDATE,
 
-    CONTRACT_READ
+    CONTRACT_READ,
+    CONTRACT_CREATE,
+    CONTRACT_UPDATE,
+    CONTRACT_DELETE
 }

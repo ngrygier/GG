@@ -39,4 +39,12 @@ class EmployeeRoleTest {
         assertThat(EmployeeRole.OFFICE_WORKER.getPermissions()).contains(Permission.TASK_CREATE_OWN);
         assertThat(EmployeeRole.PRODUCTION_WORKER.getPermissions()).doesNotContain(Permission.TASK_CREATE_OWN);
     }
+
+    @Test
+    void officeWorkerEditsContractsButOnlyOwnerDeletesThem() {
+        assertThat(EmployeeRole.OWNER.getPermissions()).contains(Permission.CONTRACT_DELETE);
+        assertThat(EmployeeRole.OFFICE_WORKER.getPermissions())
+                .contains(Permission.CONTRACT_CREATE, Permission.CONTRACT_UPDATE)
+                .doesNotContain(Permission.CONTRACT_DELETE);
+    }
 }
