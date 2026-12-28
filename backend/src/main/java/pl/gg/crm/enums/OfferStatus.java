@@ -5,8 +5,12 @@ package pl.gg.crm.enums;
  */
 public enum OfferStatus {
 
-    NEW,
+    /** Szkic. */
+    DRAFT,
+    /** Wysłana. */
     SENT,
+    /** Zaakceptowana. */
     ACCEPTED,
+    /** Odrzucona. */
     REJECTED
 }

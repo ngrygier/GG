@@ -16,6 +16,7 @@ import org.springframework.security.core.Authentication;
 import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.offer.OfferRequestDTO;
 import pl.gg.crm.dto.offer.OfferResponseDTO;
+import pl.gg.crm.dto.offer.OfferStatusRequestDTO;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.Employee;
 import pl.gg.crm.entity.Offer;
@@ -179,7 +180,7 @@ class OfferServiceTest {
         assertThat(result.id()).isEqualTo(10);
         assertThat(result.offerNumber()).isEqualTo("OF/1");
         assertThat(result.createdById()).isEqualTo(7);
-        assertThat(result.status()).isEqualTo("NEW");
+        assertThat(result.status()).isEqualTo("DRAFT");
         assertThat(result.description()).isNull();
     }
 
@@ -239,7 +240,7 @@ class OfferServiceTest {
         when(currentUserIdResolver.resolveUserId(authentication)).thenReturn(Optional.of(42L));
         when(employeeRepository.findOne(any(Specification.class))).thenReturn(Optional.of(employee(7)));
         OfferRequestDTO request = new OfferRequestDTO(5, "OF/1", LocalDate.of(2026, 12, 1),
-                LocalDate.of(2026, 11, 1), new BigDecimal("1000.00"), OfferStatus.NEW, null);
+                LocalDate.of(2026, 11, 1), new BigDecimal("1000.00"), OfferStatus.DRAFT, null);
 
         assertThatThrownBy(() -> offerService.createOffer(request, authentication))
                 .isInstanceOf(InvalidRequestException.class)
@@ -284,6 +285,29 @@ class OfferServiceTest {
                 .isInstanceOf(BusinessRuleViolationException.class);
     }
 
+    // ---------- Status ----------
+
+    @Test
+    void updatesOnlyStatus() {
+        Offer offer = offer(1, "OF/1");
+        offer.setDescription("granit");
+        when(offerRepository.findById(1)).thenReturn(Optional.of(offer));
+        when(offerRepository.save(offer)).thenReturn(offer);
+
+        OfferResponseDTO result = offerService.updateOfferStatus(1, new OfferStatusRequestDTO(OfferStatus.ACCEPTED));
+
+        assertThat(result).isEqualTo(new OfferResponseDTO(1, 5, 7, "OF/1", LocalDate.of(2026, 11, 1),
+                LocalDate.of(2026, 12, 1), new BigDecimal("1000.00"), "ACCEPTED", "granit"));
+    }
+
+    @Test
+    void rejectsStatusUpdateOfMissingOffer() {
+        when(offerRepository.findById(99)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> offerService.updateOfferStatus(99, new OfferStatusRequestDTO(OfferStatus.SENT)))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
     // ---------- Delete ----------
 
     @Test
@@ -311,7 +335,7 @@ class OfferServiceTest {
 
     private static OfferRequestDTO request(String number, Integer clientId) {
         return new OfferRequestDTO(clientId, number, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 1),
-                new BigDecimal("1000.00"), OfferStatus.NEW, "  ");
+                new BigDecimal("1000.00"), OfferStatus.DRAFT, "  ");
     }
 
     private static Client client(Integer id) {
@@ -335,7 +359,7 @@ class OfferServiceTest {
         offer.setOfferDate(LocalDate.of(2026, 11, 1));
         offer.setValidUntil(LocalDate.of(2026, 12, 1));
         offer.setTotalAmount(new BigDecimal("1000.00"));
-        offer.setStatus("NEW");
+        offer.setStatus("DRAFT");
         return offer;
     }
 }
