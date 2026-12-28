@@ -35,16 +35,21 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 /**
  * Zakładka "Zadania". Dwa rodzaje dostępu:
  * <ul>
  *     <li>właściciel ({@code TASK_VIEW_ALL}, {@code TASK_CREATE}, {@code TASK_UPDATE}, {@code TASK_DELETE}) -
  *         wszystkie zadania, pełne zarządzanie,</li>
- *     <li>pracownik ({@code TASK_READ}, {@code TASK_COMPLETE}) - wyłącznie zadania przypisane do siebie.
- *         Pracownika ustala serwer z tokenu, więc nie da się podać cudzego; cudze zadanie daje 404,
+ *     <li>pracownik ({@code TASK_READ}, {@code TASK_COMPLETE}) - wyłącznie zadania, wśród których przypisanych
+ *         jest on sam. Pracownika ustala serwer z tokenu, więc nie da się podać cudzego; cudze zadanie daje 404,
  *         jakby nie istniało.</li>
  * </ul>
+ *
+ * <p>Zadanie może mieć wielu przypisanych, ale status jest wspólny: gdy jeden z nich je rozpocznie albo zakończy,
+ * zmienia się dla wszystkich.
  *
  * <p>Statusy: TO_DO -> IN_PROGRESS -> DONE. Właściciel ustawia dowolny status w dowolnym kierunku; pracownik może
  * tylko iść naprzód (rozpocząć albo zakończyć własne zadanie), nigdy nie cofa statusu.
@@ -77,11 +82,10 @@ public class TaskService {
 
     /**
      * Wszystkie zadania z opcjonalnymi filtrami łączonymi AND: {@code q} - fragment nazwy, {@code statuses} -
-     * dowolny z podanych statusów ({@code null} lub pusty = wszystkie), {@code employeeId} - przypisany pracownik
-     * (widok "wszystkie zadania pracownika"), {@code projectId} - projekt, {@code deadlineFrom} / {@code deadlineTo}
-     * i {@code createdFrom} / {@code createdTo} - zakresy dat (całe dni w strefie Europe/Warsaw, obie granice
-     * włącznie). Gdy podano granicę terminu, zadania bez terminu
-     * są pomijane. Niepoprawny zakres dat daje {@link pl.gg.crm.exception.InvalidRequestException} (400).
+     * dowolny z podanych statusów ({@code null} lub pusty = wszystkie), {@code employeeId} - pracownik wśród
+     * przypisanych (widok "wszystkie zadania pracownika"), {@code projectId} - projekt, {@code deadlineFrom} /
+     * {@code deadlineTo} i {@code createdFrom} / {@code createdTo} - zakresy dat (całe dni w strefie Europe/Warsaw,
+     * obie granice włącznie). Gdy podano granicę terminu, zadania bez terminu są pomijane. Niepoprawny zakres dat daje {@link pl.gg.crm.exception.InvalidRequestException} (400).
      */
     @PreAuthorize("hasAuthority('TASK_VIEW_ALL')")
     public PageResponse<TaskResponseDTO> filterTasks(String q, Collection<TaskStatus> statuses, Integer employeeId,
@@ -122,7 +126,10 @@ public class TaskService {
         return taskMapper.toResponse(taskRepository.save(task));
     }
 
-    /** Pełna edycja: nazwa, opis, pracownik, projekt i termin. Status zostaje bez zmian. */
+    /**
+     * Pełna edycja: nazwa, opis, przypisani pracownicy (cały zbiór zastępowany nowym), projekt i termin.
+     * Status zostaje bez zmian.
+     */
     @PreAuthorize("hasAuthority('TASK_UPDATE')")
     @Transactional
     public TaskResponseDTO update(Integer id, @NotNull @Valid TaskRequestDTO request) {
@@ -205,7 +212,7 @@ public class TaskService {
 
     private void applyRequest(Task task, TaskRequestDTO request) {
         taskMapper.applyDetails(task, request);
-        task.setAssignedTo(findEmployee(request.employeeId()));
+        task.replaceAssignees(findEmployees(request.employeeIds()));
         task.setProject(request.projectId() == null ? null : findProject(request.projectId()));
     }
 
@@ -217,13 +224,22 @@ public class TaskService {
     /** Zadanie zalogowanego pracownika; cudze daje ten sam 404 co nieistniejące. */
     private Task getMyTask(Integer id) {
         Integer employeeId = currentEmployeeResolver.currentEmployee().getId();
-        return taskRepository.findWithDetailsByIdAndAssignedTo_Id(id, employeeId)
+        return taskRepository.findWithDetailsByIdAndAssignee(id, employeeId)
                 .orElseThrow(() -> new ResourceNotFoundException(RESOURCE, id));
     }
 
-    private Employee findEmployee(Integer id) {
-        return employeeRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Employee", id));
+    /** Wszyscy wskazani pracownicy jednym zapytaniem; brak któregokolwiek daje 404 z najmniejszym brakującym id. */
+    private List<Employee> findEmployees(Collection<Integer> ids) {
+        Set<Integer> requested = new TreeSet<>(ids);
+        List<Employee> employees = employeeRepository.findAllById(requested);
+        Set<Integer> found = employees.stream().map(Employee::getId).collect(Collectors.toSet());
+        requested.stream()
+                .filter(id -> !found.contains(id))
+                .findFirst()
+                .ifPresent(id -> {
+                    throw new ResourceNotFoundException("Employee", id);
+                });
+        return employees;
     }
 
     private Project findProject(Integer id) {

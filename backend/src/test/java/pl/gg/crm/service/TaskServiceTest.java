@@ -11,6 +11,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import pl.gg.crm.common.pagination.PageResponse;
+import pl.gg.crm.dto.task.TaskEmployeeDTO;
 import pl.gg.crm.dto.task.TaskRequestDTO;
 import pl.gg.crm.dto.task.TaskResponseDTO;
 import pl.gg.crm.dto.task.TaskStatusRequestDTO;
@@ -71,12 +72,12 @@ class TaskServiceTest {
 
     @Test
     void createAssignsEmployeeAndProjectAndStartsAsTodo() {
-        given(employeeRepository.findById(5)).willReturn(Optional.of(employee(5)));
+        given(employeeRepository.findAllById(Set.of(5))).willReturn(List.of(employee(5)));
         given(taskRepository.findProjectById(3)).willReturn(Optional.of(project(3)));
         given(taskRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
         Instant deadline = Instant.parse("2026-12-20T15:00:00.123456789Z");
 
-        TaskResponseDTO response = service().create(new TaskRequestDTO(" Pomiar ", " Opis ", 5, 3, deadline));
+        TaskResponseDTO response = service().create(new TaskRequestDTO(" Pomiar ", " Opis ", Set.of(5), 3, deadline));
 
         ArgumentCaptor<Task> saved = ArgumentCaptor.forClass(Task.class);
         verify(taskRepository).save(saved.capture());
@@ -87,16 +88,16 @@ class TaskServiceTest {
         assertThat(task.getCompletedAt()).isNull();
         assertThat(task.getCreatedAt()).isNotNull();
         assertThat(task.getDeadline()).isEqualTo(Instant.parse("2026-12-20T15:00:00.123456Z"));
-        assertThat(response.employee().id()).isEqualTo(5);
+        assertThat(response.employees()).extracting(TaskEmployeeDTO::id).containsExactly(5);
         assertThat(response.project().name()).isEqualTo("Projekt 3");
     }
 
     @Test
     void createWithoutProjectLeavesProjectEmpty() {
-        given(employeeRepository.findById(5)).willReturn(Optional.of(employee(5)));
+        given(employeeRepository.findAllById(Set.of(5))).willReturn(List.of(employee(5)));
         given(taskRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
 
-        TaskResponseDTO response = service().create(new TaskRequestDTO("Telefon", "Oddzwonić", 5, null, null));
+        TaskResponseDTO response = service().create(new TaskRequestDTO("Telefon", "Oddzwonić", Set.of(5), null, null));
 
         assertThat(response.project()).isNull();
         assertThat(response.deadline()).isNull();
@@ -105,20 +106,58 @@ class TaskServiceTest {
 
     @Test
     void createWithMissingEmployeeReturnsNotFound() {
-        given(employeeRepository.findById(5)).willReturn(Optional.empty());
+        given(employeeRepository.findAllById(Set.of(5))).willReturn(List.of());
 
-        assertThatThrownBy(() -> service().create(new TaskRequestDTO("A", "B", 5, null, null)))
+        assertThatThrownBy(() -> service().create(new TaskRequestDTO("A", "B", Set.of(5), null, null)))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessage("Employee with id 5 not found");
         verify(taskRepository, never()).save(any());
     }
 
     @Test
+    void createAssignsSeveralEmployeesAndListsThemSortedByName() {
+        Employee kowalskaEwa = employee(7, "Ewa", "Kowalska");
+        Employee nowakAnna = employee(5, "Anna", "Nowak");
+        Employee kowalskaAnna = employee(6, "Anna", "Kowalska");
+        given(employeeRepository.findAllById(Set.of(5, 6, 7))).willReturn(List.of(nowakAnna, kowalskaEwa, kowalskaAnna));
+        given(taskRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
+
+        TaskResponseDTO response = service().create(new TaskRequestDTO("Montaż", "Montaż u klienta",
+                Set.of(7, 5, 6), null, null));
+
+        ArgumentCaptor<Task> saved = ArgumentCaptor.forClass(Task.class);
+        verify(taskRepository).save(saved.capture());
+        assertThat(saved.getValue().getAssignees()).containsExactlyInAnyOrder(nowakAnna, kowalskaEwa, kowalskaAnna);
+        assertThat(response.employees()).extracting(TaskEmployeeDTO::id).containsExactly(6, 7, 5);
+    }
+
+    @Test
+    void createLooksUpAllEmployeesInOneQuery() {
+        given(employeeRepository.findAllById(Set.of(5, 6))).willReturn(List.of(employee(5), employee(6)));
+        given(taskRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
+
+        service().create(new TaskRequestDTO("A", "B", Set.of(6, 5), null, null));
+
+        verify(employeeRepository).findAllById(Set.of(5, 6));
+        verify(employeeRepository, never()).findById(any());
+    }
+
+    @Test
+    void createWithOneMissingOfSeveralEmployeesReturnsNotFoundForSmallestMissingId() {
+        given(employeeRepository.findAllById(Set.of(5, 8, 9))).willReturn(List.of(employee(5)));
+
+        assertThatThrownBy(() -> service().create(new TaskRequestDTO("A", "B", Set.of(9, 5, 8), null, null)))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Employee with id 8 not found");
+        verify(taskRepository, never()).save(any());
+    }
+
+    @Test
     void createWithMissingProjectReturnsNotFound() {
-        given(employeeRepository.findById(5)).willReturn(Optional.of(employee(5)));
+        given(employeeRepository.findAllById(Set.of(5))).willReturn(List.of(employee(5)));
         given(taskRepository.findProjectById(3)).willReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service().create(new TaskRequestDTO("A", "B", 5, 3, null)))
+        assertThatThrownBy(() -> service().create(new TaskRequestDTO("A", "B", Set.of(5), 3, null)))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessage("Project with id 3 not found");
         verify(taskRepository, never()).save(any());
@@ -130,12 +169,12 @@ class TaskServiceTest {
         task.setProject(project(3));
         Instant completedAt = task.getCompletedAt();
         given(taskRepository.findWithDetailsById(1)).willReturn(Optional.of(task));
-        given(employeeRepository.findById(6)).willReturn(Optional.of(employee(6)));
+        given(employeeRepository.findAllById(Set.of(6))).willReturn(List.of(employee(6)));
 
-        TaskResponseDTO response = service().update(1, new TaskRequestDTO("Nowa", "Nowy opis", 6, null,
+        TaskResponseDTO response = service().update(1, new TaskRequestDTO("Nowa", "Nowy opis", Set.of(6), null,
                 Instant.parse("2027-01-10T09:00:00Z")));
 
-        assertThat(task.getAssignedTo().getId()).isEqualTo(6);
+        assertThat(task.getAssignees()).extracting(Employee::getId).containsExactly(6);
         assertThat(task.getProject()).isNull();
         assertThat(task.getDeadline()).isEqualTo(Instant.parse("2027-01-10T09:00:00Z"));
         assertThat(task.getStatus()).isEqualTo(DONE);
@@ -144,10 +183,35 @@ class TaskServiceTest {
     }
 
     @Test
+    void updateReplacesWholeSetOfAssignees() {
+        Task task = task(1, List.of(employee(5), employee(6)), IN_PROGRESS);
+        given(taskRepository.findWithDetailsById(1)).willReturn(Optional.of(task));
+        given(employeeRepository.findAllById(Set.of(6, 7))).willReturn(List.of(employee(6), employee(7)));
+
+        TaskResponseDTO response = service().update(1, new TaskRequestDTO("A", "B", Set.of(6, 7), null, null));
+
+        assertThat(task.getAssignees()).extracting(Employee::getId).containsExactlyInAnyOrder(6, 7);
+        assertThat(response.employees()).extracting(TaskEmployeeDTO::id).containsExactly(6, 7);
+        assertThat(task.getStatus()).isEqualTo(IN_PROGRESS);
+    }
+
+    @Test
+    void updateWithMissingEmployeeKeepsCurrentAssignees() {
+        Task task = task(1, List.of(employee(5), employee(6)), TO_DO);
+        given(taskRepository.findWithDetailsById(1)).willReturn(Optional.of(task));
+        given(employeeRepository.findAllById(Set.of(5, 9))).willReturn(List.of(employee(5)));
+
+        assertThatThrownBy(() -> service().update(1, new TaskRequestDTO("A", "B", Set.of(5, 9), null, null)))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Employee with id 9 not found");
+        assertThat(task.getAssignees()).extracting(Employee::getId).containsExactlyInAnyOrder(5, 6);
+    }
+
+    @Test
     void updateMissingTaskReturnsNotFound() {
         given(taskRepository.findWithDetailsById(9)).willReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service().update(9, new TaskRequestDTO("A", "B", 5, null, null)))
+        assertThatThrownBy(() -> service().update(9, new TaskRequestDTO("A", "B", Set.of(5), null, null)))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessage("Task with id 9 not found");
     }
@@ -207,20 +271,21 @@ class TaskServiceTest {
 
         assertThat(page.totalElements()).isEqualTo(1);
         assertThat(page.content()).singleElement().satisfies(response -> {
-            assertThat(response.employee().lastName()).isEqualTo("Nowak5");
+            assertThat(response.employees()).extracting(TaskEmployeeDTO::lastName).containsExactly("Nowak5");
             assertThat(response.project().id()).isEqualTo(3);
         });
     }
 
     @Test
-    void listShowsTaskWhoseEmployeeWasDeleted() {
+    void listShowsTaskWhoseEmployeesWereDeletedWithEmptyList() {
         given(taskRepository.findAll(any(Specification.class), any(Pageable.class)))
-                .willReturn(new PageImpl<>(List.of(task(1, null, TO_DO))));
+                .willReturn(new PageImpl<>(List.of(task(1, List.of(), TO_DO))));
 
         PageResponse<TaskResponseDTO> page = service().filterTasks(null, null, null, null,
                 null, null, null, null, Pageable.ofSize(10));
 
-        assertThat(page.content()).singleElement().extracting(TaskResponseDTO::employee).isNull();
+        assertThat(page.content()).singleElement().satisfies(response ->
+                assertThat(response.employees()).isEmpty());
     }
 
     @Test
@@ -242,7 +307,7 @@ class TaskServiceTest {
         CriteriaMocks<Task> criteria = applyCapturedSpecification();
         verify(criteria.cb).like(criteria.lower("name"), "%blat\\_\\%%", '\\');
         verify(criteria.path("status")).in(List.of(TO_DO));
-        verify(criteria.cb).equal(criteria.path("assignedTo.id"), 5);
+        verifyAssignedTo(criteria, 5);
     }
 
     @Test
@@ -277,9 +342,9 @@ class TaskServiceTest {
                 Pageable.ofSize(10));
 
         CriteriaMocks<Task> criteria = applyCapturedSpecification();
-        Path<?> employeeId = criteria.path("assignedTo.id");
         verify(criteria.path("status")).in(List.of(TO_DO, IN_PROGRESS));
-        verify(criteria.cb, never()).equal(eq(employeeId), any(Object.class));
+        verify(criteria.query, never()).subquery(any(Class.class));
+        verify(criteria.cb, never()).exists(any());
     }
 
     @Test
@@ -358,7 +423,7 @@ class TaskServiceTest {
         for (Specification<Task> spec : specs.getAllValues()) {
             CriteriaMocks<Task> criteria = new CriteriaMocks<>();
             criteria.apply(spec);
-            verify(criteria.cb).equal(criteria.path("assignedTo.id"), 5);
+            verifyAssignedTo(criteria, 5);
             verify(criteria.cb).equal(criteria.path("project.id"), 3);
             verify(criteria.cb).greaterThanOrEqualTo(criteria.path("deadline"), Instant.parse("2026-11-30T23:00:00Z"));
             verify(criteria.cb).lessThan(criteria.path("createdAt"), Instant.parse("2026-12-14T23:00:00Z"));
@@ -383,15 +448,15 @@ class TaskServiceTest {
         verify(taskRepository, times(3)).count(specs.capture());
         CriteriaMocks<Task> total = new CriteriaMocks<>();
         total.apply(specs.getAllValues().get(0));
-        verify(total.cb).equal(total.path("assignedTo.id"), 5);
+        verifyAssignedTo(total, 5);
         verify(total.path("status"), never()).in(anyCollection());
         CriteriaMocks<Task> inProgress = new CriteriaMocks<>();
         inProgress.apply(specs.getAllValues().get(1));
-        verify(inProgress.cb).equal(inProgress.path("assignedTo.id"), 5);
+        verifyAssignedTo(inProgress, 5);
         verify(inProgress.path("status")).in(List.of(IN_PROGRESS));
         CriteriaMocks<Task> done = new CriteriaMocks<>();
         done.apply(specs.getAllValues().get(2));
-        verify(done.cb).equal(done.path("assignedTo.id"), 5);
+        verifyAssignedTo(done, 5);
         verify(done.path("status")).in(List.of(DONE));
     }
 
@@ -405,7 +470,7 @@ class TaskServiceTest {
         service().filterMyTasks("blat", null, null, null, null, null, null, Pageable.ofSize(10));
 
         CriteriaMocks<Task> criteria = applyCapturedSpecification();
-        verify(criteria.cb).equal(criteria.path("assignedTo.id"), 5);
+        verifyAssignedTo(criteria, 5);
         verify(criteria.cb).like(criteria.lower("name"), "%blat%", '\\');
     }
 
@@ -418,7 +483,7 @@ class TaskServiceTest {
                 LocalDate.of(2026, 12, 1), null, Pageable.ofSize(10));
 
         CriteriaMocks<Task> criteria = applyCapturedSpecification();
-        verify(criteria.cb).equal(criteria.path("assignedTo.id"), 5);
+        verifyAssignedTo(criteria, 5);
         verify(criteria.cb).equal(criteria.path("project.id"), 3);
         verify(criteria.path("status")).in(List.of(IN_PROGRESS));
         verify(criteria.cb).lessThan(criteria.path("deadline"), Instant.parse("2026-12-31T23:00:00Z"));
@@ -443,7 +508,7 @@ class TaskServiceTest {
         PageResponse<TaskResponseDTO> page = service().filterMyTasks(null, Set.of(TO_DO), null,
                 null, null, null, null, Pageable.ofSize(10));
 
-        assertThat(page.content()).singleElement().extracting(response -> response.employee().id()).isEqualTo(5);
+        assertThat(page.content()).singleElement().extracting(response -> response.employees().getFirst().id()).isEqualTo(5);
         verify(currentEmployeeResolver).currentEmployee();
     }
 
@@ -451,7 +516,7 @@ class TaskServiceTest {
     void employeeStartsOwnTask() {
         Task task = task(1, employee(5), TO_DO);
         given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
-        given(taskRepository.findWithDetailsByIdAndAssignedTo_Id(1, 5)).willReturn(Optional.of(task));
+        given(taskRepository.findWithDetailsByIdAndAssignee(1, 5)).willReturn(Optional.of(task));
 
         TaskResponseDTO response = service().startMyTask(1);
 
@@ -463,7 +528,7 @@ class TaskServiceTest {
     void startingTaskInProgressChangesNothing() {
         Task task = task(1, employee(5), IN_PROGRESS);
         given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
-        given(taskRepository.findWithDetailsByIdAndAssignedTo_Id(1, 5)).willReturn(Optional.of(task));
+        given(taskRepository.findWithDetailsByIdAndAssignee(1, 5)).willReturn(Optional.of(task));
 
         TaskResponseDTO response = service().startMyTask(1);
 
@@ -475,7 +540,7 @@ class TaskServiceTest {
         Task task = task(1, employee(5), DONE);
         Instant completedAt = task.getCompletedAt();
         given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
-        given(taskRepository.findWithDetailsByIdAndAssignedTo_Id(1, 5)).willReturn(Optional.of(task));
+        given(taskRepository.findWithDetailsByIdAndAssignee(1, 5)).willReturn(Optional.of(task));
 
         assertThatThrownBy(() -> service().startMyTask(1))
                 .isInstanceOf(BusinessRuleViolationException.class)
@@ -485,9 +550,46 @@ class TaskServiceTest {
     }
 
     @Test
+    void eachOfSeveralAssigneesSeesTaskWithAllAssignees() {
+        Task task = task(1, List.of(employee(5), employee(6)), TO_DO);
+        given(taskRepository.findWithDetailsByIdAndAssignee(1, 5)).willReturn(Optional.of(task));
+        given(taskRepository.findWithDetailsByIdAndAssignee(1, 6)).willReturn(Optional.of(task));
+
+        given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
+        assertThat(service().getMyTaskById(1).employees()).extracting(TaskEmployeeDTO::id).containsExactly(5, 6);
+
+        given(currentEmployeeResolver.currentEmployee()).willReturn(employee(6));
+        assertThat(service().getMyTaskById(1).employees()).extracting(TaskEmployeeDTO::id).containsExactly(5, 6);
+    }
+
+    @Test
+    void statusIsSharedByAllAssignees() {
+        Task task = task(1, List.of(employee(5), employee(6)), TO_DO);
+        given(taskRepository.findWithDetailsByIdAndAssignee(1, 5)).willReturn(Optional.of(task));
+        given(taskRepository.findWithDetailsByIdAndAssignee(1, 6)).willReturn(Optional.of(task));
+
+        given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
+        service().completeMyTask(1);
+
+        given(currentEmployeeResolver.currentEmployee()).willReturn(employee(6));
+        assertThat(service().getMyTaskById(1).status()).isEqualTo(DONE);
+        assertThatThrownBy(() -> service().startMyTask(1)).isInstanceOf(BusinessRuleViolationException.class);
+    }
+
+    @Test
+    void employeeNotAmongAssigneesCannotReadTask() {
+        given(currentEmployeeResolver.currentEmployee()).willReturn(employee(7));
+        given(taskRepository.findWithDetailsByIdAndAssignee(1, 7)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service().getMyTaskById(1))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Task with id 1 not found");
+    }
+
+    @Test
     void employeeCannotStartSomeoneElsesTask() {
         given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
-        given(taskRepository.findWithDetailsByIdAndAssignedTo_Id(7, 5)).willReturn(Optional.empty());
+        given(taskRepository.findWithDetailsByIdAndAssignee(7, 5)).willReturn(Optional.empty());
 
         assertThatThrownBy(() -> service().startMyTask(7))
                 .isInstanceOf(ResourceNotFoundException.class)
@@ -499,8 +601,8 @@ class TaskServiceTest {
         Task todo = task(1, employee(5), TO_DO);
         Task inProgress = task(2, employee(5), IN_PROGRESS);
         given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
-        given(taskRepository.findWithDetailsByIdAndAssignedTo_Id(1, 5)).willReturn(Optional.of(todo));
-        given(taskRepository.findWithDetailsByIdAndAssignedTo_Id(2, 5)).willReturn(Optional.of(inProgress));
+        given(taskRepository.findWithDetailsByIdAndAssignee(1, 5)).willReturn(Optional.of(todo));
+        given(taskRepository.findWithDetailsByIdAndAssignee(2, 5)).willReturn(Optional.of(inProgress));
 
         assertThat(service().completeMyTask(1).status()).isEqualTo(DONE);
         assertThat(service().completeMyTask(2).status()).isEqualTo(DONE);
@@ -513,7 +615,7 @@ class TaskServiceTest {
         Task task = task(1, employee(5), DONE);
         Instant completedAt = task.getCompletedAt();
         given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
-        given(taskRepository.findWithDetailsByIdAndAssignedTo_Id(1, 5)).willReturn(Optional.of(task));
+        given(taskRepository.findWithDetailsByIdAndAssignee(1, 5)).willReturn(Optional.of(task));
 
         TaskResponseDTO response = service().completeMyTask(1);
 
@@ -524,7 +626,7 @@ class TaskServiceTest {
     @Test
     void employeeCannotCompleteSomeoneElsesTask() {
         given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
-        given(taskRepository.findWithDetailsByIdAndAssignedTo_Id(7, 5)).willReturn(Optional.empty());
+        given(taskRepository.findWithDetailsByIdAndAssignee(7, 5)).willReturn(Optional.empty());
 
         assertThatThrownBy(() -> service().completeMyTask(7))
                 .isInstanceOf(ResourceNotFoundException.class)
@@ -534,10 +636,21 @@ class TaskServiceTest {
     @Test
     void employeeCannotReadSomeoneElsesTask() {
         given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
-        given(taskRepository.findWithDetailsByIdAndAssignedTo_Id(7, 5)).willReturn(Optional.empty());
+        given(taskRepository.findWithDetailsByIdAndAssignee(7, 5)).willReturn(Optional.empty());
 
         assertThatThrownBy(() -> service().getMyTaskById(7)).isInstanceOf(ResourceNotFoundException.class);
         verify(taskRepository, never()).findWithDetailsById(any());
+    }
+
+    /** Warunek "pracownik wśród przypisanych": skorelowane EXISTS po złączeniu z przypisanymi, nie JOIN w zapytaniu głównym. */
+    private static void verifyAssignedTo(CriteriaMocks<Task> criteria, int employeeId) {
+        verify(criteria.subquery).correlate(criteria.root);
+        verify(criteria.correlatedRoot).join("assignees");
+        verify(criteria.cb).equal(criteria.path("assignees.id"), employeeId);
+        verify(criteria.cb).exists(criteria.subquery);
+        // bez JOIN w zapytaniu głównym - zadanie z kilkoma przypisanymi nie dubluje wierszy ani licznika
+        verify(criteria.root, never()).join(anyString());
+        verify(criteria.root, never()).get("assignees");
     }
 
     private CriteriaMocks<Task> applyCapturedSpecification() {
@@ -549,10 +662,14 @@ class TaskServiceTest {
     }
 
     static Employee employee(int id) {
+        return employee(id, "Anna" + id, "Nowak" + id);
+    }
+
+    static Employee employee(int id, String firstName, String lastName) {
         Employee employee = new Employee();
         employee.setId(id);
-        employee.setFirstName("Anna" + id);
-        employee.setLastName("Nowak" + id);
+        employee.setFirstName(firstName);
+        employee.setLastName(lastName);
         return employee;
     }
 
@@ -564,11 +681,15 @@ class TaskServiceTest {
     }
 
     private static Task task(int id, Employee employee, TaskStatus status) {
+        return task(id, List.of(employee), status);
+    }
+
+    private static Task task(int id, List<Employee> employees, TaskStatus status) {
         Task task = new Task();
         task.setId(id);
         task.setName("Zadanie " + id);
         task.setDescription("Opis");
-        task.setAssignedTo(employee);
+        task.replaceAssignees(employees);
         task.setCreatedAt(Instant.parse("2026-12-01T10:00:00Z"));
         task.setStatus(status);
         task.setCompletedAt(status == DONE ? Instant.parse("2026-12-05T10:00:00Z") : null);

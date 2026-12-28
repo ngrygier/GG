@@ -58,7 +58,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class TaskControllerTest {
 
     private static final String VALID_BODY = """
-            {"name":"Pomiar blatu","description":"Pomiar u klienta","employeeId":5,"projectId":3,
+            {"name":"Pomiar blatu","description":"Pomiar u klienta","employeeIds":[5,6],"projectId":3,
              "deadline":"2026-12-20T15:00:00Z"}
             """;
 
@@ -81,10 +81,13 @@ class TaskControllerTest {
                 .andExpect(header().string(HttpHeaders.LOCATION, endsWith("/api/tasks/1")))
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.status").value("TO_DO"))
-                .andExpect(jsonPath("$.employee.id").value(5));
+                .andExpect(jsonPath("$.employees[0].id").value(5))
+                .andExpect(jsonPath("$.employees[1].id").value(6))
+                .andExpect(jsonPath("$.employee").doesNotExist());
 
         ArgumentCaptor<TaskRequestDTO> request = ArgumentCaptor.forClass(TaskRequestDTO.class);
         verify(taskService).create(request.capture());
+        assertThat(request.getValue().employeeIds()).containsExactlyInAnyOrder(5, 6);
         assertThat(request.getValue().deadline()).isEqualTo(Instant.parse("2026-12-20T15:00:00Z"));
         assertThat(request.getValue().projectId()).isEqualTo(3);
     }
@@ -94,7 +97,7 @@ class TaskControllerTest {
         given(taskService.create(any())).willReturn(response(1));
 
         mvc.perform(post("/api/tasks").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"Telefon\",\"description\":\"Oddzwonić\",\"employeeId\":5}"))
+                        .content("{\"name\":\"Telefon\",\"description\":\"Oddzwonić\",\"employeeIds\":[5]}"))
                 .andExpect(status().isCreated());
     }
 
@@ -105,9 +108,48 @@ class TaskControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.name").exists())
                 .andExpect(jsonPath("$.errors.description").exists())
-                .andExpect(jsonPath("$.errors.employeeId").exists())
+                .andExpect(jsonPath("$.errors.employeeIds").exists())
                 .andExpect(jsonPath("$.errors.deadlineSupported").exists());
         verifyNoInteractions(taskService);
+    }
+
+    @Test
+    void createWithEmptyEmployeeListReturns400() throws Exception {
+        mvc.perform(post("/api/tasks").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Telefon\",\"description\":\"Oddzwonić\",\"employeeIds\":[]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.employeeIds").exists());
+        verifyNoInteractions(taskService);
+    }
+
+    @Test
+    void oldSingleEmployeeFieldIsNotEnough() throws Exception {
+        mvc.perform(post("/api/tasks").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Telefon\",\"description\":\"Oddzwonić\",\"employeeId\":5}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(taskService);
+    }
+
+    @Test
+    void createWithMissingEmployeeReturns404() throws Exception {
+        given(taskService.create(any())).willThrow(new ResourceNotFoundException("Employee", 8));
+
+        mvc.perform(post("/api/tasks").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Telefon\",\"description\":\"Oddzwonić\",\"employeeIds\":[5,8]}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void updatePassesWholeSetOfEmployees() throws Exception {
+        given(taskService.update(eq(1), any())).willReturn(response(1));
+
+        mvc.perform(put("/api/tasks/1").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Telefon\",\"description\":\"Oddzwonić\",\"employeeIds\":[7,6,7]}"))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<TaskRequestDTO> request = ArgumentCaptor.forClass(TaskRequestDTO.class);
+        verify(taskService).update(eq(1), request.capture());
+        assertThat(request.getValue().employeeIds()).containsExactlyInAnyOrder(6, 7);
     }
 
     @Test
@@ -432,7 +474,7 @@ class TaskControllerTest {
     private static TaskResponseDTO response(int id) {
         return new TaskResponseDTO(id, "Pomiar blatu", "Pomiar u klienta", TaskStatus.TO_DO, null,
                 Instant.parse("2026-12-20T15:00:00Z"), Instant.parse("2026-12-01T10:00:00Z"),
-                new TaskEmployeeDTO(5, "Anna", "Nowak"), null);
+                List.of(new TaskEmployeeDTO(5, "Anna", "Nowak"), new TaskEmployeeDTO(6, "Jan", "Nowak")), null);
     }
 
     private static PageResponse<TaskResponseDTO> page(TaskResponseDTO... content) {

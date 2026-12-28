@@ -16,19 +16,29 @@ import java.util.Optional;
 public interface TaskRepository extends JpaRepository<Task, Integer>, JpaSpecificationExecutor<Task> {
 
     /**
-     * Strona zadań razem z pracownikiem i projektem w jednym zapytaniu - bez N+1. Obie relacje to ManyToOne,
-     * więc JOIN FETCH nie psuje paginacji (zapytanie liczące jest osobne i bez dociągania).
+     * Strona zadań razem z projektem w jednym zapytaniu (ManyToOne - JOIN FETCH nie psuje paginacji).
+     * Przypisanych celowo nie ma w grafie: fetch join kolekcji przeniósłby paginację do pamięci (HHH90003004).
+     * Doładowuje ich {@code @BatchSize} na {@link Task#getAssignees()} - jedno zapytanie na stronę, bez N+1.
      */
     @Override
-    @EntityGraph(attributePaths = {"assignedTo", "project"})
+    @EntityGraph(attributePaths = {"project"})
     Page<Task> findAll(Specification<Task> spec, Pageable pageable);
 
-    @EntityGraph(attributePaths = {"assignedTo", "project"})
+    /** Pojedyncze zadanie z przypisanymi i projektem - tu fetch join kolekcji niczego nie psuje. */
+    @EntityGraph(attributePaths = {"assignees", "project"})
     Optional<Task> findWithDetailsById(Integer id);
 
-    /** Zadanie tylko wtedy, gdy jest przypisane do tego pracownika - cudze zadanie wygląda jak nieistniejące. */
-    @EntityGraph(attributePaths = {"assignedTo", "project"})
-    Optional<Task> findWithDetailsByIdAndAssignedTo_Id(Integer id, Integer employeeId);
+    /**
+     * Zadanie tylko wtedy, gdy pracownik jest wśród przypisanych - cudze zadanie wygląda jak nieistniejące.
+     * Warunek jest w {@code EXISTS}, więc graf pobiera wszystkich przypisanych, nie tylko tego pracownika.
+     */
+    @EntityGraph(attributePaths = {"assignees", "project"})
+    @Query("""
+            select t from Task t
+            where t.id = :id
+              and exists (select a.id from t.assignees a where a.id = :employeeId)
+            """)
+    Optional<Task> findWithDetailsByIdAndAssignee(@Param("id") Integer id, @Param("employeeId") Integer employeeId);
 
     // Projekt przypisywany do zadania. Zapytanie jest tutaj, żeby nie tworzyć repozytorium modułu projektów
     // (tak jak sprawdzenia w ClientRepository).
