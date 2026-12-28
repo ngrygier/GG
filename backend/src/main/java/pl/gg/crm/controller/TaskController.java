@@ -31,8 +31,9 @@ import java.time.LocalDate;
 import java.util.Set;
 
 /**
- * Zakładka "Zadania". {@code /api/tasks/**} - widok właściciela (wszystkie zadania),
- * {@code /api/tasks/my/**} - zadania zalogowanego pracownika. Uprawnienia sprawdza {@link TaskService}.
+ * Zakładka "Zadania". {@code /api/tasks/**} - zarządzanie zadaniami: właściciel widzi wszystkie, pracownik biurowy
+ * wszystkie poza tymi, do których przypisano właściciela (dla niego nie istnieją - 404),
+ * {@code /api/tasks/my/**} - zadania zalogowanego pracownika. Uprawnienia i widoczność sprawdza {@link TaskService}.
  */
 @RestController
 @RequestMapping("/api/tasks")
@@ -97,7 +98,7 @@ public class TaskController {
         return taskService.update(id, request);
     }
 
-    /** Zmiana statusu przez właściciela na dowolny, body: {@code {"status": "IN_PROGRESS"}}. */
+    /** Zmiana statusu na dowolny (właściciel, pracownik biurowy), body: {@code {"status": "IN_PROGRESS"}}. */
     @PatchMapping("/{id}/status")
     public TaskResponseDTO updateStatus(@PathVariable Integer id, @Valid @RequestBody TaskStatusRequestDTO request) {
         return taskService.updateStatus(id, request);

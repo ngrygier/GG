@@ -5,6 +5,7 @@ import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
 import pl.gg.crm.entity.Employee;
 import pl.gg.crm.entity.Task;
+import pl.gg.crm.enums.EmployeeRole;
 import pl.gg.crm.enums.TaskStatus;
 
 import java.time.LocalDate;
@@ -41,6 +42,20 @@ public final class TaskSpecifications {
             subquery.select(assignee.get("id"))
                     .where(cb.equal(assignee.get("id"), employeeId));
             return cb.exists(subquery);
+        };
+    }
+
+    /**
+     * Zadania, wśród których przypisanych nie ma żadnego właściciela ({@link EmployeeRole#OWNER}). Skorelowane
+     * {@code NOT EXISTS}, jak w {@link #assignedTo}; zadanie bez przypisanych spełnia warunek.
+     */
+    public static Specification<Task> noOwnerAssigned() {
+        return (root, query, cb) -> {
+            Subquery<Integer> subquery = query.subquery(Integer.class);
+            Join<Task, Employee> assignee = subquery.correlate(root).join("assignees");
+            subquery.select(assignee.get("id"))
+                    .where(cb.equal(assignee.get("position"), EmployeeRole.OWNER));
+            return cb.not(cb.exists(subquery));
         };
     }
 

@@ -5,6 +5,7 @@ import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
@@ -26,6 +27,8 @@ import static org.mockito.Mockito.mock;
  * osobny {@link #correlatedRoot}. Jego {@code join("x")} daje złączenie, którego {@code get("y")} to ścieżka
  * {@code "x.y"}, więc warunek w {@code EXISTS} weryfikuje się tak samo jak zwykły, np.
  * {@code cb.equal(path("assignees.id"), 5)}, a samo {@code EXISTS} - przez {@code cb.exists(subquery)}.
+ * {@code cb.exists(...)} zwraca stały {@link #exists}, więc {@code NOT EXISTS} weryfikuje się przez
+ * {@code cb.not(exists)}.
  * Złączenia na głównym {@link #root} nie są obsłużone - specyfikacje list nie powinny ich robić.
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
@@ -36,6 +39,7 @@ public final class CriteriaMocks<T> {
     public final CriteriaBuilder cb = mock(CriteriaBuilder.class);
     public final Subquery subquery = mock(Subquery.class);
     public final Root<T> correlatedRoot = mock(Root.class);
+    public final Predicate exists = mock(Predicate.class);
 
     private final Map<String, Path> paths = new HashMap<>();
     private final Map<Path, Expression> lowered = new HashMap<>();
@@ -47,6 +51,7 @@ public final class CriteriaMocks<T> {
         lenient().when(subquery.correlate(root)).thenReturn(correlatedRoot);
         lenient().when(correlatedRoot.join(anyString())).thenAnswer(invocation -> join(invocation.getArgument(0)));
         lenient().when(subquery.select(any())).thenReturn(subquery);
+        lenient().when(cb.exists(any())).thenReturn(exists);
         lenient().when(cb.lower(any())).thenAnswer(invocation ->
                 lowered.computeIfAbsent(invocation.getArgument(0), key -> mock(Expression.class)));
     }
