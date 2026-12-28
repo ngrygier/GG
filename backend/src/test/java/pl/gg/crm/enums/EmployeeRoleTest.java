@@ -32,4 +32,11 @@ class EmployeeRoleTest {
                         Permission.TASK_DELETE, Permission.ANNOUNCEMENT_CREATE, Permission.ANNOUNCEMENT_UPDATE,
                         Permission.ANNOUNCEMENT_DELETE);
     }
+
+    @Test
+    void ownerAndOfficeWorkerCreateTasksForThemselvesButProductionWorkerDoesNot() {
+        assertThat(EmployeeRole.OWNER.getPermissions()).contains(Permission.TASK_CREATE_OWN);
+        assertThat(EmployeeRole.OFFICE_WORKER.getPermissions()).contains(Permission.TASK_CREATE_OWN);
+        assertThat(EmployeeRole.PRODUCTION_WORKER.getPermissions()).doesNotContain(Permission.TASK_CREATE_OWN);
+    }
 }

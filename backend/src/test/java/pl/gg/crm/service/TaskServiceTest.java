@@ -12,6 +12,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import pl.gg.crm.common.pagination.PageResponse;
+import pl.gg.crm.dto.task.MyTaskRequestDTO;
 import pl.gg.crm.dto.task.TaskEmployeeDTO;
 import pl.gg.crm.dto.task.TaskRequestDTO;
 import pl.gg.crm.dto.task.TaskResponseDTO;
@@ -523,6 +524,69 @@ class TaskServiceTest {
 
         assertThat(page.content()).singleElement().extracting(response -> response.employees().getFirst().id()).isEqualTo(5);
         verify(currentEmployeeResolver).currentEmployee();
+    }
+
+    @Test
+    void createMyTaskAssignsOnlyCurrentEmployeeAndStartsAsTodo() {
+        given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
+        given(taskRepository.findProjectById(3)).willReturn(Optional.of(project(3)));
+        given(taskRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
+        Instant deadline = Instant.parse("2026-12-20T15:00:00.123456789Z");
+
+        TaskResponseDTO response = service().createMyTask(new MyTaskRequestDTO(" Okucia ", " Zamówić ", 3, deadline));
+
+        ArgumentCaptor<Task> saved = ArgumentCaptor.forClass(Task.class);
+        verify(taskRepository).save(saved.capture());
+        Task task = saved.getValue();
+        assertThat(task.getName()).isEqualTo("Okucia");
+        assertThat(task.getDescription()).isEqualTo("Zamówić");
+        assertThat(task.getStatus()).isEqualTo(TO_DO);
+        assertThat(task.getCompletedAt()).isNull();
+        assertThat(task.getCreatedAt()).isNotNull();
+        assertThat(task.getDeadline()).isEqualTo(Instant.parse("2026-12-20T15:00:00.123456Z"));
+        assertThat(task.getAssignees()).extracting(Employee::getId).containsExactly(5);
+        assertThat(response.employees()).extracting(TaskEmployeeDTO::id).containsExactly(5);
+        assertThat(response.project().name()).isEqualTo("Projekt 3");
+        verifyNoInteractions(employeeRepository);
+    }
+
+    @Test
+    void createMyTaskWithoutProjectLeavesProjectEmpty() {
+        given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
+        given(taskRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
+
+        TaskResponseDTO response = service().createMyTask(new MyTaskRequestDTO("Telefon", "Oddzwonić", null, null));
+
+        assertThat(response.project()).isNull();
+        assertThat(response.deadline()).isNull();
+        verify(taskRepository, never()).findProjectById(any());
+    }
+
+    @Test
+    void createMyTaskWithMissingProjectReturnsNotFound() {
+        given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
+        given(taskRepository.findProjectById(3)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service().createMyTask(new MyTaskRequestDTO("A", "B", 3, null)))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Project with id 3 not found");
+        verify(taskRepository, never()).save(any());
+    }
+
+    @Test
+    void createdMyTaskMatchesMyTasksOfItsAuthor() {
+        given(currentEmployeeResolver.currentEmployee()).willReturn(employee(5));
+        given(taskRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
+        given(taskRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
+
+        service().createMyTask(new MyTaskRequestDTO("Telefon", "Oddzwonić", null, null));
+        service().filterMyTasks(null, null, null, null, null, null, null, Pageable.ofSize(10));
+
+        ArgumentCaptor<Task> saved = ArgumentCaptor.forClass(Task.class);
+        verify(taskRepository).save(saved.capture());
+        // lista "Moich zadań" filtruje po przypisanym = zalogowany, a nowe zadanie ma właśnie jego wśród przypisanych
+        assertThat(saved.getValue().getAssignees()).extracting(Employee::getId).containsExactly(5);
+        verifyAssignedTo(applyCapturedSpecification(), 5);
     }
 
     @Test

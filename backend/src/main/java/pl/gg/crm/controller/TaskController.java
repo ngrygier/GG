@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import pl.gg.crm.common.pagination.PageRequests;
 import pl.gg.crm.common.pagination.PageResponse;
+import pl.gg.crm.dto.task.MyTaskRequestDTO;
 import pl.gg.crm.dto.task.TaskRequestDTO;
 import pl.gg.crm.dto.task.TaskResponseDTO;
 import pl.gg.crm.dto.task.TaskStatusRequestDTO;
@@ -129,6 +130,20 @@ public class TaskController {
         Pageable pageable = PageRequests.of(page, size, sort, TaskService.DEFAULT_SORT, TaskService.SORTABLE_FIELDS);
         return taskService.filterMyTasks(q, statuses, projectId,
                 deadlineFrom, deadlineTo, createdFrom, createdTo, pageable);
+    }
+
+    /**
+     * Nowe zadanie w "Moich zadaniach", przypisane automatycznie do zalogowanego pracownika. Body jak przy
+     * {@code POST /api/tasks}, ale bez pracowników ({@code employeeIds} jest ignorowane).
+     */
+    @PostMapping("/my")
+    public ResponseEntity<TaskResponseDTO> createMyTask(@Valid @RequestBody MyTaskRequestDTO request) {
+        TaskResponseDTO created = taskService.createMyTask(request);
+        URI location = ServletUriComponentsBuilder.fromCurrentRequestUri()
+                .path("/{id}")
+                .buildAndExpand(created.id())
+                .toUri();
+        return ResponseEntity.created(location).body(created);
     }
 
     @GetMapping("/my/{id}")

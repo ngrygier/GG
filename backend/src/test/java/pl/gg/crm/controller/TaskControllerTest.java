@@ -15,6 +15,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pl.gg.crm.common.pagination.PageResponse;
+import pl.gg.crm.dto.task.MyTaskRequestDTO;
 import pl.gg.crm.dto.task.TaskEmployeeDTO;
 import pl.gg.crm.dto.task.TaskRequestDTO;
 import pl.gg.crm.dto.task.TaskResponseDTO;
@@ -38,6 +39,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
@@ -454,6 +456,34 @@ class TaskControllerTest {
         verify(taskService).filterMyTasks(eq(null), eq(null), eq(3),
                 eq(LocalDate.of(2026, 12, 1)), eq(LocalDate.of(2026, 12, 31)),
                 eq(LocalDate.of(2026, 11, 1)), eq(LocalDate.of(2026, 11, 30)), any(Pageable.class));
+    }
+
+    @Test
+    void createMyTaskReturns201WithLocationUnderMyTasks() throws Exception {
+        given(taskService.createMyTask(any())).willReturn(response(4));
+
+        mvc.perform(post("/api/tasks/my").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isCreated())
+                .andExpect(header().string(HttpHeaders.LOCATION, endsWith("/api/tasks/my/4")))
+                .andExpect(jsonPath("$.id").value(4));
+
+        ArgumentCaptor<MyTaskRequestDTO> request = ArgumentCaptor.forClass(MyTaskRequestDTO.class);
+        verify(taskService).createMyTask(request.capture());
+        assertThat(request.getValue()).isEqualTo(new MyTaskRequestDTO("Pomiar blatu", "Pomiar u klienta", 3,
+                Instant.parse("2026-12-20T15:00:00Z")));
+        verify(taskService, never()).create(any());
+    }
+
+    @Test
+    void createMyTaskWithInvalidBodyReturns400AndDoesNotCallService() throws Exception {
+        mvc.perform(post("/api/tasks/my").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\" \",\"description\":\"\",\"deadline\":\"1800-01-01T00:00:00Z\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.name").exists())
+                .andExpect(jsonPath("$.errors.description").exists())
+                .andExpect(jsonPath("$.errors.deadlineSupported").exists())
+                .andExpect(jsonPath("$.errors.employeeIds").doesNotExist());
+        verifyNoInteractions(taskService);
     }
 
     @Test

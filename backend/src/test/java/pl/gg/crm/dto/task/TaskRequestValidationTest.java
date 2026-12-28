@@ -59,7 +59,7 @@ class TaskRequestValidationTest {
 
     @Test
     void lengthsAreLimited() {
-        assertThat(paths(new TaskRequestDTO("x".repeat(256), "x".repeat(TaskRequestDTO.MAX_DESCRIPTION_LENGTH + 1), Set.of(5),
+        assertThat(paths(new TaskRequestDTO("x".repeat(256), "x".repeat(TaskDetailsRequest.MAX_DESCRIPTION_LENGTH + 1), Set.of(5),
                 null, null)))
                 .containsExactlyInAnyOrder("name", "description");
     }
@@ -72,13 +72,29 @@ class TaskRequestValidationTest {
     }
 
     @Test
+    void myTaskWithoutProjectAndDeadlineIsValid() {
+        assertThat(paths(new MyTaskRequestDTO("Okucia", "Zamówić", null, null))).isEmpty();
+        assertThat(paths(new MyTaskRequestDTO("Okucia", "Zamówić", 3, Instant.parse("2026-12-20T15:00:00Z")))).isEmpty();
+    }
+
+    @Test
+    void myTaskHasSameRulesAsTask() {
+        assertThat(paths(new MyTaskRequestDTO(" ", "", null, null))).containsExactlyInAnyOrder("name", "description");
+        assertThat(paths(new MyTaskRequestDTO("x".repeat(256),
+                "x".repeat(TaskDetailsRequest.MAX_DESCRIPTION_LENGTH + 1), null, null)))
+                .containsExactlyInAnyOrder("name", "description");
+        assertThat(paths(new MyTaskRequestDTO("A", "B", null, Instant.parse("1899-12-31T23:59:59Z"))))
+                .containsExactly("deadlineSupported");
+    }
+
+    @Test
     void statusIsRequired() {
         assertThat(VALIDATOR.validate(new TaskStatusRequestDTO(null))).hasSize(1);
         assertThat(VALIDATOR.validate(new TaskStatusRequestDTO(TaskStatus.IN_PROGRESS))).isEmpty();
     }
 
-    private static Set<String> paths(TaskRequestDTO request) {
-        Set<ConstraintViolation<TaskRequestDTO>> violations = VALIDATOR.validate(request);
+    private static Set<String> paths(Object request) {
+        Set<ConstraintViolation<Object>> violations = VALIDATOR.validate(request);
         return violations.stream().map(violation -> violation.getPropertyPath().toString()).collect(Collectors.toSet());
     }
 }
