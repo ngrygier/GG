@@ -199,7 +199,13 @@ export const router = createBrowserRouter([
       { path: paths.settings, element: <SettingsPage /> },
       ...PLACEHOLDER_NAV.map((item) => ({
         path: item.to,
-        element: <PlaceholderPage title={item.label} />,
+        element: item.permission ? (
+          <RequirePermission permission={item.permission}>
+            <PlaceholderPage title={item.label} />
+          </RequirePermission>
+        ) : (
+          <PlaceholderPage title={item.label} />
+        ),
       })),
       { path: '*', element: <NotFoundPage /> },
     ],
