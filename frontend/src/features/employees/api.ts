@@ -6,6 +6,7 @@ import type {
   EmployeeCreated,
   EmployeeCreateRequest,
   EmployeeListParams,
+  EmployeePasswordReset,
   EmployeeTask,
   EmployeeTaskSummary,
   EmployeeUpdateRequest,
@@ -98,6 +99,15 @@ export function createEmployee(request: EmployeeCreateRequest): Promise<Employee
 /** `PUT /api/employees/{id}` - 409 przy zmianie stanowiska ostatniego właściciela. Wymaga `EMPLOYEE_UPDATE`. */
 export function updateEmployee(id: number, request: EmployeeUpdateRequest): Promise<Employee> {
   return http.put<Employee>(`${EMPLOYEES_PATH}/${id}`, request);
+}
+
+/**
+ * `POST /api/employees/{id}/reset-password` - nowe hasło tymczasowe; przy następnym logowaniu pracownik musi
+ * ustawić własne. Nie zmienia danych pracownika. 409 dla własnego konta i konta nieaktywnego, 404, gdy pracownik
+ * nie istnieje. Wymaga `EMPLOYEE_UPDATE`.
+ */
+export function resetEmployeePassword(id: number): Promise<EmployeePasswordReset> {
+  return http.post<EmployeePasswordReset>(`${EMPLOYEES_PATH}/${id}/reset-password`);
 }
 
 /**
