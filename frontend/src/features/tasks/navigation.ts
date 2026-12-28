@@ -14,7 +14,7 @@ export function isFromDetails(state: unknown): boolean {
 /** Adres powrotu do listy z zachowanymi filtrami; przyjmuje tylko adresy tej listy. */
 export function getListBackTarget(
   state: unknown,
-  listPath: typeof paths.tasks | typeof paths.announcements,
+  listPath: typeof paths.tasks | typeof paths.myTasks | typeof paths.announcements,
 ): string {
   const from = (state as { from?: unknown } | null)?.from;
   return typeof from === 'string' && (from === listPath || from.startsWith(`${listPath}?`))

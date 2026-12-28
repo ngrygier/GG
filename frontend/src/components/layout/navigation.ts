@@ -6,6 +6,7 @@ import {
   FolderOpen,
   IdCard,
   LayoutGrid,
+  ListTodo,
   PencilRuler,
   Settings,
   Users,
@@ -52,6 +53,13 @@ export const MAIN_NAV: readonly NavItem[] = [
     icon: ClipboardList,
     permission: Permissions.TASK_READ,
   },
+  // Zadania zalogowanego pracownika z możliwością dodania własnego - OWNER i OFFICE_WORKER.
+  {
+    to: paths.myTasks,
+    label: 'Moje zadania',
+    icon: ListTodo,
+    permission: Permissions.TASK_CREATE_OWN,
+  },
 ];
 
 /** Pozycje w stopce sidebara. */
@@ -65,6 +73,7 @@ const IMPLEMENTED_PATHS: readonly string[] = [
   paths.designers,
   paths.employees,
   paths.tasks,
+  paths.myTasks,
   paths.settings,
 ];
 

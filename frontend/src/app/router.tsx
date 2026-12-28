@@ -21,6 +21,8 @@ import { EmployeesListPage } from '@/features/employees/pages/EmployeesListPage'
 import { AnnouncementCreatePage } from '@/features/tasks/pages/AnnouncementCreatePage';
 import { AnnouncementEditPage } from '@/features/tasks/pages/AnnouncementEditPage';
 import { AnnouncementsListPage } from '@/features/tasks/pages/AnnouncementsListPage';
+import { MyTaskCreatePage } from '@/features/tasks/pages/MyTaskCreatePage';
+import { MyTasksListPage } from '@/features/tasks/pages/MyTasksListPage';
 import { TaskCreatePage } from '@/features/tasks/pages/TaskCreatePage';
 import { TaskDetailsPage } from '@/features/tasks/pages/TaskDetailsPage';
 import { TaskEditPage } from '@/features/tasks/pages/TaskEditPage';
@@ -167,6 +169,21 @@ export const router = createBrowserRouter([
               </RequirePermission>
             ),
           },
+        ],
+      },
+      {
+        // Dostęp na poziomie trasy - pozycja w menu jest ukryta z tego samego powodu, ale bezpośredni adres
+        // też musi być zablokowany (PRODUCTION_WORKER nie ma TASK_CREATE_OWN).
+        path: paths.myTasks,
+        element: (
+          <RequirePermission permission={Permissions.TASK_CREATE_OWN}>
+            <Outlet />
+          </RequirePermission>
+        ),
+        children: [
+          { index: true, element: <MyTasksListPage /> },
+          { path: paths.myTaskNew, element: <MyTaskCreatePage /> },
+          { path: paths.myTaskDetails, element: <TaskDetailsPage ownTasks /> },
         ],
       },
       {

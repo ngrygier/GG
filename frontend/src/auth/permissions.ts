@@ -19,6 +19,8 @@ export const Permissions = {
   TASK_READ: 'TASK_READ',
   TASK_VIEW_ALL: 'TASK_VIEW_ALL',
   TASK_CREATE: 'TASK_CREATE',
+  /** Dodanie zadania w "Moich zadaniach" (`POST /api/tasks/my`) - OWNER i OFFICE_WORKER. */
+  TASK_CREATE_OWN: 'TASK_CREATE_OWN',
   TASK_UPDATE: 'TASK_UPDATE',
   TASK_COMPLETE: 'TASK_COMPLETE',
   TASK_DELETE: 'TASK_DELETE',
