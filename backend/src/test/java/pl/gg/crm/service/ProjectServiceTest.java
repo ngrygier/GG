@@ -17,6 +17,7 @@ import pl.gg.crm.dto.project.ProjectStatusRequestDTO;
 import pl.gg.crm.dto.project.ProjectUpdateRequestDTO;
 import pl.gg.crm.entity.Client;
 import pl.gg.crm.entity.Project;
+import pl.gg.crm.enums.ProjectStatus;
 import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
@@ -63,8 +64,8 @@ class ProjectServiceTest {
         when(projectRepository.findAll(any(Specification.class), eq(pageable)))
                 .thenReturn(new PageImpl<>(List.of(project(3), project(4)), pageable, 5));
 
-        PageResponse<ProjectResponseDTO> result = projectService.filterProjects("kowalski blat", 5, "IN_PROGRESS",
-                "krak", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30), pageable);
+        PageResponse<ProjectResponseDTO> result = projectService.filterProjects("kowalski blat", 5,
+                ProjectStatus.IN_PRODUCTION, "krak", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30), pageable);
 
         assertThat(result.content()).extracting(ProjectResponseDTO::id).containsExactly(3, 4);
         assertThat(result.page()).isEqualTo(1);
@@ -78,7 +79,7 @@ class ProjectServiceTest {
         Pageable pageable = PageRequest.of(0, 10, ProjectService.DEFAULT_SORT);
         when(projectRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(Page.empty(pageable));
 
-        PageResponse<ProjectResponseDTO> result = projectService.filterProjects(" ", null, "", null, null, null,
+        PageResponse<ProjectResponseDTO> result = projectService.filterProjects(" ", null, null, null, null, null,
                 pageable);
 
         assertThat(result.content()).isEmpty();
@@ -141,7 +142,7 @@ class ProjectServiceTest {
         assertThat(result.clientId()).isEqualTo(8);
         assertThat(result.projectName()).isEqualTo("Blat kuchenny");
         assertThat(result.installationApartmentNumber()).isNull();
-        assertThat(project.getStatus()).isEqualTo("IN_PROGRESS");
+        assertThat(project.getStatus()).isEqualTo(ProjectStatus.IN_PRODUCTION);
     }
 
     @Test
@@ -211,7 +212,7 @@ class ProjectServiceTest {
         when(projectRepository.findById(3)).thenReturn(Optional.of(project));
         when(clientRepository.findById(5)).thenReturn(Optional.of(project.getClient()));
 
-        projectService.updateProject(3, new ProjectUpdateRequestDTO(5, "Nagrobek", "   ", "NEW",
+        projectService.updateProject(3, new ProjectUpdateRequestDTO(5, "Nagrobek", "   ", ProjectStatus.PENDING,
                 null, null, "Lipowa", "2", null, "00-002", "Kraków"));
 
         assertThat(project.getDescription()).isNull();
@@ -234,9 +235,9 @@ class ProjectServiceTest {
         when(projectRepository.findById(3)).thenReturn(Optional.of(project));
 
         ProjectResponseDTO result = projectService.updateStatus(3,
-                new ProjectStatusRequestDTO("DONE", LocalDate.of(2026, 3, 1)));
+                new ProjectStatusRequestDTO(ProjectStatus.COMPLETED, LocalDate.of(2026, 3, 1)));
 
-        assertThat(result.status()).isEqualTo("DONE");
+        assertThat(result.status()).isEqualTo(ProjectStatus.COMPLETED);
         assertThat(result.endDate()).isEqualTo(LocalDate.of(2026, 3, 1));
     }
 
@@ -246,9 +247,10 @@ class ProjectServiceTest {
         project.setEndDate(LocalDate.of(2026, 6, 1));
         when(projectRepository.findById(3)).thenReturn(Optional.of(project));
 
-        ProjectResponseDTO result = projectService.updateStatus(3, new ProjectStatusRequestDTO("DONE", null));
+        ProjectResponseDTO result = projectService.updateStatus(3,
+                new ProjectStatusRequestDTO(ProjectStatus.COMPLETED, null));
 
-        assertThat(result.status()).isEqualTo("DONE");
+        assertThat(result.status()).isEqualTo(ProjectStatus.COMPLETED);
         assertThat(result.endDate()).isEqualTo(LocalDate.of(2026, 6, 1));
     }
 
@@ -259,14 +261,14 @@ class ProjectServiceTest {
         when(projectRepository.findById(3)).thenReturn(Optional.of(project));
 
         assertThatThrownBy(() -> projectService.updateStatus(3,
-                new ProjectStatusRequestDTO("DONE", LocalDate.of(2026, 4, 1))))
+                new ProjectStatusRequestDTO(ProjectStatus.COMPLETED, LocalDate.of(2026, 4, 1))))
                 .isInstanceOf(InvalidRequestException.class);
     }
 
     // ---------- Helpers ----------
 
     private static ProjectUpdateRequestDTO updateRequest(Integer clientId, LocalDate start, LocalDate end) {
-        return new ProjectUpdateRequestDTO(clientId, "  Blat kuchenny ", "opis", " IN_PROGRESS ",
+        return new ProjectUpdateRequestDTO(clientId, "  Blat kuchenny ", "opis", ProjectStatus.IN_PRODUCTION,
                 start, end, "Polna", "1", "  ", "00-001", "Warszawa");
     }
 
@@ -281,7 +283,7 @@ class ProjectServiceTest {
         project.setId(id);
         project.setClient(client(5));
         project.setProjectName("Nagrobek");
-        project.setStatus("NEW");
+        project.setStatus(ProjectStatus.PENDING);
         project.setInstallationStreet("Lipowa");
         project.setInstallationBuildingNumber("2");
         project.setInstallationPostalCode("00-002");

@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
+import pl.gg.crm.enums.ProjectStatus;
 
 import java.time.LocalDate;
 
@@ -34,10 +35,10 @@ public class Project {
     @Column(name = "description", length = Integer.MAX_VALUE)
     private String description;
 
-    @Size(max = 30)
     @NotNull
+    @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
-    private String status;
+    private ProjectStatus status;
 
     @Column(name = "start_date")
     private LocalDate startDate;

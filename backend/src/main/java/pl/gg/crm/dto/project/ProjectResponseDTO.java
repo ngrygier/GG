@@ -1,5 +1,7 @@
 package pl.gg.crm.dto.project;
 
+import pl.gg.crm.enums.ProjectStatus;
+
 import java.time.LocalDate;
 
 public record ProjectResponseDTO(
@@ -8,7 +10,7 @@ public record ProjectResponseDTO(
         Integer offerId,
         String projectName,
         String description,
-        String status,
+        ProjectStatus status,
         LocalDate startDate,
         LocalDate endDate,
         String installationStreet,
