@@ -1,4 +1,4 @@
-import type { AuthSession } from './types';
+import type { AccessTokenClaims, AuthSession } from './types';
 
 /** Uprawnienia używane przez frontend - nazwy z enumu `pl.gg.crm.enums.Permission` backendu. */
 export const Permissions = {
@@ -30,6 +30,16 @@ export const Permissions = {
 } as const;
 
 export type PermissionName = (typeof Permissions)[keyof typeof Permissions];
+
+/**
+ * Jedyne "uprawnienie" w tokenie konta z hasłem tymczasowym (`AuthorityMapper.PASSWORD_CHANGE_REQUIRED`).
+ * Z takim tokenem backend przepuszcza wyłącznie `POST /auth/change-password`.
+ */
+const PASSWORD_CHANGE_REQUIRED = 'PASSWORD_CHANGE_REQUIRED';
+
+export function requiresPasswordChange(claims: AccessTokenClaims): boolean {
+  return claims.permissions.includes(PASSWORD_CHANGE_REQUIRED);
+}
 
 export function hasPermission(session: AuthSession | null, permission: PermissionName): boolean {
   return session?.claims.permissions.includes(permission) ?? false;

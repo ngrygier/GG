@@ -7,6 +7,8 @@
 export const paths = {
   home: '/',
   login: '/login',
+  /** Obowiązkowa zmiana hasła tymczasowego (poza layoutem CRM). */
+  changePassword: '/change-password',
   clients: '/clients',
   clientNew: '/clients/new',
   clientDetails: '/clients/:id',
@@ -69,7 +71,6 @@ export function employeeEditPath(id: number): string {
   return `${employeePath(id)}/edit`;
 }
 
-
 const REDIRECT_PARAM = 'redirect';
 
 /** Adres strony logowania z zapamiętanym miejscem powrotu (np. `/login?redirect=%2Fclients`). */
@@ -78,6 +79,14 @@ export function loginPath(returnTo?: string): string {
     return paths.login;
   }
   return `${paths.login}?${new URLSearchParams({ [REDIRECT_PARAM]: returnTo }).toString()}`;
+}
+
+/** Adres obowiązkowej zmiany hasła z zapamiętanym miejscem powrotu (jak {@link loginPath}). */
+export function changePasswordPath(returnTo?: string): string {
+  if (!returnTo || returnTo === paths.home) {
+    return paths.changePassword;
+  }
+  return `${paths.changePassword}?${new URLSearchParams({ [REDIRECT_PARAM]: returnTo }).toString()}`;
 }
 
 /**
@@ -91,7 +100,8 @@ export function getSafeRedirect(searchParams: URLSearchParams): string {
     !target.startsWith('/') ||
     target.startsWith('//') ||
     target.startsWith('/\\') ||
-    target.startsWith(paths.login)
+    target.startsWith(paths.login) ||
+    target.startsWith(paths.changePassword)
   ) {
     return paths.home;
   }

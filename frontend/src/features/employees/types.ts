@@ -65,6 +65,15 @@ export interface EmployeeCreated {
   temporaryPassword: string;
 }
 
+/**
+ * `PasswordResetResponseDTO` - odpowiedź resetu hasła przez administratora. Hasło tymczasowe jest zwracane tylko
+ * raz (w bazie jest hash), dlatego trzymamy je wyłącznie w stanie okna i nigdzie nie zapisujemy.
+ */
+export interface EmployeePasswordReset {
+  username: string;
+  temporaryPassword: string;
+}
+
 /** `TaskSummaryResponseDTO` */
 export interface EmployeeTaskSummary {
   total: number;

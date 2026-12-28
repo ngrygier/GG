@@ -46,6 +46,7 @@ const IMPLEMENTED_PATHS: readonly string[] = [
   paths.designers,
   paths.employees,
   paths.tasks,
+  paths.settings,
 ];
 
 /** Moduły jeszcze niezaimplementowane - prowadzą do strony "Moduł w przygotowaniu". */

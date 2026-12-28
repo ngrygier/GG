@@ -1,10 +1,12 @@
 import {
   useId,
+  useState,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { cx } from '@/utils/cx';
 import styles from './FormField.module.scss';
 
@@ -57,6 +59,60 @@ export function TextField({ label, error, id, className, ...rest }: TextFieldPro
         aria-describedby={error ? `${inputId}-error` : undefined}
         {...rest}
       />
+    </FieldShell>
+  );
+}
+
+type PasswordFieldProps = Omit<TextFieldProps, 'type'>;
+
+/**
+ * Pole hasła z przyciskiem pokazania / ukrycia wpisanej wartości. Wartość jest wyłącznie w stanie formularza -
+ * pole niczego nie zapisuje.
+ */
+export function PasswordField({
+  label,
+  error,
+  id,
+  className,
+  disabled,
+  ...rest
+}: PasswordFieldProps) {
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
+  const [visible, setVisible] = useState(false);
+  const toggleLabel = visible ? 'Ukryj hasło' : 'Pokaż hasło';
+
+  return (
+    <FieldShell id={inputId} label={label} error={error} required={rest.required}>
+      <div className={styles.passwordControl}>
+        <input
+          id={inputId}
+          type={visible ? 'text' : 'password'}
+          className={cx(styles.control, styles.passwordInput, error && styles.invalid, className)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${inputId}-error` : undefined}
+          disabled={disabled}
+          spellCheck={false}
+          autoCapitalize="off"
+          {...rest}
+        />
+        <button
+          type="button"
+          className={styles.visibilityToggle}
+          aria-label={toggleLabel}
+          aria-controls={inputId}
+          aria-pressed={visible}
+          title={toggleLabel}
+          disabled={disabled}
+          onClick={() => setVisible((value) => !value)}
+        >
+          {visible ? (
+            <EyeOff size={16} strokeWidth={1.75} aria-hidden="true" />
+          ) : (
+            <Eye size={16} strokeWidth={1.75} aria-hidden="true" />
+          )}
+        </button>
+      </div>
     </FieldShell>
   );
 }

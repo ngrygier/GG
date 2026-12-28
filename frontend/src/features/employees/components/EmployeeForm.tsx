@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { Briefcase, Phone, User } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { SelectField, TextField, type SelectOption } from '@/components/ui/FormField';
@@ -26,6 +33,11 @@ interface EmployeeFormProps {
   onCancel: () => void;
   /** Pole e-mail konta - tylko przy dodawaniu (backend nie pozwala go później zmienić). */
   withEmail?: boolean;
+  /**
+   * Dodatkowe sekcje pod "Zatrudnienie" (np. dostęp do systemu w edycji). Ich operacje są niezależne od zapisu
+   * formularza - przyciski w nich nie wysyłają formularza.
+   */
+  extraSections?: ReactNode;
 }
 
 /** Formularz danych pracownika, wspólny dla dodawania i edycji. */
@@ -35,6 +47,7 @@ export function EmployeeForm({
   onSubmit,
   onCancel,
   withEmail = false,
+  extraSections,
 }: EmployeeFormProps) {
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState<EmployeeFormErrors>({});
@@ -165,6 +178,8 @@ export function EmployeeForm({
         </div>
         <p className={styles.hint}>Stanowisko decyduje o uprawnieniach w systemie.</p>
       </SectionCard>
+
+      {extraSections}
 
       <div className={styles.actions}>
         <Button variant="ghost" onClick={onCancel} disabled={isSubmitting}>

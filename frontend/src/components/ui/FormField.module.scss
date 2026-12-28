@@ -44,6 +44,44 @@
   resize: vertical;
 }
 
+.password-control {
+  position: relative;
+}
+
+.password-input {
+  padding-right: calc(#{$control-height} + #{$space-1});
+}
+
+.visibility-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: $control-height;
+  height: $control-height;
+  padding: 0;
+  border: none;
+  border-radius: $radius-sm;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--color-text);
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+}
+
 .invalid {
   border-color: var(--color-danger);
 }

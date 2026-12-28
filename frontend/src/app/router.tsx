@@ -1,10 +1,11 @@
-
 import { createBrowserRouter, Outlet } from 'react-router';
 import { Permissions } from '@/auth/permissions';
 import { RequireAuth } from '@/auth/RequireAuth';
 import { RequirePermission } from '@/auth/RequirePermission';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { PLACEHOLDER_NAV } from '@/components/layout/navigation';
+import { ChangePasswordPage } from '@/features/account/pages/ChangePasswordPage';
+import { SettingsPage } from '@/features/account/pages/SettingsPage';
 import { ClientCreatePage } from '@/features/clients/pages/ClientCreatePage';
 import { ClientEditPage } from '@/features/clients/pages/ClientEditPage';
 import { ClientProfilePage } from '@/features/clients/pages/ClientProfilePage';
@@ -35,6 +36,15 @@ export const router = createBrowserRouter([
   {
     path: paths.login,
     element: <LoginPage />,
+    errorElement: <RouteErrorPage />,
+  },
+  {
+    path: paths.changePassword,
+    element: (
+      <RequireAuth>
+        <ChangePasswordPage />
+      </RequireAuth>
+    ),
     errorElement: <RouteErrorPage />,
   },
   {
@@ -186,6 +196,7 @@ export const router = createBrowserRouter([
           },
         ],
       },
+      { path: paths.settings, element: <SettingsPage /> },
       ...PLACEHOLDER_NAV.map((item) => ({
         path: item.to,
         element: <PlaceholderPage title={item.label} />,

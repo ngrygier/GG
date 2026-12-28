@@ -1,0 +1,47 @@
+@use '@/styles/abstracts' as *;
+
+.description {
+  margin-top: -$space-2;
+  margin-bottom: $space-3;
+  font-size: $font-size-xs;
+  color: var(--color-text-muted);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-3 $space-6;
+  padding: $space-3 $space-4;
+  border-radius: $radius-sm;
+  background-color: var(--color-surface-muted);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: $space-1;
+  max-width: 40rem;
+}
+
+.heading {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+}
+
+.hint {
+  font-size: $font-size-xs;
+  color: var(--color-text-muted);
+}
+
+.dialog-text {
+  margin-bottom: $space-1;
+}
+
+.error {
+  padding: $space-2 $space-3;
+  border-radius: $radius-sm;
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger);
+}
