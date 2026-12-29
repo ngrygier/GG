@@ -18,6 +18,7 @@ import pl.gg.crm.dto.offer.OfferRequestDTO;
 import pl.gg.crm.dto.offer.OfferResponseDTO;
 import pl.gg.crm.dto.offer.OfferStatusRequestDTO;
 import pl.gg.crm.entity.Client;
+import pl.gg.crm.entity.Contract;
 import pl.gg.crm.entity.Employee;
 import pl.gg.crm.entity.Offer;
 import pl.gg.crm.enums.OfferStatus;
@@ -25,6 +26,7 @@ import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.repository.ClientRepository;
+import pl.gg.crm.repository.ContractRepository;
 import pl.gg.crm.repository.EmployeeRepository;
 import pl.gg.crm.repository.OfferRepository;
 import pl.gg.crm.security.user.CurrentUserIdResolver;
@@ -58,6 +60,9 @@ class OfferServiceTest {
     private EmployeeRepository employeeRepository;
 
     @Mock
+    private ContractRepository contractRepository;
+
+    @Mock
     private CurrentUserIdResolver currentUserIdResolver;
 
     private final Authentication authentication = mock(Authentication.class);
@@ -66,7 +71,8 @@ class OfferServiceTest {
 
     @BeforeEach
     void setUp() {
-        offerService = new OfferService(offerRepository, clientRepository, employeeRepository, currentUserIdResolver);
+        offerService = new OfferService(offerRepository, clientRepository, employeeRepository, contractRepository,
+                currentUserIdResolver);
     }
 
     // ---------- List ----------
@@ -85,6 +91,24 @@ class OfferServiceTest {
         assertThat(result.content()).extracting(OfferResponseDTO::offerNumber).containsExactly("OF/1");
         assertThat(result.page()).isEqualTo(1);
         assertThat(result.totalElements()).isEqualTo(6);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void returnsContractIdOnlyForOfferWithContract() {
+        Pageable pageable = PageRequest.of(0, 10, OfferService.DEFAULT_SORT);
+        Offer withContract = offer(1, "OF/1");
+        Contract contract = new Contract();
+        contract.setId(12);
+        contract.setOffer(withContract);
+        when(offerRepository.findAll(any(Specification.class), eq(pageable)))
+                .thenReturn(new PageImpl<>(List.of(withContract, offer(2, "OF/2")), pageable, 2));
+        when(contractRepository.findByOffer_IdIn(List.of(1, 2))).thenReturn(List.of(contract));
+
+        PageResponse<OfferResponseDTO> result = offerService.filterOffers(null, null, null, null, null, null,
+                null, null, pageable);
+
+        assertThat(result.content()).extracting(OfferResponseDTO::contractId).containsExactly(12, null);
     }
 
     @Test
@@ -297,7 +321,7 @@ class OfferServiceTest {
         OfferResponseDTO result = offerService.updateOfferStatus(1, new OfferStatusRequestDTO(OfferStatus.ACCEPTED));
 
         assertThat(result).isEqualTo(new OfferResponseDTO(1, 5, 7, "OF/1", LocalDate.of(2026, 11, 1),
-                LocalDate.of(2026, 12, 1), new BigDecimal("1000.00"), "ACCEPTED", "granit"));
+                LocalDate.of(2026, 12, 1), new BigDecimal("1000.00"), "ACCEPTED", "granit", null));
     }
 
     @Test

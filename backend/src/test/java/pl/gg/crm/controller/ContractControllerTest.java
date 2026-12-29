@@ -57,7 +57,8 @@ class ContractControllerTest {
     @Test
     @WithMockUser(authorities = "CONTRACT_READ")
     void returnsNewestContractsByDefault() throws Exception {
-        when(contractService.getContracts(PageRequest.of(0, 10, ContractService.DEFAULT_SORT)))
+        when(contractService.filterContracts(null, null, null, null, null, null, null,
+                PageRequest.of(0, 10, ContractService.DEFAULT_SORT)))
                 .thenReturn(new PageResponse<>(List.of(contract()), 0, 10, 1, 1, true, true, false, false));
 
         mvc.perform(get("/api/contracts"))
@@ -69,12 +70,23 @@ class ContractControllerTest {
 
     @Test
     @WithMockUser(authorities = "CONTRACT_READ")
-    void passesPaginationAndSort() throws Exception {
-        when(contractService.getContracts(
+    void passesFiltersPaginationAndSort() throws Exception {
+        when(contractService.filterContracts("kowalski UM/1", 5, ContractStatus.SIGNED, 3, 8,
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30),
                 PageRequest.of(1, 5, Sort.by(Sort.Direction.DESC, "contractValue").and(Sort.by("id")))))
                 .thenReturn(new PageResponse<>(List.of(), 1, 5, 0, 0, false, true, false, true));
 
-        mvc.perform(get("/api/contracts").param("page", "1").param("size", "5").param("sort", "contractValue,desc"))
+        mvc.perform(get("/api/contracts")
+                        .param("q", "kowalski UM/1")
+                        .param("clientId", "5")
+                        .param("status", "SIGNED")
+                        .param("offerId", "3")
+                        .param("projectId", "8")
+                        .param("signedDateFrom", "2026-01-01")
+                        .param("signedDateTo", "2026-06-30")
+                        .param("page", "1")
+                        .param("size", "5")
+                        .param("sort", "contractValue,desc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page").value(1));
     }
@@ -83,6 +95,15 @@ class ContractControllerTest {
     @WithMockUser(authorities = "CONTRACT_READ")
     void returns400ForUnknownSortField() throws Exception {
         mvc.perform(get("/api/contracts").param("sort", "documentPath")).andExpect(status().isBadRequest());
+        verifyNoInteractions(contractService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "CONTRACT_READ")
+    void returns400ForInvalidFilters() throws Exception {
+        mvc.perform(get("/api/contracts").param("status", "WHATEVER")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/contracts").param("signedDateFrom", "01.01.2026")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/contracts").param("q", "a".repeat(101))).andExpect(status().isBadRequest());
         verifyNoInteractions(contractService);
     }
 

@@ -69,6 +69,7 @@ class OfferControllerTest {
         mvc.perform(get("/api/offers"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].offerNumber").value("OF/1"))
+                .andExpect(jsonPath("$.content[0].contractId").value(12))
                 .andExpect(jsonPath("$.totalElements").value(1));
     }
 
@@ -336,6 +337,6 @@ class OfferControllerTest {
 
     private static OfferResponseDTO offer(Integer id) {
         return new OfferResponseDTO(id, 5, 7, "OF/1", LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 1),
-                new BigDecimal("1000.00"), "DRAFT", "granit");
+                new BigDecimal("1000.00"), "DRAFT", "granit", 12);
     }
 }

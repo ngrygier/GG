@@ -1,7 +1,10 @@
 package pl.gg.crm.controller;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -21,9 +24,11 @@ import pl.gg.crm.dto.contract.ContractFromOfferRequestDTO;
 import pl.gg.crm.dto.contract.ContractRequestDTO;
 import pl.gg.crm.dto.contract.ContractResponseDTO;
 import pl.gg.crm.dto.contract.ContractStatusRequestDTO;
+import pl.gg.crm.enums.ContractStatus;
 import pl.gg.crm.service.ContractService;
 
 import java.net.URI;
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api/contracts")
@@ -32,15 +37,28 @@ public class ContractController {
 
     private final ContractService contractService;
 
+    /**
+     * Lista z opcjonalnymi filtrami łączonymi AND (WF30), np.
+     * {@code ?q=kowalski UM/12&clientId=5&status=SIGNED&signedDateFrom=2026-01-01&signedDateTo=2026-06-30}.
+     * {@code q} - wyszukiwanie po numerze umowy i nazwie klienta, daty {@code yyyy-MM-dd} włącznie.
+     */
     @GetMapping
     @PreAuthorize("hasAuthority('CONTRACT_READ')")
     public PageResponse<ContractResponseDTO> getContracts(
+            @RequestParam(required = false) @Size(max = 100) String q,
+            @RequestParam(required = false) Integer clientId,
+            @RequestParam(required = false) ContractStatus status,
+            @RequestParam(required = false) Integer offerId,
+            @RequestParam(required = false) Integer projectId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate signedDateFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate signedDateTo,
             @RequestParam(defaultValue = PageRequests.DEFAULT_PAGE) int page,
             @RequestParam(defaultValue = PageRequests.DEFAULT_SIZE) int size,
             @RequestParam(required = false) String sort
     ) {
-        return contractService.getContracts(
-                PageRequests.of(page, size, sort, ContractService.DEFAULT_SORT, ContractService.SORTABLE_FIELDS));
+        Pageable pageable = PageRequests.of(page, size, sort, ContractService.DEFAULT_SORT, ContractService.SORTABLE_FIELDS);
+        return contractService.filterContracts(q, clientId, status, offerId, projectId, signedDateFrom, signedDateTo,
+                pageable);
     }
 
     @GetMapping("/{id}")

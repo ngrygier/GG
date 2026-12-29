@@ -2,6 +2,7 @@ package pl.gg.crm.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -14,6 +15,7 @@ import pl.gg.crm.dto.offer.OfferRequestDTO;
 import pl.gg.crm.dto.offer.OfferResponseDTO;
 import pl.gg.crm.dto.offer.OfferStatusRequestDTO;
 import pl.gg.crm.entity.Client;
+import pl.gg.crm.entity.Contract;
 import pl.gg.crm.entity.Employee;
 import pl.gg.crm.entity.Offer;
 import pl.gg.crm.enums.OfferStatus;
@@ -21,6 +23,7 @@ import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.repository.ClientRepository;
+import pl.gg.crm.repository.ContractRepository;
 import pl.gg.crm.repository.EmployeeRepository;
 import pl.gg.crm.repository.OfferRepository;
 import pl.gg.crm.repository.specification.OfferSpecifications;
@@ -30,7 +33,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Offer module (SWS WF21, WF22, WF23, WF24, WF25).
@@ -50,6 +55,7 @@ public class OfferService {
     private final OfferRepository offerRepository;
     private final ClientRepository clientRepository;
     private final EmployeeRepository employeeRepository;
+    private final ContractRepository contractRepository;
     private final CurrentUserIdResolver currentUserIdResolver;
 
     /** Lista z opcjonalnymi filtrami łączonymi AND (WF24); puste parametry są pomijane. */
@@ -96,7 +102,9 @@ public class OfferService {
             specs.add(OfferSpecifications.amountTo(amountTo));
         }
 
-        return PageResponse.from(offerRepository.findAll(Specification.allOf(specs), pageable), this::toDTO);
+        Page<Offer> offers = offerRepository.findAll(Specification.allOf(specs), pageable);
+        Map<Integer, Integer> contractIds = findContractIds(offers.getContent());
+        return PageResponse.from(offers, offer -> toDTO(offer, contractIds.get(offer.getId())));
     }
 
     @Transactional(readOnly = true)
@@ -194,7 +202,17 @@ public class OfferService {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
+    /** Id umów według id oferty - jedno zapytanie dla całej strony. */
+    private Map<Integer, Integer> findContractIds(List<Offer> offers) {
+        return contractRepository.findByOffer_IdIn(offers.stream().map(Offer::getId).toList()).stream()
+                .collect(Collectors.toMap(contract -> contract.getOffer().getId(), Contract::getId));
+    }
+
     private OfferResponseDTO toDTO(Offer offer) {
+        return toDTO(offer, findContractIds(List.of(offer)).get(offer.getId()));
+    }
+
+    private static OfferResponseDTO toDTO(Offer offer, Integer contractId) {
         return new OfferResponseDTO(
                 offer.getId(),
                 offer.getClient().getId(),
@@ -204,7 +222,8 @@ public class OfferService {
                 offer.getValidUntil(),
                 offer.getTotalAmount(),
                 offer.getStatus(),
-                offer.getDescription()
+                offer.getDescription(),
+                contractId
         );
     }
 }
