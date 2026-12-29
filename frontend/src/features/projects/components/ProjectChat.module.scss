@@ -1,0 +1,250 @@
+@use '@/styles/abstracts' as *;
+
+// Komunikator: przewijana lista wiadomości i pole wpisywania zawsze widoczne na dole.
+.chat {
+  display: flex;
+  flex-direction: column;
+  height: clamp(26rem, calc(100vh - 22rem), 44rem);
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: $radius-md;
+  background-color: var(--color-surface);
+}
+
+.list {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: $space-4;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background-color: #f8f9fa;
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+
+  @include respond-from(md) {
+    padding: $space-4 $space-6;
+  }
+}
+
+.refresh-error {
+  padding: $space-2 $space-4;
+  border-bottom: 1px solid var(--color-border);
+  background-color: var(--color-danger-bg);
+  font-size: $font-size-xs;
+  color: var(--color-danger);
+}
+
+.older {
+  display: flex;
+  justify-content: center;
+  margin-bottom: $space-3;
+}
+
+.messages {
+  display: flex;
+  flex-direction: column;
+  gap: $space-1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day {
+  display: flex;
+  justify-content: center;
+  margin: $space-3 0 $space-2;
+
+  span {
+    padding: 2px $space-3;
+    border-radius: $radius-full;
+    background-color: var(--color-surface-muted);
+    font-size: $font-size-xs;
+    color: var(--color-text-muted);
+    text-transform: capitalize;
+  }
+}
+
+.message {
+  display: flex;
+  align-items: flex-end;
+  gap: $space-2;
+  max-width: min(42rem, 85%);
+}
+
+.group-start {
+  margin-top: $space-2;
+}
+
+.own {
+  align-self: flex-end;
+  flex-direction: row-reverse;
+}
+
+.avatar-slot {
+  flex: 0 0 2rem;
+  align-self: flex-start;
+  width: 2rem;
+  margin-top: 1.1rem; // na wysokości dymka, pod podpisem autora
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+
+  .own & {
+    align-items: flex-end;
+  }
+}
+
+.meta {
+  padding: 0 $space-1;
+  font-size: $font-size-xs;
+  color: var(--color-text-muted);
+}
+
+.author {
+  font-weight: $font-weight-semibold;
+  color: var(--color-text);
+}
+
+.bubble {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 2px $space-3;
+  max-width: 100%;
+  padding: $space-2 $space-3;
+  border: 1px solid var(--color-border);
+  border-radius: $radius-lg $radius-lg $radius-lg $radius-sm;
+  background-color: var(--color-surface);
+
+  .own & {
+    border-color: transparent;
+    border-radius: $radius-lg $radius-lg $radius-sm $radius-lg;
+    background-color: var(--color-dark);
+    color: #ffffff;
+  }
+}
+
+.content {
+  min-width: 0;
+  font-size: $font-size-sm;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.time {
+  margin-left: auto;
+  font-size: $font-size-2xs;
+  color: var(--color-text-muted);
+
+  .own & {
+    color: var(--color-sidebar-text);
+  }
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: $space-2;
+  height: 100%;
+  padding: $space-6;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.empty-title {
+  font-size: $font-size-base;
+  font-weight: $font-weight-semibold;
+  color: var(--color-text);
+}
+
+.empty-text {
+  max-width: 26rem;
+  font-size: $font-size-sm;
+}
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: $space-1;
+  padding: $space-3 $space-4;
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+}
+
+.send-error {
+  padding: $space-2 $space-3;
+  border-radius: $radius-sm;
+  background-color: var(--color-danger-bg);
+  font-size: $font-size-sm;
+  color: var(--color-danger);
+}
+
+.input-row {
+  display: flex;
+  align-items: flex-end;
+  gap: $space-2;
+}
+
+.input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: $control-height;
+  max-height: 10rem;
+  padding: $space-2 $space-3;
+  border: 1px solid transparent;
+  border-radius: $radius-sm;
+  background-color: var(--color-surface-muted);
+  font-size: $font-size-sm;
+  line-height: 1.45;
+  resize: none;
+  field-sizing: content;
+
+  &::placeholder {
+    color: var(--color-text-muted);
+  }
+
+  &:focus {
+    outline: none;
+    border-color: var(--color-border);
+    background-color: var(--color-surface);
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.input-invalid {
+  border-color: var(--color-danger);
+}
+
+// Na telefonie przycisk wysyłania ma samą ikonę.
+.send-label {
+  @media (max-width: 575px) {
+    @include visually-hidden;
+  }
+}
+
+.hint-row {
+  display: flex;
+  justify-content: space-between;
+  gap: $space-3;
+  font-size: $font-size-2xs;
+  color: var(--color-text-muted);
+}
+
+.counter-invalid {
+  font-weight: $font-weight-semibold;
+  color: var(--color-danger);
+}

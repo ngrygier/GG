@@ -1,0 +1,13 @@
+@use '@/styles/abstracts' as *;
+
+// Projekt graficzny: wyszukiwarka na całą szerokość karty, przycisk filtrów przy prawej krawędzi.
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  margin: $space-4 0 $space-2;
+}
+
+.search {
+  flex: 1 1 0;
+}

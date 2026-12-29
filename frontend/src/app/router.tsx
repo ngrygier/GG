@@ -25,6 +25,9 @@ import { OfferCreatePage } from '@/features/offers/pages/OfferCreatePage';
 import { OfferDetailsPage } from '@/features/offers/pages/OfferDetailsPage';
 import { OfferEditPage } from '@/features/offers/pages/OfferEditPage';
 import { OffersListPage } from '@/features/offers/pages/OffersListPage';
+import { ProjectDetailsPage } from '@/features/projects/pages/ProjectDetailsPage';
+import { ProjectEditPage } from '@/features/projects/pages/ProjectEditPage';
+import { ProjectsListPage } from '@/features/projects/pages/ProjectsListPage';
 import { AnnouncementCreatePage } from '@/features/tasks/pages/AnnouncementCreatePage';
 import { AnnouncementEditPage } from '@/features/tasks/pages/AnnouncementEditPage';
 import { AnnouncementsListPage } from '@/features/tasks/pages/AnnouncementsListPage';
@@ -145,6 +148,27 @@ export const router = createBrowserRouter([
             element: (
               <RequirePermission permission={Permissions.OFFER_UPDATE}>
                 <OfferEditPage />
+              </RequirePermission>
+            ),
+          },
+        ],
+      },
+      {
+        // Projekty nie mają strony tworzenia - backend nie udostępnia jeszcze `POST /api/projects`.
+        path: paths.projects,
+        element: (
+          <RequirePermission permission={Permissions.PROJECT_READ}>
+            <Outlet />
+          </RequirePermission>
+        ),
+        children: [
+          { index: true, element: <ProjectsListPage /> },
+          { path: paths.projectDetails, element: <ProjectDetailsPage /> },
+          {
+            path: paths.projectEdit,
+            element: (
+              <RequirePermission permission={Permissions.PROJECT_UPDATE}>
+                <ProjectEditPage />
               </RequirePermission>
             ),
           },

@@ -1,0 +1,55 @@
+@use '@/styles/abstracts' as *;
+
+// Wspólne style szczegółów projektu i strony edycji (jak w module Umowy).
+
+.card {
+  gap: $space-4;
+}
+
+.title {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: $space-2;
+}
+
+.heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-2 $space-3;
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: $font-size-xl;
+  font-weight: $font-weight-bold;
+  line-height: 1.2;
+}
+
+.status {
+  padding: 2px $space-3;
+  border-radius: $radius-full;
+  background-color: var(--color-surface-muted);
+}
+
+.meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-2 $space-3;
+}
+
+.meta {
+  font-size: $font-size-sm;
+  color: var(--color-text-muted);
+}
+
+.panel {
+  min-width: 0;
+}

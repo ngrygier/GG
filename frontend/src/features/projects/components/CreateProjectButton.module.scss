@@ -1,0 +1,7 @@
+@use '@/styles/abstracts' as *;
+
+.note {
+  margin-top: $space-3;
+  font-size: $font-size-sm;
+  color: var(--color-text-muted);
+}

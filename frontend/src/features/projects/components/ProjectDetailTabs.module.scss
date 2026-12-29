@@ -1,0 +1,40 @@
+@use '@/styles/abstracts' as *;
+
+// Linia pod zakładkami jako cień wewnętrzny - aktywna zakładka przykrywa ją swoim podkreśleniem
+// bez ujemnego marginesu (który wywoływał pionowy pasek przewijania).
+.tabs {
+  display: flex;
+  gap: $space-1;
+  overflow: auto hidden;
+  box-shadow: inset 0 -1px 0 var(--color-border);
+  scrollbar-width: none;
+}
+
+.tab {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: $space-2;
+  min-height: $control-height;
+  padding: 0 $space-4;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition:
+    color $transition-fast,
+    border-color $transition-fast;
+
+  &:hover:not(.active) {
+    color: var(--color-text);
+  }
+}
+
+.active {
+  border-bottom-color: var(--color-accent);
+  font-weight: $font-weight-semibold;
+  color: var(--color-text);
+}

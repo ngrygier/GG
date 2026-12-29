@@ -1,0 +1,120 @@
+@use '@/styles/abstracts' as *;
+
+// Dwie kolumny na szerokim ekranie: dane projektu (szersza) i powiązania (klient, umowa, oferta).
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: $space-4;
+
+  @include respond-from(xl) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+  min-width: 0;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: $space-2;
+
+  @include respond-from(md) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: $space-4;
+  }
+}
+
+.stack {
+  display: grid;
+  gap: $space-2;
+}
+
+.description {
+  display: flex;
+  flex-direction: column;
+  gap: $space-1;
+  margin-top: $space-4;
+}
+
+.description-label {
+  font-size: $font-size-xs;
+  font-weight: $font-weight-medium;
+  color: var(--color-text-muted);
+}
+
+.description-text {
+  font-size: $font-size-sm;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  font-size: $font-size-sm;
+  color: var(--color-text-muted);
+}
+
+.link {
+  display: inline-block;
+  margin-top: $space-3;
+  font-size: $font-size-sm;
+  color: inherit;
+}
+
+.address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-3;
+  padding: $space-3 $space-4;
+  border-radius: $radius-sm;
+  background-color: var(--color-surface-muted);
+}
+
+.address-icon {
+  flex: 0 0 auto;
+  color: var(--color-accent-hover);
+}
+
+.address-text {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  min-width: 0;
+  font-size: $font-size-sm;
+  font-style: normal;
+  overflow-wrap: anywhere;
+}
+
+.address-street {
+  font-size: $font-size-base;
+  font-weight: $font-weight-semibold;
+}
+
+.address-parts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $space-3 $space-4;
+  margin: $space-4 0 0;
+
+  @include respond-from(md) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  dt {
+    font-size: $font-size-2xs;
+    color: var(--color-text-muted);
+  }
+
+  dd {
+    margin: 0;
+    font-size: $font-size-sm;
+    font-weight: $font-weight-medium;
+    overflow-wrap: anywhere;
+  }
+}

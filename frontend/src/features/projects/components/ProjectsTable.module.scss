@@ -1,0 +1,27 @@
+@use '@/styles/abstracts' as *;
+
+// Proporcje kolumn z projektu graficznego: wąski status, klient i szeroka kolumna zamówienia.
+.table {
+  :global(th:nth-child(1)) {
+    width: 20%;
+  }
+
+  :global(th:nth-child(2)) {
+    width: 25%;
+  }
+}
+
+.text {
+  overflow-wrap: anywhere;
+}
+
+// Nazwa zamówienia jest linkiem (dostęp z klawiatury), ale wygląda jak zwykły tekst - jak w projekcie.
+.link {
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
