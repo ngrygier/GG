@@ -72,6 +72,7 @@ const IMPLEMENTED_PATHS: readonly string[] = [
   paths.clients,
   paths.designers,
   paths.offers,
+  paths.projects,
   paths.contracts,
   paths.employees,
   paths.tasks,

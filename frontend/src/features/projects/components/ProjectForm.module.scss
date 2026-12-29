@@ -1,0 +1,144 @@
+@use '@/styles/abstracts' as *;
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+}
+
+.form-error {
+  padding: $space-3 $space-4;
+  border-radius: $radius-sm;
+  background-color: var(--color-danger-bg);
+  font-size: $font-size-sm;
+  color: var(--color-danger);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: $space-3;
+
+  @include respond-from(md) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: $space-6;
+  }
+}
+
+.wide {
+  @include respond-from(md) {
+    grid-column: 1 / -1;
+  }
+}
+
+.dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $space-3;
+}
+
+// Adres: ulica szeroko, numery wąsko; kod pocztowy i miasto w drugim wierszu.
+.address-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $space-3;
+
+  @include respond-from(md) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    column-gap: $space-4;
+  }
+}
+
+.street {
+  grid-column: 1 / -1;
+
+  @include respond-from(md) {
+    grid-column: span 4;
+  }
+}
+
+.city {
+  @include respond-from(md) {
+    grid-column: span 3;
+  }
+}
+
+.address-grid > :not(.street, .city) {
+  @include respond-from(md) {
+    grid-column: span 1;
+  }
+}
+
+// Kod pocztowy na desktopie zajmuje 3 kolumny, żeby razem z miastem wypełnić wiersz.
+.address-grid > :nth-child(4) {
+  @include respond-from(md) {
+    grid-column: span 3;
+  }
+}
+
+.hint {
+  margin-top: $space-1;
+  font-size: $font-size-xs;
+  color: var(--color-text-muted);
+}
+
+.readonly-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $space-2;
+}
+
+.readonly-label {
+  font-size: $font-size-xs;
+  font-weight: $font-weight-medium;
+  color: var(--color-text-muted);
+}
+
+.readonly-value {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+}
+
+.client-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: $space-2;
+  padding: $space-2 $space-3;
+  border-radius: $radius-sm;
+  background-color: var(--color-surface-muted);
+  font-size: $font-size-sm;
+}
+
+.client-name {
+  font-weight: $font-weight-semibold;
+  overflow-wrap: anywhere;
+}
+
+.client-contact {
+  font-size: $font-size-xs;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.client-inactive {
+  font-size: $font-size-xs;
+  font-weight: $font-weight-semibold;
+  color: var(--color-danger);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: $space-3;
+  padding-top: $space-2;
+}
+
+.dirty {
+  margin-right: auto;
+  font-size: $font-size-xs;
+  color: var(--color-text-muted);
+}

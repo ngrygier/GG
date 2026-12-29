@@ -1,0 +1,17 @@
+@use '@/styles/abstracts' as *;
+
+.load-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-2;
+  margin-top: $space-2;
+  font-size: $font-size-xs;
+  color: var(--color-danger);
+}
+
+.hint {
+  margin-top: $space-1;
+  font-size: $font-size-xs;
+  color: var(--color-text-muted);
+}

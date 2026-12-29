@@ -1,0 +1,21 @@
+@use '@/styles/abstracts' as *;
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+  min-width: min(22rem, 100%);
+}
+
+.hint {
+  font-size: $font-size-xs;
+  color: var(--color-text-muted);
+}
+
+.error {
+  margin-top: $space-3;
+  padding: $space-2 $space-3;
+  border-radius: $radius-sm;
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger);
+}

@@ -1,0 +1,27 @@
+@use '@/styles/abstracts' as *;
+
+.title {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+}
+
+// Tabela zajmuje wolną wysokość karty (jak w Ofertach i Umowach), dzięki czemu paginacja pod nią jest
+// zawsze przy dolnej krawędzi, a karta ma stałą wysokość jak w projekcie graficznym.
+.table-area {
+  flex: 1 0 auto;
+  min-width: 0;
+
+  // Desktop: liczba wierszy nie wpływa na wysokość karty. Nagłówek i 10 wierszy (strona listy) dzielą się
+  // dostępnym miejscem po równo, od 2rem do standardowej wysokości; gdy brakuje miejsca, przewija się tabela.
+  @include respond-from(lg) {
+    --data-table-slot: calc((100cqh - 2px) / 11);
+    --data-table-header-height: clamp(2rem, var(--data-table-slot), 3.05rem);
+    --data-table-row-height: clamp(2rem, var(--data-table-slot), 2.95rem);
+    --data-table-cell-padding-y: 0.25rem;
+    --data-table-max-height: 100cqh;
+
+    flex: 1 1 0;
+    min-height: 12rem;
+    container-type: size;
+  }
+}

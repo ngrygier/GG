@@ -1,0 +1,18 @@
+@use '@/styles/abstracts' as *;
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: $space-2;
+  padding: $space-2 $space-3;
+  border-radius: $radius-sm;
+  background-color: var(--color-surface-muted);
+  font-size: $font-size-sm;
+  color: var(--color-text);
+
+  svg {
+    flex: 0 0 auto;
+    margin-top: 1px;
+    color: var(--color-text-muted);
+  }
+}
