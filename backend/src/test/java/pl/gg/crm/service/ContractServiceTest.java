@@ -8,6 +8,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import pl.gg.crm.common.pagination.PageResponse;
 import pl.gg.crm.dto.contract.ContractFromOfferRequestDTO;
 import pl.gg.crm.dto.contract.ContractRequestDTO;
@@ -34,8 +35,10 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -57,14 +60,38 @@ class ContractServiceTest {
     private ContractService contractService;
 
     @Test
+    @SuppressWarnings("unchecked")
     void returnsDraftWithoutOfferProjectAndSignedDate() {
         Pageable pageable = PageRequest.of(0, 10, ContractService.DEFAULT_SORT);
-        when(contractRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(draft()), pageable, 1));
+        when(contractRepository.findAll(any(Specification.class), eq(pageable)))
+                .thenReturn(new PageImpl<>(List.of(draft()), pageable, 1));
 
-        PageResponse<ContractResponseDTO> result = contractService.getContracts(pageable);
+        PageResponse<ContractResponseDTO> result = contractService.filterContracts(" ", null, null, null, null,
+                null, null, pageable);
 
         assertThat(result.content()).containsExactly(new ContractResponseDTO(1, 5, null, null, "UM/1", null,
                 new BigDecimal("1000.00"), ContractStatus.DRAFT));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void returnsPageOfFilteredContracts() {
+        Pageable pageable = PageRequest.of(0, 10, ContractService.DEFAULT_SORT);
+        LocalDate day = LocalDate.of(2026, 12, 1);
+        when(contractRepository.findAll(any(Specification.class), eq(pageable)))
+                .thenReturn(new PageImpl<>(List.of(draft()), pageable, 1));
+
+        assertThat(contractService.filterContracts("kowalski UM/1", 5, ContractStatus.SIGNED, 3, 8, day, day, pageable)
+                .content()).hasSize(1);
+    }
+
+    @Test
+    void rejectsSignedDateFromAfterSignedDateTo() {
+        assertThatThrownBy(() -> contractService.filterContracts(null, null, null, null, null,
+                LocalDate.of(2026, 6, 1), LocalDate.of(2026, 1, 1), PageRequest.of(0, 10)))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("signedDateFrom must not be after signedDateTo");
+        verifyNoInteractions(contractRepository);
     }
 
     @Test
@@ -247,7 +274,7 @@ class ContractServiceTest {
 
         contract.setStatus(ContractStatus.SIGNED);
         assertThatThrownBy(() -> contractService.deleteContract(1)).isInstanceOf(BusinessRuleViolationException.class);
-        verify(contractRepository, never()).delete(any());
+        verify(contractRepository, never()).delete(any(Contract.class));
 
         contract.setStatus(ContractStatus.SENT);
         contractService.deleteContract(1);

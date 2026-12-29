@@ -3,6 +3,7 @@ package pl.gg.crm.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.gg.crm.common.pagination.PageResponse;
@@ -23,11 +24,14 @@ import pl.gg.crm.repository.ClientRepository;
 import pl.gg.crm.repository.ContractRepository;
 import pl.gg.crm.repository.OfferRepository;
 import pl.gg.crm.repository.ProjectRepository;
+import pl.gg.crm.repository.specification.ContractSpecifications;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
-/** Moduł umów (WF27, WF28, WF29, WF31). */
+/** Moduł umów (WF27, WF28, WF29, WF30, WF31). */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -43,8 +47,43 @@ public class ContractService {
     private final ProjectRepository projectRepository;
     private final OfferRepository offerRepository;
 
-    public PageResponse<ContractResponseDTO> getContracts(Pageable pageable) {
-        return PageResponse.from(contractRepository.findAll(pageable), ContractService::toDTO);
+    /** Lista z opcjonalnymi filtrami łączonymi AND (WF30); puste parametry są pomijane. */
+    public PageResponse<ContractResponseDTO> filterContracts(String q,
+                                                             Integer clientId,
+                                                             ContractStatus status,
+                                                             Integer offerId,
+                                                             Integer projectId,
+                                                             LocalDate signedDateFrom,
+                                                             LocalDate signedDateTo,
+                                                             Pageable pageable) {
+        if (signedDateFrom != null && signedDateTo != null && signedDateFrom.isAfter(signedDateTo)) {
+            throw new InvalidRequestException("signedDateFrom must not be after signedDateTo");
+        }
+
+        List<Specification<Contract>> specs = new ArrayList<>();
+        if (q != null && !q.isBlank()) {
+            specs.add(ContractSpecifications.matchesQuery(q));
+        }
+        if (clientId != null) {
+            specs.add(ContractSpecifications.hasClient(clientId));
+        }
+        if (status != null) {
+            specs.add(ContractSpecifications.hasStatus(status));
+        }
+        if (offerId != null) {
+            specs.add(ContractSpecifications.hasOffer(offerId));
+        }
+        if (projectId != null) {
+            specs.add(ContractSpecifications.hasProject(projectId));
+        }
+        if (signedDateFrom != null) {
+            specs.add(ContractSpecifications.signedDateFrom(signedDateFrom));
+        }
+        if (signedDateTo != null) {
+            specs.add(ContractSpecifications.signedDateTo(signedDateTo));
+        }
+
+        return PageResponse.from(contractRepository.findAll(Specification.allOf(specs), pageable), ContractService::toDTO);
     }
 
     public ContractResponseDTO getContractById(Integer id) {
