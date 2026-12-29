@@ -1,37 +1,56 @@
 import { Button } from '@/components/ui/Button';
 import { TextAreaField, TextField } from '@/components/ui/FormField';
-import { TASK_LIMITS, validateTaskForm, type SubmitFailure, type TaskFormValues } from '../forms';
+import {
+  TASK_LIMITS,
+  validateMyTaskForm,
+  validateTaskForm,
+  type SubmitFailure,
+  type TaskFormValues,
+} from '../forms';
+import { getPersonName } from '../format';
 import { useEntityForm } from '../hooks/useEntityForm';
 import { useEmployeeOptions, useProjectOptions } from '../hooks/useSelectOptions';
+import type { PersonRef } from '../types';
 import styles from './Form.module.scss';
+import { MultiOptionsSelect } from './MultiOptionsSelect';
 import { OptionsSelect } from './OptionsSelect';
 
 interface TaskFormProps {
   initialValues: TaskFormValues;
   submitLabel: string;
-  /** Nazwy bieżącego pracownika i projektu - widoczne, zanim wczytają się listy. */
-  employeeLabel?: string;
+  /** Bieżący przypisani pracownicy i nazwa projektu - widoczne, zanim wczytają się listy. */
+  currentEmployees?: readonly PersonRef[];
   projectLabel?: string;
+  /**
+   * `false` - formularz własnego zadania (`MyTaskRequestDTO`): bez wyboru pracowników, przypisanego ustala
+   * serwer. Domyślnie `true`.
+   */
+  withEmployees?: boolean;
   onSubmit: (values: TaskFormValues) => Promise<SubmitFailure<TaskFormValues> | undefined>;
   onCancel: () => void;
 }
 
-/** Formularz zadania - pola `TaskRequestDTO`. Wspólny dla dodawania i edycji. */
+/** Formularz zadania - pola `TaskRequestDTO` (albo `MyTaskRequestDTO`). Wspólny dla dodawania i edycji. */
 export function TaskForm({
   initialValues,
   submitLabel,
-  employeeLabel,
+  currentEmployees,
   projectLabel,
+  withEmployees = true,
   onSubmit,
   onCancel,
 }: TaskFormProps) {
-  const employees = useEmployeeOptions();
+  const employees = useEmployeeOptions(withEmployees);
   const projects = useProjectOptions();
-  const { formRef, formError, isSubmitting, handleSubmit, fieldProps } = useEntityForm({
-    initialValues,
-    validate: validateTaskForm,
-    onSubmit,
-  });
+  const employeeLabels = Object.fromEntries(
+    (currentEmployees ?? []).map((employee) => [String(employee.id), getPersonName(employee)]),
+  );
+  const { formRef, formError, isSubmitting, handleSubmit, fieldProps, listFieldProps } =
+    useEntityForm({
+      initialValues,
+      validate: withEmployees ? validateTaskForm : validateMyTaskForm,
+      onSubmit,
+    });
 
   return (
     <form ref={formRef} className={styles.form} onSubmit={handleSubmit} noValidate>
@@ -58,14 +77,18 @@ export function TaskForm({
             {...fieldProps('description')}
           />
         </div>
-        <OptionsSelect
-          label="Pracownik"
-          required
-          emptyLabel="Wybierz pracownika…"
-          query={employees}
-          currentLabel={employeeLabel}
-          {...fieldProps('employeeId')}
-        />
+        {withEmployees && (
+          <div className={styles.fullWidth}>
+            <MultiOptionsSelect
+              label="Pracownicy"
+              required
+              emptyLabel="Dodaj pracownika…"
+              query={employees}
+              currentLabels={employeeLabels}
+              {...listFieldProps('employeeIds')}
+            />
+          </div>
+        )}
         <OptionsSelect
           label="Projekt"
           emptyLabel="Bez projektu"

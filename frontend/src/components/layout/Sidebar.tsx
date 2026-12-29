@@ -1,8 +1,9 @@
 import { NavLink } from 'react-router';
 import { paths } from '@/app/paths';
+import { useAuth } from '@/auth/useAuth';
 import { cx } from '@/utils/cx';
 import { Logo } from './Logo';
-import { FOOTER_NAV, MAIN_NAV, type NavItem } from './navigation';
+import { canAccessNavItem, FOOTER_NAV, MAIN_NAV, type NavItem } from './navigation';
 import styles from './Sidebar.module.scss';
 
 interface SidebarProps {
@@ -28,6 +29,11 @@ function SidebarLink({ item, onNavigate }: { item: NavItem; onNavigate: () => vo
 }
 
 export function Sidebar({ open, onNavigate }: SidebarProps) {
+  const { session } = useAuth();
+  // Liczone przy każdym renderze z bieżącej sesji - nowy token lub inne konto od razu zmienia menu.
+  const mainNav = MAIN_NAV.filter((item) => canAccessNavItem(session, item));
+  const footerNav = FOOTER_NAV.filter((item) => canAccessNavItem(session, item));
+
   return (
     <aside id="app-sidebar" className={cx(styles.sidebar, open && styles.open)}>
       <div className={styles.brand}>
@@ -35,25 +41,31 @@ export function Sidebar({ open, onNavigate }: SidebarProps) {
       </div>
 
       <nav className={styles.nav} aria-label="Menu główne">
-        <p className={styles.sectionLabel}>Menu</p>
-        <ul className={styles.list}>
-          {MAIN_NAV.map((item) => (
-            <li key={item.to}>
-              <SidebarLink item={item} onNavigate={onNavigate} />
-            </li>
-          ))}
-        </ul>
+        {mainNav.length > 0 && (
+          <>
+            <p className={styles.sectionLabel}>Menu</p>
+            <ul className={styles.list}>
+              {mainNav.map((item) => (
+                <li key={item.to}>
+                  <SidebarLink item={item} onNavigate={onNavigate} />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </nav>
 
-      <nav className={styles.footer} aria-label="Ustawienia">
-        <ul className={styles.list}>
-          {FOOTER_NAV.map((item) => (
-            <li key={item.to}>
-              <SidebarLink item={item} onNavigate={onNavigate} />
-            </li>
-          ))}
-        </ul>
-      </nav>
+      {footerNav.length > 0 && (
+        <nav className={styles.footer} aria-label="Ustawienia">
+          <ul className={styles.list}>
+            {footerNav.map((item) => (
+              <li key={item.to}>
+                <SidebarLink item={item} onNavigate={onNavigate} />
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
     </aside>
   );
 }

@@ -18,6 +18,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import pl.gg.crm.dto.task.MyTaskRequestDTO;
 import pl.gg.crm.dto.task.TaskRequestDTO;
 import pl.gg.crm.dto.task.TaskStatusRequestDTO;
 import pl.gg.crm.entity.Employee;
@@ -38,8 +39,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 
 /**
- * Uprawnienia na metodach {@link TaskService} dla prawdziwych ról z {@link EmployeeRole}: właściciel zarządza
- * wszystkimi zadaniami, pracownicy mają wyłącznie widok własnych zadań i ich kończenie.
+ * Uprawnienia na metodach {@link TaskService} dla prawdziwych ról z {@link EmployeeRole}: właściciel i pracownik
+ * biurowy zarządzają zadaniami (ukrywanie zadań właściciela sprawdza {@code TaskServiceTest}), pracownik
+ * produkcji ma wyłącznie widok własnych zadań i ich kończenie. Zadanie dla siebie ({@code createMyTask}) dodają
+ * właściciel i pracownik biurowy, pracownik produkcji - nie.
  */
 @SpringJUnitConfig(TaskServiceSecurityTest.Config.class)
 class TaskServiceSecurityTest {
@@ -50,7 +53,8 @@ class TaskServiceSecurityTest {
     static class Config {
     }
 
-    private static final TaskRequestDTO REQUEST = new TaskRequestDTO("Pomiar", "Opis", 5, null, null);
+    private static final TaskRequestDTO REQUEST = new TaskRequestDTO("Pomiar", "Opis", Set.of(5), null, null);
+    private static final MyTaskRequestDTO MY_REQUEST = new MyTaskRequestDTO("Okucia", "Zamówić", null, null);
 
     @Autowired
     private TaskService taskService;
@@ -64,10 +68,12 @@ class TaskServiceSecurityTest {
     @MockitoBean
     private CurrentEmployeeResolver currentEmployeeResolver;
 
+    private final Employee me = new Employee();
+
     @BeforeEach
     void setUp() {
         given(taskRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
-        Employee me = new Employee();
+        given(taskRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
         me.setId(5);
         given(currentEmployeeResolver.currentEmployee()).willReturn(me);
     }
@@ -91,18 +97,44 @@ class TaskServiceSecurityTest {
         assertAllowed(() -> taskService.filterMyTasks(null, null, null, null, null, null, null, Pageable.unpaged()));
         assertAllowed(() -> taskService.startMyTask(1));
         assertAllowed(() -> taskService.completeMyTask(1));
+        assertAllowed(() -> taskService.createMyTask(MY_REQUEST));
     }
 
     @Test
-    void officeWorkerSeesAndCompletesOnlyOwnTasks() {
+    void officeWorkerManagesTasksAndOwnTasks() {
         runAs(EmployeeRole.OFFICE_WORKER);
-        assertEmployeeAccessOnly();
+
+        assertAllowed(() -> taskService.filterTasks(null, null, null, null, null, null, null, null, Pageable.unpaged()));
+        assertAllowed(() -> taskService.filterTasks(null, null, 5, 3, LocalDate.of(2026, 12, 1), null, null, null,
+                Pageable.unpaged()));
+        assertAllowed(() -> taskService.getSummary(null, null, null, null, null, null, null));
+        assertAllowed(() -> taskService.getById(1));
+        assertAllowed(() -> taskService.create(REQUEST));
+        assertAllowed(() -> taskService.update(1, REQUEST));
+        assertAllowed(() -> taskService.updateStatus(1, new TaskStatusRequestDTO(TaskStatus.IN_PROGRESS)));
+        assertAllowed(() -> taskService.delete(1));
+        assertAllowed(() -> taskService.filterMyTasks(null, null, null, null, null, null, null, Pageable.unpaged()));
+        assertAllowed(() -> taskService.getMyTaskById(1));
+        assertAllowed(() -> taskService.startMyTask(1));
+        assertAllowed(() -> taskService.completeMyTask(1));
+    }
+
+    @Test
+    void officeWorkerCreatesTasksForThemself() {
+        runAs(EmployeeRole.OFFICE_WORKER);
+        assertAllowed(() -> taskService.createMyTask(MY_REQUEST));
     }
 
     @Test
     void productionWorkerSeesAndCompletesOnlyOwnTasks() {
         runAs(EmployeeRole.PRODUCTION_WORKER);
         assertEmployeeAccessOnly();
+    }
+
+    @Test
+    void productionWorkerCannotCreateTasks() {
+        runAs(EmployeeRole.PRODUCTION_WORKER);
+        assertDenied(() -> taskService.createMyTask(MY_REQUEST));
     }
 
     @Test
@@ -115,6 +147,7 @@ class TaskServiceSecurityTest {
                 null, null, null, null, Pageable.unpaged()))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> taskService.startMyTask(1)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> taskService.createMyTask(MY_REQUEST)).isInstanceOf(AccessDeniedException.class);
     }
 
     private void assertEmployeeAccessOnly() {
@@ -138,7 +171,9 @@ class TaskServiceSecurityTest {
         assertDenied(() -> taskService.delete(1));
     }
 
-    private static void runAs(EmployeeRole role) {
+    /** Uprawnienia roli w tokenie i to samo stanowisko u zalogowanego pracownika. */
+    private void runAs(EmployeeRole role) {
+        me.setPosition(role);
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("user", null,
                 role.getPermissions().stream().map(permission -> new SimpleGrantedAuthority(permission.name())).toList()));
     }

@@ -49,10 +49,13 @@ public class Employee {
     @Column(name = "hire_date", nullable = false)
     private LocalDate hireDate;
 
+    /** Data końca umowy; {@code null} - umowa na czas nieokreślony. */
+    @Column(name = "contract_expire_date")
+    private LocalDate contractExpireDate;
+
     @NotNull
     @Enumerated(EnumType.STRING)
     @Column(name = "position", nullable = false)
     private EmployeeRole position;
-
 
 }

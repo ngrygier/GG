@@ -16,7 +16,10 @@ public interface ResourceAssignmentLookup {
     /** Czy pracownik jest przypisany do projektu. TODO(DB): relacja pracownik-projekt nie jest jeszcze opisana. */
     boolean isAssignedToProject(Long employeeId, Long projectId);
 
-    /** Czy zadanie jest przypisane do pracownika (zadanie ma dokładnie jednego pracownika, np. {@code existsByIdAndAssigneeId}). */
+    /**
+     * Czy pracownik jest wśród przypisanych do zadania (zadanie może mieć wielu przypisanych - tabela
+     * {@code task_assignees}, np. {@code existsByIdAndAssignees_Id}).
+     */
     boolean isTaskAssignedTo(Long employeeId, Long taskId);
 
     /** Czy klient należy do projektu, do którego przypisany jest pracownik (projekt ma jednego klienta). */

@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
+import pl.gg.crm.enums.ContractStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -14,6 +15,7 @@ import java.time.LocalDate;
 @Entity
 @Table(name = "contracts", uniqueConstraints = {
         @UniqueConstraint(name = "contracts_project_id_key", columnNames = {"project_id"}),
+        @UniqueConstraint(name = "contracts_offer_id_key", columnNames = {"offer_id"}),
         @UniqueConstraint(name = "contracts_contract_number_key", columnNames = {"contract_number"})
 })
 public class Contract {
@@ -24,27 +26,37 @@ public class Contract {
     private Integer id;
 
     @NotNull
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "project_id", nullable = false)
-    private pl.gg.crm.entity.Project project;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "client_id", nullable = false)
+    private Client client;
+
+    /** Oferta, z której powstała umowa. NULL, gdy umowa powstała niezależnie od oferty. */
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "offer_id")
+    private Offer offer;
+
+    /** NULL, dopóki umowa nie ma projektu. */
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "project_id")
+    private Project project;
 
     @Size(max = 50)
     @NotNull
     @Column(name = "contract_number", nullable = false, length = 50)
     private String contractNumber;
 
-    @NotNull
-    @Column(name = "signed_date", nullable = false)
+    /** Wymagana dla statusu SIGNED (CHECK w bazie). */
+    @Column(name = "signed_date")
     private LocalDate signedDate;
 
     @NotNull
     @Column(name = "contract_value", nullable = false, precision = 12, scale = 2)
     private BigDecimal contractValue;
 
-    @Size(max = 30)
     @NotNull
+    @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
-    private String status;
+    private ContractStatus status;
 
     @Size(max = 255)
     @Column(name = "document_path")

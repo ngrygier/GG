@@ -1,7 +1,7 @@
 package pl.gg.crm.dto.project;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.NotNull;
+import pl.gg.crm.enums.ProjectStatus;
 
 import java.time.LocalDate;
 
@@ -11,9 +11,8 @@ import java.time.LocalDate;
  */
 public record ProjectStatusRequestDTO(
 
-        @NotBlank
-        @Size(max = 30)
-        String status,
+        @NotNull
+        ProjectStatus status,
 
         LocalDate endDate
 

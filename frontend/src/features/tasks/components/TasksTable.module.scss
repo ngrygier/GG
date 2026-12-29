@@ -1,3 +1,5 @@
+@use '@/styles/abstracts' as *;
+
 .name-link {
   color: inherit;
   overflow-wrap: anywhere;
@@ -14,4 +16,18 @@
 
 .date {
   white-space: nowrap;
+}
+
+.more {
+  padding: 0 $space-2;
+  border-radius: $radius-full;
+  background-color: var(--color-surface-muted);
+  font-size: $font-size-xs;
+  font-weight: $font-weight-medium;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
+
+.hidden {
+  @include visually-hidden;
 }

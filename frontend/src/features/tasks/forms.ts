@@ -1,7 +1,7 @@
 import { isApiError } from '@/api/ApiError';
 import { getErrorDetail, getErrorMessage } from '@/api/errorMessages';
 import { toDateTimeInput, toInstant, validateDateTimeInput } from './dateTime';
-import type { Announcement, AnnouncementRequest, Task, TaskRequest } from './types';
+import type { Announcement, AnnouncementRequest, MyTaskRequest, Task, TaskRequest } from './types';
 
 /**
  * Modele formularzy zadania i ogłoszenia, walidacja i budowa żądań. Reguły i limity są takie jak w
@@ -20,8 +20,8 @@ export interface SubmitFailure<T> {
 export interface TaskFormValues {
   name: string;
   description: string;
-  /** Id z pola wyboru; pusty tekst = nie wybrano. */
-  employeeId: string;
+  /** Id wybranych pracowników w kolejności wyboru. */
+  employeeIds: readonly string[];
   projectId: string;
   /** Wartość pola `datetime-local`; pusty tekst = bez terminu. */
   deadline: string;
@@ -36,7 +36,7 @@ export interface AnnouncementFormValues {
 export const EMPTY_TASK_FORM: TaskFormValues = {
   name: '',
   description: '',
-  employeeId: '',
+  employeeIds: [],
   projectId: '',
   deadline: '',
 };
@@ -69,9 +69,15 @@ export function validateTaskForm(values: TaskFormValues): FormErrors<TaskFormVal
   return onlyErrors<TaskFormValues>({
     name: validateText(values.name, TASK_LIMITS.name),
     description: validateText(values.description, TASK_LIMITS.description),
-    employeeId: values.employeeId === '' ? 'Wybierz pracownika.' : undefined,
+    employeeIds:
+      values.employeeIds.length === 0 ? 'Wybierz co najmniej jednego pracownika.' : undefined,
     deadline: validateDateTimeInput(values.deadline),
   });
+}
+
+/** Własne zadanie (`MyTaskRequestDTO`) - bez pracowników, reszta reguł jak w {@link validateTaskForm}. */
+export function validateMyTaskForm(values: TaskFormValues): FormErrors<TaskFormValues> {
+  return onlyErrors<TaskFormValues>({ ...validateTaskForm(values), employeeIds: undefined });
 }
 
 /** @param publishedAt data publikacji edytowanego ogłoszenia; `null` dla nowego (publikacja teraz) */
@@ -98,7 +104,7 @@ export function toTaskFormValues(task: Task): TaskFormValues {
   return {
     name: task.name,
     description: task.description,
-    employeeId: task.employee ? String(task.employee.id) : '',
+    employeeIds: task.employees.map((employee) => String(employee.id)),
     projectId: task.project ? String(task.project.id) : '',
     deadline: toDateTimeInput(task.deadline),
   };
@@ -119,10 +125,16 @@ export function toTaskRequest(
   return {
     name: values.name.trim(),
     description: values.description.trim(),
-    employeeId: Number(values.employeeId),
+    employeeIds: values.employeeIds.map(Number),
     projectId: values.projectId === '' ? null : Number(values.projectId),
     deadline: toInstant(values.deadline, originalDeadline),
   };
+}
+
+/** Żądanie `POST /api/tasks/my` - bez `employeeIds`, przypisanego ustala serwer. */
+export function toMyTaskRequest(values: TaskFormValues): MyTaskRequest {
+  const { employeeIds: _employeeIds, ...request } = toTaskRequest(values);
+  return request;
 }
 
 export function toAnnouncementRequest(

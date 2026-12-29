@@ -1,14 +1,31 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { isApiError } from '@/api/ApiError';
 import { setUnauthorizedHandler } from '@/api/httpClient';
-import { login as loginRequest } from './authApi';
+import { changePassword as changePasswordRequest, login as loginRequest } from './authApi';
 import { AuthContext, type AuthContextValue } from './AuthContext';
 import { decodeAccessToken, isExpired } from './jwt';
+import { requiresPasswordChange } from './permissions';
 import { clearSession, getAccessToken, getStoredUsername, saveSession } from './tokenStorage';
-import type { AuthSession, LoginRequest, LogoutReason } from './types';
+import type {
+  AccessTokenClaims,
+  AuthSession,
+  ChangePasswordRequest,
+  LoginRequest,
+  LoginResponse,
+  LogoutReason,
+} from './types';
 
 /** Maksymalne opóźnienie setTimeout (~24,8 dnia) - dłuższe wartości przeglądarka wykonałaby natychmiast. */
 const MAX_TIMEOUT_MS = 2_147_483_647;
+
+function createSession(
+  accessToken: string,
+  claims: AccessTokenClaims,
+  username: string,
+): AuthSession {
+  return { accessToken, claims, username, passwordChangeRequired: requiresPasswordChange(claims) };
+}
 
 /** Przywraca sesję po odświeżeniu strony; token niepoprawny lub wygasły jest od razu usuwany. */
 function restoreSession(): AuthSession | null {
@@ -21,7 +38,7 @@ function restoreSession(): AuthSession | null {
     clearSession();
     return null;
   }
-  return { accessToken, claims, username: getStoredUsername() ?? '' };
+  return createSession(accessToken, claims, getStoredUsername() ?? '');
 }
 
 interface AuthProviderProps {
@@ -56,8 +73,34 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
     saveSession(response.accessToken, username);
     setLastLogoutReason(null);
-    setSession({ accessToken: response.accessToken, claims, username });
+    setSession(createSession(response.accessToken, claims, username));
   }, []);
+
+  const changePassword = useCallback(
+    async (request: ChangePasswordRequest) => {
+      if (!session) {
+        throw new Error('Cannot change the password without an active session');
+      }
+      let response: LoginResponse;
+      try {
+        response = await changePasswordRequest(session.accessToken, request);
+      } catch (error) {
+        // 401 = token odrzucony (np. wygasł) - jak dla /api/** kończymy sesję.
+        if (isApiError(error) && error.isUnauthorized) {
+          logout('expired');
+        }
+        throw error;
+      }
+      const claims = decodeAccessToken(response.accessToken);
+      if (!claims) {
+        throw new Error('The server returned an access token that cannot be read');
+      }
+      // Nowy token zastępuje poprzedni w tej samej sesji - bez ponownego logowania.
+      saveSession(response.accessToken, session.username);
+      setSession(createSession(response.accessToken, claims, session.username));
+    },
+    [session, logout],
+  );
 
   // 401 z /api/** = token odrzucony przez backend (wygasły, unieważniony) -> koniec sesji.
   useEffect(() => {
@@ -76,8 +119,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [session, logout]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ session, lastLogoutReason, login, logout }),
-    [session, lastLogoutReason, login, logout],
+    () => ({ session, lastLogoutReason, login, logout, changePassword }),
+    [session, lastLogoutReason, login, logout, changePassword],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

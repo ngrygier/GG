@@ -1,7 +1,11 @@
 package pl.gg.crm.repository.specification;
 
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
+import pl.gg.crm.entity.Employee;
 import pl.gg.crm.entity.Task;
+import pl.gg.crm.enums.EmployeeRole;
 import pl.gg.crm.enums.TaskStatus;
 
 import java.time.LocalDate;
@@ -27,9 +31,32 @@ public final class TaskSpecifications {
         return (root, query, cb) -> root.get("status").in(values);
     }
 
-    /** Zadania przypisane do pracownika (porównanie klucza obcego, bez JOIN). */
+    /**
+     * Zadania, wśród których przypisanych jest pracownik. Skorelowane {@code EXISTS} zamiast JOIN w zapytaniu
+     * głównym: zadanie z kilkoma przypisanymi zostaje jednym wierszem, więc strona i licznik paginacji się zgadzają.
+     */
     public static Specification<Task> assignedTo(Integer employeeId) {
-        return (root, query, cb) -> cb.equal(root.get("assignedTo").get("id"), employeeId);
+        return (root, query, cb) -> {
+            Subquery<Integer> subquery = query.subquery(Integer.class);
+            Join<Task, Employee> assignee = subquery.correlate(root).join("assignees");
+            subquery.select(assignee.get("id"))
+                    .where(cb.equal(assignee.get("id"), employeeId));
+            return cb.exists(subquery);
+        };
+    }
+
+    /**
+     * Zadania, wśród których przypisanych nie ma żadnego właściciela ({@link EmployeeRole#OWNER}). Skorelowane
+     * {@code NOT EXISTS}, jak w {@link #assignedTo}; zadanie bez przypisanych spełnia warunek.
+     */
+    public static Specification<Task> noOwnerAssigned() {
+        return (root, query, cb) -> {
+            Subquery<Integer> subquery = query.subquery(Integer.class);
+            Join<Task, Employee> assignee = subquery.correlate(root).join("assignees");
+            subquery.select(assignee.get("id"))
+                    .where(cb.equal(assignee.get("position"), EmployeeRole.OWNER));
+            return cb.not(cb.exists(subquery));
+        };
     }
 
     /** Zadania w projekcie (porównanie klucza obcego, bez JOIN). */

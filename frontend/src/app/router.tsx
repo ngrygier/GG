@@ -1,10 +1,11 @@
-
 import { createBrowserRouter, Outlet } from 'react-router';
 import { Permissions } from '@/auth/permissions';
 import { RequireAuth } from '@/auth/RequireAuth';
 import { RequirePermission } from '@/auth/RequirePermission';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { PLACEHOLDER_NAV } from '@/components/layout/navigation';
+import { ChangePasswordPage } from '@/features/account/pages/ChangePasswordPage';
+import { SettingsPage } from '@/features/account/pages/SettingsPage';
 import { ClientCreatePage } from '@/features/clients/pages/ClientCreatePage';
 import { ClientEditPage } from '@/features/clients/pages/ClientEditPage';
 import { ClientProfilePage } from '@/features/clients/pages/ClientProfilePage';
@@ -24,6 +25,8 @@ import { OffersListPage } from '@/features/offers/pages/OffersListPage';
 import { AnnouncementCreatePage } from '@/features/tasks/pages/AnnouncementCreatePage';
 import { AnnouncementEditPage } from '@/features/tasks/pages/AnnouncementEditPage';
 import { AnnouncementsListPage } from '@/features/tasks/pages/AnnouncementsListPage';
+import { MyTaskCreatePage } from '@/features/tasks/pages/MyTaskCreatePage';
+import { MyTasksListPage } from '@/features/tasks/pages/MyTasksListPage';
 import { TaskCreatePage } from '@/features/tasks/pages/TaskCreatePage';
 import { TaskDetailsPage } from '@/features/tasks/pages/TaskDetailsPage';
 import { TaskEditPage } from '@/features/tasks/pages/TaskEditPage';
@@ -39,6 +42,15 @@ export const router = createBrowserRouter([
   {
     path: paths.login,
     element: <LoginPage />,
+    errorElement: <RouteErrorPage />,
+  },
+  {
+    path: paths.changePassword,
+    element: (
+      <RequireAuth>
+        <ChangePasswordPage />
+      </RequireAuth>
+    ),
     errorElement: <RouteErrorPage />,
   },
   {
@@ -192,6 +204,21 @@ export const router = createBrowserRouter([
         ],
       },
       {
+        // Dostęp na poziomie trasy - pozycja w menu jest ukryta z tego samego powodu, ale bezpośredni adres
+        // też musi być zablokowany (PRODUCTION_WORKER nie ma TASK_CREATE_OWN).
+        path: paths.myTasks,
+        element: (
+          <RequirePermission permission={Permissions.TASK_CREATE_OWN}>
+            <Outlet />
+          </RequirePermission>
+        ),
+        children: [
+          { index: true, element: <MyTasksListPage /> },
+          { path: paths.myTaskNew, element: <MyTaskCreatePage /> },
+          { path: paths.myTaskDetails, element: <TaskDetailsPage ownTasks /> },
+        ],
+      },
+      {
         path: paths.announcements,
         element: (
           <RequirePermission permission={Permissions.ANNOUNCEMENT_READ}>
@@ -218,9 +245,16 @@ export const router = createBrowserRouter([
           },
         ],
       },
+      { path: paths.settings, element: <SettingsPage /> },
       ...PLACEHOLDER_NAV.map((item) => ({
         path: item.to,
-        element: <PlaceholderPage title={item.label} />,
+        element: item.permission ? (
+          <RequirePermission permission={item.permission}>
+            <PlaceholderPage title={item.label} />
+          </RequirePermission>
+        ) : (
+          <PlaceholderPage title={item.label} />
+        ),
       })),
       { path: '*', element: <NotFoundPage /> },
     ],

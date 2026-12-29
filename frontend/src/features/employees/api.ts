@@ -6,6 +6,7 @@ import type {
   EmployeeCreated,
   EmployeeCreateRequest,
   EmployeeListParams,
+  EmployeePasswordReset,
   EmployeeTask,
   EmployeeTaskSummary,
   EmployeeUpdateRequest,
@@ -101,6 +102,15 @@ export function updateEmployee(id: number, request: EmployeeUpdateRequest): Prom
 }
 
 /**
+ * `POST /api/employees/{id}/reset-password` - nowe hasło tymczasowe; przy następnym logowaniu pracownik musi
+ * ustawić własne. Nie zmienia danych pracownika. 409 dla własnego konta i konta nieaktywnego, 404, gdy pracownik
+ * nie istnieje. Wymaga `EMPLOYEE_UPDATE`.
+ */
+export function resetEmployeePassword(id: number): Promise<EmployeePasswordReset> {
+  return http.post<EmployeePasswordReset>(`${EMPLOYEES_PATH}/${id}/reset-password`);
+}
+
+/**
  * `DELETE /api/employees/{id}` - usuwa pracownika i jego konto. 409 dla właściciela, 404, gdy już nie istnieje.
  * Wymaga `EMPLOYEE_DELETE`.
  */
@@ -108,7 +118,10 @@ export function deleteEmployee(id: number): Promise<void> {
   return http.delete<void>(`${EMPLOYEES_PATH}/${id}`);
 }
 
-/** `GET /api/tasks/summary?employeeId=` - liczba zadań pracownika. Wymaga `TASK_VIEW_ALL`. */
+/**
+ * `GET /api/tasks/summary?employeeId=` - liczba zadań, wśród których przypisanych jest pracownik.
+ * Wymaga `TASK_VIEW_ALL`.
+ */
 export function fetchEmployeeTaskSummary(
   employeeId: number,
   signal?: AbortSignal,
@@ -116,14 +129,17 @@ export function fetchEmployeeTaskSummary(
   return http.get<EmployeeTaskSummary>(`${TASKS_PATH}/summary`, { query: { employeeId }, signal });
 }
 
-/** `GET /api/tasks` - niezakończone zadania pracownika, najbliższe terminy pierwsze. Wymaga `TASK_VIEW_ALL`. */
+/**
+ * `GET /api/tasks?employeeId=` - niezakończone zadania, wśród których przypisanych jest pracownik (także razem
+ * z innymi osobami), najbliższe terminy pierwsze. Wymaga `TASK_VIEW_ALL`.
+ */
 export async function fetchEmployeeOpenTasks(
   employeeId: number,
   size: number,
   signal?: AbortSignal,
 ): Promise<EmployeeTask[]> {
   const page = await http.get<PageResponse<EmployeeTask>>(TASKS_PATH, {
-    query: { employeeId, completed: false, size },
+    query: { employeeId, status: ['TO_DO', 'IN_PROGRESS'], size },
     signal,
   });
   return page.content;

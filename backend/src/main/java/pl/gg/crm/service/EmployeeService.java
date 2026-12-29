@@ -91,7 +91,7 @@ public class EmployeeService {
 
         Employee employee = new Employee();
         employee.setUser(account.user());
-        applyDetails(employee, dto.firstName(), dto.lastName(), dto.phoneNumber(), dto.hireDate(), dto.position());
+        applyDetails(employee, dto.firstName(), dto.lastName(), dto.phoneNumber(), dto.hireDate(), dto.contractExpireDate(), dto.position());
 
         // saveAndFlush: naruszenie ograniczeń (np. równoległe utworzenie tego samego loginu) wychodzi tutaj, nie przy commicie.
         Employee saved = employeeRepository.saveAndFlush(employee);
@@ -107,7 +107,7 @@ public class EmployeeService {
             ensureOwnersRemain();
         }
 
-        applyDetails(employee, dto.firstName(), dto.lastName(), dto.phoneNumber(), dto.hireDate(), dto.position());
+        applyDetails(employee, dto.firstName(), dto.lastName(), dto.phoneNumber(), dto.hireDate(), dto.contractExpireDate(), dto.position());
 
         return toDTO(employee);
     }
@@ -162,12 +162,14 @@ public class EmployeeService {
             String lastName,
             String phoneNumber,
             LocalDate hireDate,
+            LocalDate contractExpireDate,
             EmployeeRole position
     ) {
         employee.setFirstName(firstName.trim());
         employee.setLastName(lastName.trim());
         employee.setPhoneNumber(PhoneNumbers.normalize(phoneNumber));
         employee.setHireDate(hireDate);
+        employee.setContractExpireDate(contractExpireDate);
         employee.setPosition(position);
     }
 
@@ -197,7 +199,8 @@ public class EmployeeService {
                 employee.getLastName(),
                 employee.getPhoneNumber(),
                 employee.getHireDate(),
-                employee.getPosition()
+                employee.getPosition(),
+                employee.getContractExpireDate()
         );
     }
 }

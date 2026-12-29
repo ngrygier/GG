@@ -9,11 +9,13 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pl.gg.crm.common.pagination.PageResponse;
+import pl.gg.crm.dto.task.MyTaskRequestDTO;
 import pl.gg.crm.dto.task.TaskEmployeeDTO;
 import pl.gg.crm.dto.task.TaskRequestDTO;
 import pl.gg.crm.dto.task.TaskResponseDTO;
@@ -36,6 +38,8 @@ import static org.hamcrest.Matchers.endsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
@@ -58,7 +62,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class TaskControllerTest {
 
     private static final String VALID_BODY = """
-            {"name":"Pomiar blatu","description":"Pomiar u klienta","employeeId":5,"projectId":3,
+            {"name":"Pomiar blatu","description":"Pomiar u klienta","employeeIds":[5,6],"projectId":3,
              "deadline":"2026-12-20T15:00:00Z"}
             """;
 
@@ -81,10 +85,13 @@ class TaskControllerTest {
                 .andExpect(header().string(HttpHeaders.LOCATION, endsWith("/api/tasks/1")))
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.status").value("TO_DO"))
-                .andExpect(jsonPath("$.employee.id").value(5));
+                .andExpect(jsonPath("$.employees[0].id").value(5))
+                .andExpect(jsonPath("$.employees[1].id").value(6))
+                .andExpect(jsonPath("$.employee").doesNotExist());
 
         ArgumentCaptor<TaskRequestDTO> request = ArgumentCaptor.forClass(TaskRequestDTO.class);
         verify(taskService).create(request.capture());
+        assertThat(request.getValue().employeeIds()).containsExactlyInAnyOrder(5, 6);
         assertThat(request.getValue().deadline()).isEqualTo(Instant.parse("2026-12-20T15:00:00Z"));
         assertThat(request.getValue().projectId()).isEqualTo(3);
     }
@@ -94,7 +101,7 @@ class TaskControllerTest {
         given(taskService.create(any())).willReturn(response(1));
 
         mvc.perform(post("/api/tasks").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"Telefon\",\"description\":\"Oddzwonić\",\"employeeId\":5}"))
+                        .content("{\"name\":\"Telefon\",\"description\":\"Oddzwonić\",\"employeeIds\":[5]}"))
                 .andExpect(status().isCreated());
     }
 
@@ -105,9 +112,48 @@ class TaskControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.name").exists())
                 .andExpect(jsonPath("$.errors.description").exists())
-                .andExpect(jsonPath("$.errors.employeeId").exists())
+                .andExpect(jsonPath("$.errors.employeeIds").exists())
                 .andExpect(jsonPath("$.errors.deadlineSupported").exists());
         verifyNoInteractions(taskService);
+    }
+
+    @Test
+    void createWithEmptyEmployeeListReturns400() throws Exception {
+        mvc.perform(post("/api/tasks").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Telefon\",\"description\":\"Oddzwonić\",\"employeeIds\":[]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.employeeIds").exists());
+        verifyNoInteractions(taskService);
+    }
+
+    @Test
+    void oldSingleEmployeeFieldIsNotEnough() throws Exception {
+        mvc.perform(post("/api/tasks").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Telefon\",\"description\":\"Oddzwonić\",\"employeeId\":5}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(taskService);
+    }
+
+    @Test
+    void createWithMissingEmployeeReturns404() throws Exception {
+        given(taskService.create(any())).willThrow(new ResourceNotFoundException("Employee", 8));
+
+        mvc.perform(post("/api/tasks").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Telefon\",\"description\":\"Oddzwonić\",\"employeeIds\":[5,8]}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void updatePassesWholeSetOfEmployees() throws Exception {
+        given(taskService.update(eq(1), any())).willReturn(response(1));
+
+        mvc.perform(put("/api/tasks/1").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Telefon\",\"description\":\"Oddzwonić\",\"employeeIds\":[7,6,7]}"))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<TaskRequestDTO> request = ArgumentCaptor.forClass(TaskRequestDTO.class);
+        verify(taskService).update(eq(1), request.capture());
+        assertThat(request.getValue().employeeIds()).containsExactlyInAnyOrder(6, 7);
     }
 
     @Test
@@ -335,6 +381,58 @@ class TaskControllerTest {
     }
 
     @Test
+    void assigningOwnerByNonOwnerReturns400() throws Exception {
+        given(taskService.create(any()))
+                .willThrow(new InvalidRequestException("Only the owner can assign a task to the owner"));
+        given(taskService.update(eq(1), any()))
+                .willThrow(new InvalidRequestException("Only the owner can assign a task to the owner"));
+
+        mvc.perform(post("/api/tasks").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Only the owner can assign a task to the owner"));
+        mvc.perform(put("/api/tasks/1").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Only the owner can assign a task to the owner"));
+    }
+
+    /** Zadanie z właścicielem wśród przypisanych - dla pracownika biurowego serwis zgłasza je jak nieistniejące. */
+    @Test
+    void taskHiddenFromOfficeWorkerReturns404OnEveryEndpoint() throws Exception {
+        ResourceNotFoundException hidden = new ResourceNotFoundException("Task", 2);
+        given(taskService.getById(2)).willThrow(hidden);
+        given(taskService.update(eq(2), any())).willThrow(hidden);
+        given(taskService.updateStatus(eq(2), any())).willThrow(hidden);
+        willThrow(hidden).given(taskService).delete(2);
+
+        mvc.perform(get("/api/tasks/2"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Task with id 2 not found"));
+        mvc.perform(put("/api/tasks/2").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isNotFound());
+        mvc.perform(patch("/api/tasks/2/status").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"DONE\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/tasks/2")).andExpect(status().isNotFound());
+    }
+
+    /** Odmowę z {@code @PreAuthorize} (pracownik produkcji) sprawdza {@code TaskServiceSecurityTest}; tu - że daje 403. */
+    @Test
+    void deniedTaskManagementReturns403() throws Exception {
+        AccessDeniedException denied = new AccessDeniedException("Access Denied");
+        given(filterTasks()).willThrow(denied);
+        given(taskService.create(any())).willThrow(denied);
+        given(taskService.update(eq(1), any())).willThrow(denied);
+        willThrow(denied).given(taskService).delete(1);
+
+        mvc.perform(get("/api/tasks")).andExpect(status().isForbidden());
+        mvc.perform(post("/api/tasks").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/tasks/1").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/tasks/1")).andExpect(status().isForbidden());
+    }
+
+    @Test
     void myTasksDoNotTakeEmployeeFromRequest() throws Exception {
         given(filterMyTasks()).willReturn(page(response(1)));
 
@@ -358,6 +456,34 @@ class TaskControllerTest {
         verify(taskService).filterMyTasks(eq(null), eq(null), eq(3),
                 eq(LocalDate.of(2026, 12, 1)), eq(LocalDate.of(2026, 12, 31)),
                 eq(LocalDate.of(2026, 11, 1)), eq(LocalDate.of(2026, 11, 30)), any(Pageable.class));
+    }
+
+    @Test
+    void createMyTaskReturns201WithLocationUnderMyTasks() throws Exception {
+        given(taskService.createMyTask(any())).willReturn(response(4));
+
+        mvc.perform(post("/api/tasks/my").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isCreated())
+                .andExpect(header().string(HttpHeaders.LOCATION, endsWith("/api/tasks/my/4")))
+                .andExpect(jsonPath("$.id").value(4));
+
+        ArgumentCaptor<MyTaskRequestDTO> request = ArgumentCaptor.forClass(MyTaskRequestDTO.class);
+        verify(taskService).createMyTask(request.capture());
+        assertThat(request.getValue()).isEqualTo(new MyTaskRequestDTO("Pomiar blatu", "Pomiar u klienta", 3,
+                Instant.parse("2026-12-20T15:00:00Z")));
+        verify(taskService, never()).create(any());
+    }
+
+    @Test
+    void createMyTaskWithInvalidBodyReturns400AndDoesNotCallService() throws Exception {
+        mvc.perform(post("/api/tasks/my").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\" \",\"description\":\"\",\"deadline\":\"1800-01-01T00:00:00Z\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.name").exists())
+                .andExpect(jsonPath("$.errors.description").exists())
+                .andExpect(jsonPath("$.errors.deadlineSupported").exists())
+                .andExpect(jsonPath("$.errors.employeeIds").doesNotExist());
+        verifyNoInteractions(taskService);
     }
 
     @Test
@@ -432,7 +558,7 @@ class TaskControllerTest {
     private static TaskResponseDTO response(int id) {
         return new TaskResponseDTO(id, "Pomiar blatu", "Pomiar u klienta", TaskStatus.TO_DO, null,
                 Instant.parse("2026-12-20T15:00:00Z"), Instant.parse("2026-12-01T10:00:00Z"),
-                new TaskEmployeeDTO(5, "Anna", "Nowak"), null);
+                List.of(new TaskEmployeeDTO(5, "Anna", "Nowak"), new TaskEmployeeDTO(6, "Jan", "Nowak")), null);
     }
 
     private static PageResponse<TaskResponseDTO> page(TaskResponseDTO... content) {

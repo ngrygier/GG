@@ -8,6 +8,7 @@ import { parseEntityId } from '@/utils/entityId';
 import { DeleteEmployeeSection } from '../components/DeleteEmployeeSection';
 import { EmployeeForm } from '../components/EmployeeForm';
 import { EmployeeQueryState } from '../components/EmployeeQueryState';
+import { SystemAccessSection } from '../components/SystemAccessSection';
 import {
   toFormValues,
   toSubmitResult,
@@ -36,6 +37,9 @@ export function EmployeeEditPage() {
   // Backend nigdy nie pozwala usunąć właściciela (409), więc nie proponujemy tej operacji.
   const canDelete =
     hasPermission(session, Permissions.EMPLOYEE_DELETE) && employee?.position !== 'OWNER';
+  // `sub` tokenu to `users.user_id` - porównanie z kontem pracownika wskazuje własny profil.
+  const isOwnAccount =
+    employee !== undefined && session?.claims.subject === String(employee.userId);
 
   /** Krok wstecz, jeśli edycję otwarto z profilu (bez dublowania wpisów w historii). */
   const returnToProfile = (targetId: number) => {
@@ -75,6 +79,7 @@ export function EmployeeEditPage() {
             submitLabel="Zapisz zmiany"
             onSubmit={(values) => handleSubmit(employee.id, values)}
             onCancel={() => returnToProfile(employee.id)}
+            extraSections={<SystemAccessSection employee={employee} isOwnAccount={isOwnAccount} />}
           />
           {canDelete && (
             <DeleteEmployeeSection

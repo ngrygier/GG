@@ -5,9 +5,36 @@ import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
 import { EMPTY_VALUE, formatDateTime } from '../dateTime';
 import { getPersonName } from '../format';
 import type { ListNavigationState } from '../navigation';
-import type { Task } from '../types';
+import type { PersonRef, Task } from '../types';
 import { TaskStatusBadge } from './TaskStatusBadge';
 import styles from './TasksTable.module.scss';
+
+/** Ilu przypisanych widać w komórce; pozostali są pod "+N" (pełna lista w podpowiedzi i dla czytników). */
+const VISIBLE_EMPLOYEES = 2;
+
+function EmployeesCell({ employees }: { employees: readonly PersonRef[] }) {
+  if (employees.length === 0) {
+    return EMPTY_VALUE;
+  }
+  const names = employees.map(getPersonName);
+  const visible = names.slice(0, VISIBLE_EMPLOYEES);
+  const hidden = names.slice(VISIBLE_EMPLOYEES);
+
+  return (
+    <span className={styles.text}>
+      {visible.join(', ')}
+      {hidden.length > 0 && (
+        <>
+          {' '}
+          <span className={styles.more} title={names.join(', ')} aria-hidden="true">
+            +{hidden.length}
+          </span>
+          <span className={styles.hidden}>, {hidden.join(', ')}</span>
+        </>
+      )}
+    </span>
+  );
+}
 
 interface TasksTableProps {
   tasks: readonly Task[];
@@ -15,9 +42,17 @@ interface TasksTableProps {
   listUrl: string;
   placeholder?: ReactNode;
   isStale?: boolean;
+  /** Adres szczegółów zadania - domyślnie w zakładce "Zadania" (`/tasks/{id}`). */
+  detailsPath?: (id: number) => string;
 }
 
-export function TasksTable({ tasks, listUrl, placeholder, isStale }: TasksTableProps) {
+export function TasksTable({
+  tasks,
+  listUrl,
+  placeholder,
+  isStale,
+  detailsPath = taskPath,
+}: TasksTableProps) {
   const navigate = useNavigate();
   const linkState: ListNavigationState = { from: listUrl };
 
@@ -26,7 +61,7 @@ export function TasksTable({ tasks, listUrl, placeholder, isStale }: TasksTableP
       key: 'name',
       header: 'Zadanie',
       render: (task) => (
-        <Link to={taskPath(task.id)} state={linkState} className={styles.nameLink}>
+        <Link to={detailsPath(task.id)} state={linkState} className={styles.nameLink}>
           {task.name}
         </Link>
       ),
@@ -46,9 +81,9 @@ export function TasksTable({ tasks, listUrl, placeholder, isStale }: TasksTableP
       ),
     },
     {
-      key: 'employee',
-      header: 'Pracownik',
-      render: (task) => (task.employee ? getPersonName(task.employee) : EMPTY_VALUE),
+      key: 'employees',
+      header: 'Pracownicy',
+      render: (task) => <EmployeesCell employees={task.employees} />,
     },
     {
       key: 'status',
@@ -63,7 +98,7 @@ export function TasksTable({ tasks, listUrl, placeholder, isStale }: TasksTableP
       columns={columns}
       rows={tasks}
       getRowKey={(task) => task.id}
-      onRowActivate={(task) => navigate(taskPath(task.id), { state: linkState })}
+      onRowActivate={(task) => navigate(detailsPath(task.id), { state: linkState })}
       placeholder={placeholder}
       isStale={isStale}
     />

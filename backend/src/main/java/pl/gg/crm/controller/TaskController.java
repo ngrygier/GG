@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import pl.gg.crm.common.pagination.PageRequests;
 import pl.gg.crm.common.pagination.PageResponse;
+import pl.gg.crm.dto.task.MyTaskRequestDTO;
 import pl.gg.crm.dto.task.TaskRequestDTO;
 import pl.gg.crm.dto.task.TaskResponseDTO;
 import pl.gg.crm.dto.task.TaskStatusRequestDTO;
@@ -31,8 +32,9 @@ import java.time.LocalDate;
 import java.util.Set;
 
 /**
- * Zakładka "Zadania". {@code /api/tasks/**} - widok właściciela (wszystkie zadania),
- * {@code /api/tasks/my/**} - zadania zalogowanego pracownika. Uprawnienia sprawdza {@link TaskService}.
+ * Zakładka "Zadania". {@code /api/tasks/**} - zarządzanie zadaniami: właściciel widzi wszystkie, pracownik biurowy
+ * wszystkie poza tymi, do których przypisano właściciela (dla niego nie istnieją - 404),
+ * {@code /api/tasks/my/**} - zadania zalogowanego pracownika. Uprawnienia i widoczność sprawdza {@link TaskService}.
  */
 @RestController
 @RequestMapping("/api/tasks")
@@ -97,7 +99,7 @@ public class TaskController {
         return taskService.update(id, request);
     }
 
-    /** Zmiana statusu przez właściciela na dowolny, body: {@code {"status": "IN_PROGRESS"}}. */
+    /** Zmiana statusu na dowolny (właściciel, pracownik biurowy), body: {@code {"status": "IN_PROGRESS"}}. */
     @PatchMapping("/{id}/status")
     public TaskResponseDTO updateStatus(@PathVariable Integer id, @Valid @RequestBody TaskStatusRequestDTO request) {
         return taskService.updateStatus(id, request);
@@ -128,6 +130,20 @@ public class TaskController {
         Pageable pageable = PageRequests.of(page, size, sort, TaskService.DEFAULT_SORT, TaskService.SORTABLE_FIELDS);
         return taskService.filterMyTasks(q, statuses, projectId,
                 deadlineFrom, deadlineTo, createdFrom, createdTo, pageable);
+    }
+
+    /**
+     * Nowe zadanie w "Moich zadaniach", przypisane automatycznie do zalogowanego pracownika. Body jak przy
+     * {@code POST /api/tasks}, ale bez pracowników ({@code employeeIds} jest ignorowane).
+     */
+    @PostMapping("/my")
+    public ResponseEntity<TaskResponseDTO> createMyTask(@Valid @RequestBody MyTaskRequestDTO request) {
+        TaskResponseDTO created = taskService.createMyTask(request);
+        URI location = ServletUriComponentsBuilder.fromCurrentRequestUri()
+                .path("/{id}")
+                .buildAndExpand(created.id())
+                .toUri();
+        return ResponseEntity.created(location).body(created);
     }
 
     @GetMapping("/my/{id}")

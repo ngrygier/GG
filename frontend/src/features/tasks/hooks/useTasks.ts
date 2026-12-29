@@ -5,8 +5,10 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
+import { employeeKeys } from '@/features/employees/queryKeys';
 import {
   changeTaskStatus,
+  createMyTask,
   createTask,
   deleteTask,
   fetchTask,
@@ -49,11 +51,15 @@ export function useTask(scope: TaskScope, id: number | null) {
   });
 }
 
-/** Zapisane zadanie trafia do cache szczegółów, a listy i liczby na kafelkach są odświeżane. */
+/**
+ * Zapisane zadanie trafia do cache szczegółów, a listy, liczby na kafelkach i zadania w profilach pracowników
+ * (zmiana przypisanych dotyczy kilku profili naraz) są odświeżane.
+ */
 function storeTask(queryClient: QueryClient, scope: TaskScope, task: Task): void {
   queryClient.setQueryData(taskKeys.detail(scope, task.id), task);
   void queryClient.invalidateQueries({ queryKey: taskKeys.lists() });
   void queryClient.invalidateQueries({ queryKey: taskKeys.summaries() });
+  void queryClient.invalidateQueries({ queryKey: employeeKeys.allTasks() });
 }
 
 export function useCreateTask() {
@@ -61,6 +67,15 @@ export function useCreateTask() {
   return useMutation({
     mutationFn: createTask,
     onSuccess: (task) => storeTask(queryClient, 'all', task),
+  });
+}
+
+/** Nowe zadanie w "Moich zadaniach" (`POST /api/tasks/my`). */
+export function useCreateMyTask() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createMyTask,
+    onSuccess: (task) => storeTask(queryClient, 'my', task),
   });
 }
 
@@ -92,6 +107,7 @@ export function useDeleteTask() {
     onSuccess: (_data, id) => {
       queryClient.removeQueries({ queryKey: taskKeys.lists() });
       queryClient.removeQueries({ queryKey: taskKeys.summaries() });
+      void queryClient.invalidateQueries({ queryKey: employeeKeys.allTasks() });
       void queryClient.invalidateQueries({
         queryKey: taskKeys.detail('all', id),
         refetchType: 'none',
