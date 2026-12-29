@@ -81,7 +81,7 @@ public class ContractService {
 
     @Transactional
     public ContractResponseDTO updateContract(Integer id, ContractRequestDTO dto) {
-        Contract contract = findContractOrThrow(id);
+        Contract contract = findContractForUpdate(id);
         apply(contract, dto);
         return toDTO(contractRepository.save(contract));
     }
@@ -89,7 +89,7 @@ public class ContractService {
     /** Zmienia tylko status i datę podpisania. Przy SIGNED bez daty zostaje dotychczasowa. */
     @Transactional
     public ContractResponseDTO updateContractStatus(Integer id, ContractStatusRequestDTO dto) {
-        Contract contract = findContractOrThrow(id);
+        Contract contract = findContractForUpdate(id);
         LocalDate signedDate = dto.signedDate();
         if (signedDate == null && dto.status() == ContractStatus.SIGNED) {
             signedDate = contract.getSignedDate();
@@ -101,7 +101,7 @@ public class ContractService {
     /** Podpisana umowa jest dokumentem do przechowywania, więc nie można jej usunąć (WF29). */
     @Transactional
     public void deleteContract(Integer id) {
-        Contract contract = findContractOrThrow(id);
+        Contract contract = findContractForUpdate(id);
         if (contract.getStatus() == ContractStatus.SIGNED) {
             throw new BusinessRuleViolationException("Signed contract cannot be deleted");
         }
@@ -110,6 +110,11 @@ public class ContractService {
 
     private Contract findContractOrThrow(Integer id) {
         return contractRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Contract", id));
+    }
+
+    private Contract findContractForUpdate(Integer id) {
+        return contractRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Contract", id));
     }
 
@@ -139,7 +144,12 @@ public class ContractService {
         contract.setContractValue(dto.contractValue());
     }
 
+    /** Projektu umowy nie można zmienić ani odpiąć, a podpiąć można go tylko do podpisanej umowy. */
     private Project findProject(Contract contract, ContractRequestDTO dto) {
+        boolean sameProject = contract.getProject() != null && contract.getProject().getId().equals(dto.projectId());
+        if (contract.getProject() != null && !sameProject) {
+            throw new BusinessRuleViolationException("Project of a contract cannot be changed");
+        }
         if (dto.projectId() == null) {
             return null;
         }
@@ -148,7 +158,9 @@ public class ContractService {
         if (!project.getClient().getId().equals(dto.clientId())) {
             throw new InvalidRequestException("Project belongs to another client");
         }
-        boolean sameProject = contract.getProject() != null && contract.getProject().getId().equals(dto.projectId());
+        if (!sameProject && dto.status() != ContractStatus.SIGNED) {
+            throw new BusinessRuleViolationException("Project can be linked only to a signed contract");
+        }
         if (!sameProject && contractRepository.existsByProject_Id(dto.projectId())) {
             throw new BusinessRuleViolationException("Project already has a contract");
         }
@@ -157,6 +169,10 @@ public class ContractService {
 
     /** Data podpisania jest ustawiona dokładnie wtedy, gdy umowa jest podpisana. */
     private static void applyStatus(Contract contract, ContractStatus status, LocalDate signedDate) {
+        if (contract.getProject() != null && contract.getStatus() == ContractStatus.SIGNED
+                && status != ContractStatus.SIGNED) {
+            throw new BusinessRuleViolationException("Contract with a project must stay signed");
+        }
         if (status == ContractStatus.SIGNED && signedDate == null) {
             throw new InvalidRequestException("signedDate is required for a signed contract");
         }

@@ -15,11 +15,15 @@ import pl.gg.crm.dto.contract.ContractFromOfferRequestDTO;
 import pl.gg.crm.dto.contract.ContractRequestDTO;
 import pl.gg.crm.dto.contract.ContractResponseDTO;
 import pl.gg.crm.dto.contract.ContractStatusRequestDTO;
+import pl.gg.crm.dto.project.ProjectCreateRequestDTO;
+import pl.gg.crm.dto.project.ProjectResponseDTO;
 import pl.gg.crm.enums.ContractStatus;
+import pl.gg.crm.enums.ProjectStatus;
 import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.security.support.SecurityTestConfig;
 import pl.gg.crm.service.ContractService;
+import pl.gg.crm.service.ProjectService;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -48,11 +52,19 @@ class ContractControllerTest {
     private static final ContractRequestDTO REQUEST = new ContractRequestDTO(5, null, "UM/1", null,
             new BigDecimal("1000.00"), ContractStatus.DRAFT);
 
+    private static final String PROJECT_BODY = """
+            {"projectName": "Blat", "installationStreet": "Polna", "installationBuildingNumber": "1",
+             "installationPostalCode": "00-001", "installationCity": "Warszawa"}
+            """;
+
     @Autowired
     private MockMvc mvc;
 
     @MockitoBean
     private ContractService contractService;
+
+    @MockitoBean
+    private ProjectService projectService;
 
     @Test
     @WithMockUser(authorities = "CONTRACT_READ")
@@ -215,6 +227,38 @@ class ContractControllerTest {
                 .andExpect(status().isForbidden());
         mvc.perform(delete("/api/contracts/1")).andExpect(status().isForbidden());
         verifyNoInteractions(contractService);
+    }
+
+    // ---------- Project ----------
+
+    @Test
+    @WithMockUser(authorities = "PROJECT_CREATE")
+    void createsProjectFromContract() throws Exception {
+        when(projectService.createFromContract(1, new ProjectCreateRequestDTO("Blat", null, null, null,
+                "Polna", "1", null, "00-001", "Warszawa")))
+                .thenReturn(new ProjectResponseDTO(8, 5, 3, "Blat", null, ProjectStatus.PENDING, null, null,
+                        "Polna", "1", null, "00-001", "Warszawa"));
+
+        mvc.perform(post("/api/contracts/1/project").contentType(MediaType.APPLICATION_JSON).content(PROJECT_BODY))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "http://localhost/api/projects/8"))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+    }
+
+    @Test
+    @WithMockUser(authorities = "PROJECT_CREATE")
+    void returns400ForProjectWithoutRequiredFields() throws Exception {
+        mvc.perform(post("/api/contracts/1/project").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(projectService);
+    }
+
+    @Test
+    @WithMockUser(authorities = {"CONTRACT_READ", "CONTRACT_CREATE", "CONTRACT_UPDATE", "PROJECT_READ"})
+    void rejectsCreatingProjectWithoutProjectCreate() throws Exception {
+        mvc.perform(post("/api/contracts/1/project").contentType(MediaType.APPLICATION_JSON).content(PROJECT_BODY))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(projectService);
     }
 
     private static ContractResponseDTO contract() {
