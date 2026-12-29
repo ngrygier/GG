@@ -1,10 +1,18 @@
 import { paths } from '@/app/paths';
+import type { UploadIssue } from './attachmentFiles';
 
 /** Stan nawigacji między widokami ofert - adres listy (z filtrami i stroną), do której wracamy. */
 export interface OffersNavigationState {
   from: string;
   /** Edycję otwarto ze szczegółów - powrót to krok wstecz w historii. */
   fromDetails?: boolean;
+  /** Pliki, których nie udało się dodać zaraz po utworzeniu oferty - pokazywane w edycji. */
+  uploadIssues?: UploadIssue[];
+}
+
+export function getUploadIssues(state: unknown): UploadIssue[] {
+  const issues = (state as { uploadIssues?: unknown } | null)?.uploadIssues;
+  return Array.isArray(issues) ? (issues as UploadIssue[]) : [];
 }
 
 export function isFromDetails(state: unknown): boolean {

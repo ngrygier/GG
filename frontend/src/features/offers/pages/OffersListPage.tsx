@@ -4,12 +4,12 @@ import { Plus } from 'lucide-react';
 import { paths } from '@/app/paths';
 import { hasPermission, Permissions } from '@/auth/permissions';
 import { useAuth } from '@/auth/useAuth';
-import { PageActions } from '@/components/layout/PageActions';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Pagination } from '@/components/ui/Pagination';
 import { useSearchText } from '@/hooks/useSearchText';
 import { OFFERS_PAGE_SIZE } from '../api';
+import { OfferStatusTabs } from '../components/OfferStatusTabs';
 import { OffersListState } from '../components/OffersListState';
 import { OffersTable } from '../components/OffersTable';
 import { OffersToolbar } from '../components/OffersToolbar';
@@ -19,7 +19,10 @@ import type { OffersNavigationState } from '../navigation';
 import { countFilters } from '../offerFilters';
 import styles from './OffersListPage.module.scss';
 
-/** Lista ofert (`GET /api/offers`) z wyszukiwarką, filtrami i stroną zapisanymi w adresie URL. */
+/**
+ * Lista ofert (`GET /api/offers`): filtr statusu nad tabelą, wyszukiwarka, filtry zaawansowane i strona
+ * zapisane w adresie URL.
+ */
 export function OffersListPage() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -27,7 +30,7 @@ export function OffersListPage() {
   const canCreate = hasPermission(session, Permissions.OFFER_CREATE);
   const navigationState: OffersNavigationState = { from: location.pathname + location.search };
   const { filters, page, setFilters, setPage } = useOfferListParams();
-  const { q, ...panelFilters } = filters;
+  const { q, status, sort, ...panelFilters } = filters;
 
   const commitQuery = useCallback(
     (query: string | undefined) => setFilters({ ...filters, q: query }, { replace: true }),
@@ -63,22 +66,26 @@ export function OffersListPage() {
       error={offersQuery.error}
       hasFilters={countFilters(filters) > 0}
       onRetry={() => void offersQuery.refetch()}
-      onClearFilters={() => setFilters({})}
+      onClearFilters={() => setFilters({ sort })}
     />
   );
 
   return (
     <>
-      <PageActions>
-        <Button
-          icon={<Plus size={14} strokeWidth={2.25} />}
-          disabled={!canCreate}
-          title={canCreate ? undefined : 'Brak uprawnień do tworzenia ofert'}
-          onClick={() => navigate(paths.offerNew, { state: navigationState })}
-        >
-          Utwórz
-        </Button>
-      </PageActions>
+      <OfferStatusTabs
+        value={status}
+        onChange={(next) => setFilters({ ...filters, status: next })}
+        action={
+          canCreate && (
+            <Button
+              icon={<Plus size={14} strokeWidth={2.25} />}
+              onClick={() => navigate(paths.offerNew, { state: navigationState })}
+            >
+              Utwórz
+            </Button>
+          )
+        }
+      />
 
       <Card grow>
         <h1 ref={titleRef} className={styles.title}>
@@ -89,7 +96,9 @@ export function OffersListPage() {
           searchText={searchText}
           onSearchChange={setSearchText}
           panelFilters={panelFilters}
-          onApplyFilters={(next) => setFilters({ ...next, q })}
+          sort={sort}
+          onSortChange={(next) => setFilters({ ...filters, sort: next })}
+          onApplyFilters={(next) => setFilters({ ...next, q, status, sort })}
         />
 
         {/* key: nowa strona zaczyna się od góry także wtedy, gdy w niskim oknie przewija się sama tabela. */}

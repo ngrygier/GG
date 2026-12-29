@@ -1,0 +1,93 @@
+@use '@/styles/abstracts' as *;
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-2 $space-3;
+  margin-bottom: $space-3;
+}
+
+.hint {
+  font-size: $font-size-xs;
+  color: var(--color-text-muted);
+}
+
+.empty {
+  font-size: $font-size-sm;
+  color: var(--color-text-muted);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: $space-2;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  padding: $space-2 $space-3;
+  border-radius: $radius-sm;
+  background-color: var(--color-surface-muted);
+}
+
+.file-icon {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+.info {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+}
+
+.meta {
+  font-size: $font-size-xs;
+  color: var(--color-text-muted);
+}
+
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: $space-1;
+}
+
+.error {
+  margin-bottom: $space-3;
+  padding: $space-2 $space-3;
+  border-radius: $radius-sm;
+  background-color: var(--color-danger-bg);
+  font-size: $font-size-sm;
+  color: var(--color-danger);
+
+  ul {
+    margin: $space-1 0 0;
+    padding-left: $space-5;
+  }
+}
+
+.note {
+  margin-bottom: $space-3;
+  font-size: $font-size-xs;
+  color: var(--color-text-muted);
+}
+
+.remove-button {
+  flex-shrink: 0;
+}

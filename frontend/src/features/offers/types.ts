@@ -1,11 +1,12 @@
 import type { PageParams } from '@/api/types';
 
 /**
- * Typy modułu Oferty - 1:1 z DTO backendu (`pl.gg.crm.dto.offer`). Bez pól, których backend nie zwraca.
+ * Typy modułu Oferty - 1:1 z DTO backendu (`pl.gg.crm.dto.offer`, `pl.gg.crm.dto.contract`).
+ * Bez pól, których backend nie zwraca.
  */
 
-/** `pl.gg.crm.enums.OfferStatus` */
-export const OFFER_STATUSES = ['NEW', 'SENT', 'ACCEPTED', 'REJECTED'] as const;
+/** `pl.gg.crm.enums.OfferStatus` (migracja V18: dawny `NEW` to `DRAFT`). */
+export const OFFER_STATUSES = ['DRAFT', 'SENT', 'ACCEPTED', 'REJECTED'] as const;
 
 export type OfferStatus = (typeof OFFER_STATUSES)[number];
 
@@ -16,9 +17,9 @@ export interface Offer {
   /** `null`, gdy pracownik, który utworzył ofertę, został usunięty. */
   createdById: number | null;
   offerNumber: string;
-  /** `LocalDate`, `yyyy-MM-dd`. */
+  /** Data złożenia, `LocalDate`, `yyyy-MM-dd`. */
   offerDate: string;
-  /** `LocalDate`, `yyyy-MM-dd`. */
+  /** Deadline (w backendzie `validUntil`), `LocalDate`, `yyyy-MM-dd`. Ustawiany ręcznie. */
   validUntil: string;
   totalAmount: number;
   status: OfferStatus;
@@ -39,16 +40,35 @@ export interface OfferRequest {
   description: string | null;
 }
 
-/** Parametry `GET /api/offers` używane przez frontend. Granice dat i kwot włącznie. */
+/** `OfferStatusRequestDTO` - body `PATCH /api/offers/{id}/status`. */
+export interface OfferStatusRequest {
+  status: OfferStatus;
+}
+
+/**
+ * Wartości `sort` listy ofert - pola z `OfferService.SORTABLE_FIELDS` (`offerDate`, `validUntil`).
+ * `offerDate,desc` to domyślna kolejność backendu (`OfferService.DEFAULT_SORT`), więc nie trafia do adresu.
+ */
+export const OFFER_SORTS = [
+  'offerDate,desc',
+  'offerDate,asc',
+  'validUntil,asc',
+  'validUntil,desc',
+] as const;
+
+export type OfferSort = (typeof OFFER_SORTS)[number];
+
+/**
+ * Parametry `GET /api/offers` używane przez frontend (granice dat włącznie). Filtrów klienta, autora i kwoty,
+ * które backend też obsługuje, lista nie używa.
+ */
 export interface OfferListFilters {
   /** Numer, opis oferty albo nazwa klienta (max 100 znaków). */
   q?: string;
-  clientId?: number;
   status?: OfferStatus;
   offerDateFrom?: string;
   offerDateTo?: string;
-  amountFrom?: number;
-  amountTo?: number;
+  sort?: OfferSort;
 }
 
 export type OfferListParams = OfferListFilters & Required<Pick<PageParams, 'page'>>;
@@ -67,4 +87,36 @@ export interface OfferAuthor {
   id: number;
   firstName: string;
   lastName: string;
+}
+
+/** `OfferAttachmentResponseDTO` - załącznik bez treści pliku. */
+export interface OfferAttachment {
+  id: number;
+  fileName: string;
+  /** Typ rozpoznany przez backend z zawartości: `application/pdf`, `image/jpeg` albo `image/png`. */
+  contentType: string;
+  /** Rozmiar w bajtach. */
+  fileSize: number;
+  /** `Instant`, ISO-8601. */
+  createdAt: string;
+}
+
+/** `pl.gg.crm.enums.ContractStatus`. */
+export type ContractStatus = 'DRAFT' | 'SENT' | 'SIGNED';
+
+/** Używane pola `ContractResponseDTO`. */
+export interface OfferContract {
+  id: number;
+  clientId: number;
+  /** `null`, gdy umowa powstała niezależnie od oferty. */
+  offerId: number | null;
+  contractNumber: string;
+  signedDate: string | null;
+  contractValue: number;
+  status: ContractStatus;
+}
+
+/** `ContractFromOfferRequestDTO` - klient i kwota pochodzą z oferty. */
+export interface ContractFromOfferRequest {
+  contractNumber: string;
 }

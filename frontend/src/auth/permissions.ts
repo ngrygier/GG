@@ -39,6 +39,8 @@ export const Permissions = {
   PROJECT_UPDATE: 'PROJECT_UPDATE',
 
   CONTRACT_READ: 'CONTRACT_READ',
+  /** Także "Utwórz umowę" z zaakceptowanej oferty (`POST /api/contracts/from-offer/{offerId}`). */
+  CONTRACT_CREATE: 'CONTRACT_CREATE',
 } as const;
 
 export type PermissionName = (typeof Permissions)[keyof typeof Permissions];

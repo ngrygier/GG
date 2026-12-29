@@ -1,3 +1,5 @@
+@use '@/styles/abstracts' as *;
+
 .link {
   color: inherit;
   text-decoration: none;
@@ -15,4 +17,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+// Deadline minął, a oferta wciąż czeka na decyzję - tylko wyróżnienie, status się nie zmienia.
+.overdue {
+  font-weight: 600;
+  color: var(--color-danger);
+}
+
+.sr-only {
+  @include visually-hidden;
 }

@@ -1,0 +1,70 @@
+@use '@/styles/abstracts' as *;
+
+// Wygląd jak zakładki modułu (`tasks/ModuleHeader`) - wspólny wzorzec z projektu Figmy.
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-3;
+  margin-bottom: $space-5;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-2;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $space-2;
+  min-height: $control-height;
+  padding: 0 $space-3;
+  border: none;
+  border-radius: $radius-sm;
+  background-color: var(--color-surface);
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: var(--color-text);
+  cursor: pointer;
+  transition: background-color $transition-fast;
+
+  &:hover:not(.active) {
+    background-color: var(--color-surface-hover);
+  }
+
+  @include respond-from(md) {
+    min-width: 8.5rem;
+    padding: 0 $space-4;
+  }
+}
+
+.active {
+  background-color: var(--color-dark);
+  color: #ffffff;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: $radius-full;
+}
+
+.success {
+  background-color: var(--color-success);
+}
+
+.warning {
+  background-color: var(--color-warning);
+}
+
+.neutral {
+  background-color: var(--color-neutral);
+}
+
+.danger {
+  background-color: var(--color-danger);
+}

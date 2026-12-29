@@ -10,4 +10,6 @@ export const offerKeys = {
   client: (id: number) => [...offerKeys.all, 'client', id] as const,
   clientOptions: () => [...offerKeys.all, 'client-options'] as const,
   author: (id: number) => [...offerKeys.all, 'author', id] as const,
+  attachments: (id: number) => [...offerKeys.detail(id), 'attachments'] as const,
+  contract: (id: number) => [...offerKeys.detail(id), 'contract'] as const,
 };

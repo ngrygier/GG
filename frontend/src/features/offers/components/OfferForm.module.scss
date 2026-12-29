@@ -25,10 +25,23 @@
   }
 }
 
-.full-width {
-  @include respond-from(md) {
-    grid-column: 1 / -1;
-  }
+.hint {
+  margin-top: $space-1;
+  font-size: $font-size-xs;
+  color: var(--color-text-muted);
+}
+
+.readonly-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $space-2;
+}
+
+.readonly-label {
+  font-size: $font-size-xs;
+  font-weight: $font-weight-medium;
+  color: var(--color-text-muted);
 }
 
 .actions {

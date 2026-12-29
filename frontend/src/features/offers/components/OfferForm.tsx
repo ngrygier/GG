@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Banknote, CalendarDays, FileText, User } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Banknote, ClipboardList, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { SelectField, TextAreaField, TextField } from '@/components/ui/FormField';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { VALIDATION_SUMMARY } from '@/utils/validation';
 import { STATUS_OPTIONS } from '../format';
+import type { OfferStatus } from '../types';
 import {
   OFFER_NUMBER_MAX_LENGTH,
   validateOfferForm,
@@ -13,6 +14,7 @@ import {
   type OfferSubmitFailure,
 } from '../offerForm';
 import { ClientSelect } from './ClientSelect';
+import { OfferStatusBadge } from './OfferStatusBadge';
 import styles from './OfferForm.module.scss';
 
 const MAX_DATE = '9999-12-31';
@@ -23,10 +25,24 @@ interface OfferFormProps {
   /** Zapis. Zwraca wynik tylko przy niepowodzeniu; po sukcesie strona przechodzi dalej. */
   onSubmit: (values: OfferFormValues) => Promise<OfferSubmitFailure | undefined>;
   onCancel: () => void;
+  /**
+   * Status wybierany w formularzu (tworzenie). W edycji jest tylko pokazywany - zmienia się go akcjami
+   * w szczegółach oferty (`PATCH /api/offers/{id}/status`), a `PUT` wysyła bieżącą wartość.
+   */
+  statusEditable?: boolean;
+  /** Dodatkowe sekcje na końcu formularza (np. załączniki); `disabled` w trakcie zapisu. */
+  renderExtraSections?: (disabled: boolean) => ReactNode;
 }
 
 /** Formularz oferty - wszystkie pola `OfferRequestDTO`. Wspólny dla dodawania i edycji. */
-export function OfferForm({ initialValues, submitLabel, onSubmit, onCancel }: OfferFormProps) {
+export function OfferForm({
+  initialValues,
+  submitLabel,
+  onSubmit,
+  onCancel,
+  statusEditable = true,
+  renderExtraSections,
+}: OfferFormProps) {
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState<OfferFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -101,27 +117,17 @@ export function OfferForm({ initialValues, submitLabel, onSubmit, onCancel }: Of
         </p>
       )}
 
-      <SectionCard title="Klient" icon={User}>
+      <SectionCard title="Klient i podstawowe informacje" icon={FileText}>
         <div className={styles.grid}>
           <ClientSelect required emptyLabel="Wybierz klienta…" {...fieldProps('clientId')} />
-        </div>
-      </SectionCard>
-
-      <SectionCard title="Informacje o ofercie" icon={FileText}>
-        <div className={styles.grid}>
           <TextField
             label="Numer oferty"
             required
             maxLength={OFFER_NUMBER_MAX_LENGTH}
             autoComplete="off"
+            placeholder="np. OF/2026/12/01"
             {...fieldProps('offerNumber')}
           />
-          <SelectField label="Status" required options={statusOptions} {...fieldProps('status')} />
-        </div>
-      </SectionCard>
-
-      <SectionCard title="Terminy" icon={CalendarDays}>
-        <div className={styles.grid}>
           <TextField
             label="Data złożenia"
             type="date"
@@ -129,18 +135,46 @@ export function OfferForm({ initialValues, submitLabel, onSubmit, onCancel }: Of
             max={MAX_DATE}
             {...fieldProps('offerDate')}
           />
-          <TextField
-            label="Deadline (oferta ważna do)"
-            type="date"
-            required
-            min={values.offerDate || undefined}
-            max={MAX_DATE}
-            {...fieldProps('validUntil')}
-          />
+          <div>
+            <TextField
+              label="Deadline"
+              type="date"
+              required
+              min={values.offerDate || undefined}
+              max={MAX_DATE}
+              {...fieldProps('validUntil')}
+            />
+            <p className={styles.hint}>
+              Ustawiany ręcznie, niezależnie od daty złożenia i wysłania oferty.
+            </p>
+          </div>
+          {statusEditable ? (
+            <SelectField
+              label="Status"
+              required
+              options={statusOptions}
+              {...fieldProps('status')}
+            />
+          ) : (
+            <div className={styles.readonlyField}>
+              <span className={styles.readonlyLabel}>Status</span>
+              {values.status && <OfferStatusBadge status={values.status as OfferStatus} />}
+              <p className={styles.hint}>Status zmienisz w szczegółach oferty.</p>
+            </div>
+          )}
         </div>
       </SectionCard>
 
-      <SectionCard title="Wartość i zakres" icon={Banknote}>
+      <SectionCard title="Przedmiot oferty" icon={ClipboardList}>
+        <TextAreaField
+          label="Opis zamówienia"
+          rows={6}
+          placeholder="np. blat kuchenny z granitu, 3 cm, polerowany, wymiary 240 x 62 cm"
+          {...fieldProps('description')}
+        />
+      </SectionCard>
+
+      <SectionCard title="Wartość oferty" icon={Banknote}>
         <div className={styles.grid}>
           <TextField
             label="Wartość oferty (zł)"
@@ -150,16 +184,10 @@ export function OfferForm({ initialValues, submitLabel, onSubmit, onCancel }: Of
             autoComplete="off"
             {...fieldProps('totalAmount')}
           />
-          <div className={styles.fullWidth}>
-            <TextAreaField
-              label="Opis zamówienia"
-              rows={5}
-              placeholder="np. blat kuchenny"
-              {...fieldProps('description')}
-            />
-          </div>
         </div>
       </SectionCard>
+
+      {renderExtraSections?.(isSubmitting)}
 
       <div className={styles.actions}>
         <Button variant="ghost" onClick={onCancel} disabled={isSubmitting}>

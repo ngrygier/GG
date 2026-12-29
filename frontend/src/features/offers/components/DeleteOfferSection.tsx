@@ -15,7 +15,7 @@ interface DeleteOfferSectionProps {
 
 /**
  * Usuwanie oferty - dostępne w edycji, tylko dla właściciela. Potwierdzenie w oknie modalnym; 409 (powiązany
- * projekt) jest pokazywane w tym samym oknie.
+ * projekt lub umowa) jest pokazywane w tym samym oknie.
  */
 export function DeleteOfferSection({ offer, onDeleted }: DeleteOfferSectionProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -50,7 +50,8 @@ export function DeleteOfferSection({ offer, onDeleted }: DeleteOfferSectionProps
           Usuń ofertę
         </h2>
         <p className={styles.description}>
-          Usunięcie jest nieodwracalne. Oferty powiązanej z projektem nie można usunąć.
+          Usunięcie jest nieodwracalne i obejmuje załączniki oferty. Oferty powiązanej z projektem
+          lub umową nie można usunąć.
         </p>
       </div>
       <Button variant="danger" icon={<Trash2 size={14} />} onClick={() => setDialogOpen(true)}>

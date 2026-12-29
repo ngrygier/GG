@@ -67,10 +67,6 @@ export interface ClientListFilters {
   city?: string;
   /** Fragment nazwy ulicy (max 100). */
   street?: string;
-  /** Data utworzenia od (włącznie), `yyyy-MM-dd`. */
-  createdFrom?: string;
-  /** Data utworzenia do (włącznie), `yyyy-MM-dd`. */
-  createdTo?: string;
   /** Sortowanie `pole,asc|desc` (np. `sortName,asc`); brak = najnowsi pierwsi. */
   sort?: string;
 }

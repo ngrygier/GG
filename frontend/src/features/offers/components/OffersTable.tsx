@@ -3,9 +3,11 @@ import { Link, useNavigate } from 'react-router';
 import { offerPath } from '@/app/paths';
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
 import { EMPTY_VALUE, formatDate } from '@/utils/format';
+import { isDeadlinePassed } from '../format';
 import { useOfferClient } from '../hooks/useOfferRelations';
 import type { OffersNavigationState } from '../navigation';
 import type { Offer } from '../types';
+import { OfferStatusBadge } from './OfferStatusBadge';
 import styles from './OffersTable.module.scss';
 
 /** Nazwa klienta pobierana osobno (z cache) - lista ofert zwraca tylko `clientId`. */
@@ -51,7 +53,24 @@ export function OffersTable({ offers, listUrl, placeholder, isStale }: OffersTab
       ),
     },
     { key: 'offerDate', header: 'Data złożenia', render: (offer) => formatDate(offer.offerDate) },
-    { key: 'validUntil', header: 'Deadline', render: (offer) => formatDate(offer.validUntil) },
+    {
+      key: 'validUntil',
+      header: 'Deadline',
+      render: (offer) =>
+        isDeadlinePassed(offer.status, offer.validUntil) ? (
+          <span className={styles.overdue} title="Termin minął - oferta nadal czeka na decyzję">
+            {formatDate(offer.validUntil)}
+            <span className={styles.srOnly}> (termin minął)</span>
+          </span>
+        ) : (
+          formatDate(offer.validUntil)
+        ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (offer) => <OfferStatusBadge status={offer.status} />,
+    },
   ];
 
   return (

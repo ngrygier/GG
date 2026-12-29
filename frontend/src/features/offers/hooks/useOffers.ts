@@ -5,9 +5,16 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
-import { createOffer, deleteOffer, fetchOffer, fetchOffers, updateOffer } from '../api';
+import {
+  createOffer,
+  deleteOffer,
+  fetchOffer,
+  fetchOffers,
+  updateOffer,
+  updateOfferStatus,
+} from '../api';
 import { offerKeys } from '../queryKeys';
-import type { Offer, OfferListParams, OfferRequest } from '../types';
+import type { Offer, OfferListParams, OfferRequest, OfferStatus } from '../types';
 
 /** Strona listy ofert. Przy zmianie filtrów poprzednie wyniki zostają widoczne do czasu odpowiedzi. */
 export function useOffers(params: OfferListParams) {
@@ -45,6 +52,16 @@ export function useUpdateOffer() {
   return useMutation({
     mutationFn: ({ id, request }: { id: number; request: OfferRequest }) =>
       updateOffer(id, request),
+    onSuccess: (offer) => storeOffer(queryClient, offer),
+  });
+}
+
+/** Zmiana samego statusu (`PATCH`) - deadline i pozostałe pola zostają bez zmian. */
+export function useUpdateOfferStatus() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: number; status: OfferStatus }) =>
+      updateOfferStatus(id, { status }),
     onSuccess: (offer) => storeOffer(queryClient, offer),
   });
 }

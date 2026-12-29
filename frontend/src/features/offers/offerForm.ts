@@ -2,6 +2,7 @@ import { isApiError } from '@/api/ApiError';
 import { getErrorDetail, getErrorMessage } from '@/api/errorMessages';
 import { REQUIRED_MESSAGE, validateText, VALIDATION_SUMMARY } from '@/utils/validation';
 import { INVALID_AMOUNT_MESSAGE, parseAmount, toAmountInput } from './amount';
+import { today } from './format';
 import { OFFER_STATUSES, type Offer, type OfferRequest, type OfferStatus } from './types';
 
 /**
@@ -22,22 +23,10 @@ export interface OfferSubmitFailure {
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-const DATE_PARTS = new Intl.DateTimeFormat('en-CA', {
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  timeZone: 'Europe/Warsaw',
-});
-
-/** Dzisiejsza data w Polsce jako `yyyy-MM-dd`. */
-function today(): string {
-  const parts = Object.fromEntries(
-    DATE_PARTS.formatToParts(new Date()).map(({ type, value }) => [type, value]),
-  );
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
-
-/** Nowa oferta: dzisiejsza data i status "Nowa" jako wartości początkowe - obie można zmienić. */
+/**
+ * Nowa oferta: dzisiejsza data złożenia i status "Szkic" jako wartości początkowe - obie można zmienić.
+ * Deadline zostaje pusty - ustawia się go ręcznie, niezależnie od daty złożenia.
+ */
 export function createEmptyOfferForm(): OfferFormValues {
   return {
     clientId: '',
@@ -45,7 +34,7 @@ export function createEmptyOfferForm(): OfferFormValues {
     offerDate: today(),
     validUntil: '',
     totalAmount: '',
-    status: 'NEW',
+    status: 'DRAFT',
     description: '',
   };
 }
@@ -77,7 +66,7 @@ function validateAmount(value: string): string | undefined {
   return parseAmount(value) === null ? INVALID_AMOUNT_MESSAGE : undefined;
 }
 
-const DATE_ORDER_MESSAGE = 'Data nie może być wcześniejsza niż data złożenia oferty.';
+const DATE_ORDER_MESSAGE = 'Deadline nie może być wcześniejszy niż data złożenia oferty.';
 
 export function validateOfferForm(values: OfferFormValues): OfferFormErrors {
   const offerDate = validateDate(values.offerDate);

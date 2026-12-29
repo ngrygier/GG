@@ -13,7 +13,7 @@ export interface DeleteOfferErrorInfo {
 export function describeDeleteOfferError(error: unknown): DeleteOfferErrorInfo {
   if (isApiError(error) && error.isConflict) {
     return {
-      message: 'Nie można usunąć oferty, ponieważ jest powiązana z projektem.',
+      message: 'Nie można usunąć oferty, ponieważ jest powiązana z projektem lub umową.',
       blocked: true,
       gone: false,
     };
