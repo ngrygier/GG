@@ -10,10 +10,12 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pl.gg.crm.dto.offer.OfferAttachmentFileDTO;
 import pl.gg.crm.dto.offer.OfferAttachmentResponseDTO;
+import pl.gg.crm.entity.Contract;
 import pl.gg.crm.entity.Offer;
 import pl.gg.crm.entity.OfferAttachment;
 import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
+import pl.gg.crm.repository.ContractRepository;
 import pl.gg.crm.repository.OfferAttachmentRepository;
 import pl.gg.crm.repository.OfferRepository;
 
@@ -38,6 +40,9 @@ class OfferAttachmentServiceTest {
 
     @Mock
     private OfferRepository offerRepository;
+
+    @Mock
+    private ContractRepository contractRepository;
 
     @InjectMocks
     private OfferAttachmentService offerAttachmentService;
@@ -123,6 +128,33 @@ class OfferAttachmentServiceTest {
         assertThatThrownBy(() -> offerAttachmentService.getFile(4, 7))
                 .isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> offerAttachmentService.deleteAttachment(4, 7))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void savesContractAttachmentWithoutOffer() {
+        Contract contract = new Contract();
+        when(contractRepository.findById(5)).thenReturn(Optional.of(contract));
+        when(offerAttachmentRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        OfferAttachmentResponseDTO result = offerAttachmentService.addContractAttachment(5, "umowa.pdf", PDF);
+
+        ArgumentCaptor<OfferAttachment> saved = ArgumentCaptor.forClass(OfferAttachment.class);
+        verify(offerAttachmentRepository).save(saved.capture());
+        assertThat(saved.getValue().getContract()).isSameAs(contract);
+        assertThat(saved.getValue().getOffer()).isNull();
+        assertThat(result.fileName()).isEqualTo("umowa.pdf");
+    }
+
+    @Test
+    void missingContractOrItsAttachmentIsNotFound() {
+        assertThatThrownBy(() -> offerAttachmentService.addContractAttachment(99, "a.pdf", PDF))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> offerAttachmentService.getContractAttachments(99))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> offerAttachmentService.getContractFile(5, 7))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> offerAttachmentService.deleteContractAttachment(5, 7))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 }

@@ -6,10 +6,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.gg.crm.dto.offer.OfferAttachmentFileDTO;
 import pl.gg.crm.dto.offer.OfferAttachmentResponseDTO;
+import pl.gg.crm.entity.Contract;
 import pl.gg.crm.entity.Offer;
 import pl.gg.crm.entity.OfferAttachment;
 import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
+import pl.gg.crm.repository.ContractRepository;
 import pl.gg.crm.repository.OfferAttachmentRepository;
 import pl.gg.crm.repository.OfferRepository;
 
@@ -18,7 +20,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 /**
- * Załączniki do oferty: PDF, JPG i PNG. Limit rozmiaru pliku jest w {@code application.yml}
+ * Załączniki do oferty i umowy: PDF, JPG i PNG. Limit rozmiaru pliku jest w {@code application.yml}
  * ({@code spring.servlet.multipart}).
  */
 @Service
@@ -26,7 +28,7 @@ import java.util.List;
 @Transactional(readOnly = true)
 public class OfferAttachmentService {
 
-    private static final String RESOURCE = "Offer attachment";
+    private static final String RESOURCE = "Attachment";
     private static final int MAX_FILE_NAME_LENGTH = 255;
 
     private static final byte[] PDF = {'%', 'P', 'D', 'F', '-'};
@@ -35,6 +37,7 @@ public class OfferAttachmentService {
 
     private final OfferAttachmentRepository offerAttachmentRepository;
     private final OfferRepository offerRepository;
+    private final ContractRepository contractRepository;
 
     public List<OfferAttachmentResponseDTO> getAttachments(Integer offerId) {
         if (!offerRepository.existsById(offerId)) {
@@ -45,7 +48,7 @@ public class OfferAttachmentService {
 
     public OfferAttachmentFileDTO getFile(Integer offerId, Integer attachmentId) {
         return offerAttachmentRepository.findByIdAndOffer_Id(attachmentId, offerId)
-                .map(a -> new OfferAttachmentFileDTO(a.getFileName(), a.getContentType(), a.getContent()))
+                .map(OfferAttachmentService::toFile)
                 .orElseThrow(() -> new ResourceNotFoundException(RESOURCE, attachmentId));
     }
 
@@ -56,6 +59,47 @@ public class OfferAttachmentService {
 
         OfferAttachment attachment = new OfferAttachment();
         attachment.setOffer(offer);
+        return save(attachment, fileName, content);
+    }
+
+    @Transactional
+    public void deleteAttachment(Integer offerId, Integer attachmentId) {
+        if (offerAttachmentRepository.deleteByIdAndOfferId(attachmentId, offerId) == 0) {
+            throw new ResourceNotFoundException(RESOURCE, attachmentId);
+        }
+    }
+
+    public List<OfferAttachmentResponseDTO> getContractAttachments(Integer contractId) {
+        if (!contractRepository.existsById(contractId)) {
+            throw new ResourceNotFoundException("Contract", contractId);
+        }
+        return offerAttachmentRepository.findInfoByContractId(contractId);
+    }
+
+    public OfferAttachmentFileDTO getContractFile(Integer contractId, Integer attachmentId) {
+        return offerAttachmentRepository.findByIdAndContract_Id(attachmentId, contractId)
+                .map(OfferAttachmentService::toFile)
+                .orElseThrow(() -> new ResourceNotFoundException(RESOURCE, attachmentId));
+    }
+
+    @Transactional
+    public OfferAttachmentResponseDTO addContractAttachment(Integer contractId, String fileName, byte[] content) {
+        Contract contract = contractRepository.findById(contractId)
+                .orElseThrow(() -> new ResourceNotFoundException("Contract", contractId));
+
+        OfferAttachment attachment = new OfferAttachment();
+        attachment.setContract(contract);
+        return save(attachment, fileName, content);
+    }
+
+    @Transactional
+    public void deleteContractAttachment(Integer contractId, Integer attachmentId) {
+        if (offerAttachmentRepository.deleteByIdAndContractId(attachmentId, contractId) == 0) {
+            throw new ResourceNotFoundException(RESOURCE, attachmentId);
+        }
+    }
+
+    private OfferAttachmentResponseDTO save(OfferAttachment attachment, String fileName, byte[] content) {
         attachment.setFileName(cleanFileName(fileName));
         attachment.setContentType(detectContentType(content));
         attachment.setFileSize(content.length);
@@ -68,11 +112,8 @@ public class OfferAttachmentService {
                 saved.getFileSize(), saved.getCreatedAt());
     }
 
-    @Transactional
-    public void deleteAttachment(Integer offerId, Integer attachmentId) {
-        if (offerAttachmentRepository.deleteByIdAndOfferId(attachmentId, offerId) == 0) {
-            throw new ResourceNotFoundException(RESOURCE, attachmentId);
-        }
+    private static OfferAttachmentFileDTO toFile(OfferAttachment attachment) {
+        return new OfferAttachmentFileDTO(attachment.getFileName(), attachment.getContentType(), attachment.getContent());
     }
 
     // Typ z początku pliku, bo rozszerzenie i Content-Type od klienta mogą być dowolne
