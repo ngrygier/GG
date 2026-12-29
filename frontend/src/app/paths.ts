@@ -23,6 +23,8 @@ export const paths = {
   offerEdit: '/offers/:id/edit',
   projects: '/projects',
   contracts: '/contracts',
+  contractDetails: '/contracts/:id',
+  contractEdit: '/contracts/:id/edit',
   calendar: '/calendar',
   employees: '/employees',
   employeeNew: '/employees/new',
@@ -79,6 +81,14 @@ export function offerPath(id: number): string {
 
 export function offerEditPath(id: number): string {
   return `${offerPath(id)}/edit`;
+}
+
+export function contractPath(id: number): string {
+  return `${paths.contracts}/${id}`;
+}
+
+export function contractEditPath(id: number): string {
+  return `${contractPath(id)}/edit`;
 }
 
 export function employeePath(id: number): string {

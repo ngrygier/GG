@@ -1,6 +1,6 @@
 @use '@/styles/abstracts' as *;
 
-// Wygląd jak zakładki modułu (`tasks/ModuleHeader`) - wspólny wzorzec z projektu Figmy.
+// Pasek filtra statusu nad listą (Oferty, Umowy) - wygląd jak zakładki modułu (`tasks/ModuleHeader`) z projektu Figmy.
 .header {
   display: flex;
   flex-wrap: wrap;

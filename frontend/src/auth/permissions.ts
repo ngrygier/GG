@@ -41,6 +41,9 @@ export const Permissions = {
   CONTRACT_READ: 'CONTRACT_READ',
   /** Także "Utwórz umowę" z zaakceptowanej oferty (`POST /api/contracts/from-offer/{offerId}`). */
   CONTRACT_CREATE: 'CONTRACT_CREATE',
+  CONTRACT_UPDATE: 'CONTRACT_UPDATE',
+  /** Usuwanie umowy (niepodpisanej) - tylko OWNER. */
+  CONTRACT_DELETE: 'CONTRACT_DELETE',
 } as const;
 
 export type PermissionName = (typeof Permissions)[keyof typeof Permissions];

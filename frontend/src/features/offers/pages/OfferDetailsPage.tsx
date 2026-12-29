@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { FilePen, FilePlus } from 'lucide-react';
 import { isApiError } from '@/api/ApiError';
-import { offerEditPath, paths } from '@/app/paths';
+import { contractPath, offerEditPath } from '@/app/paths';
 import { hasPermission, Permissions } from '@/auth/permissions';
 import { useAuth } from '@/auth/useAuth';
 import { PageActions } from '@/components/layout/PageActions';
@@ -68,7 +68,7 @@ export function OfferDetailsPage() {
           <Button
             variant="dark"
             icon={<FilePen size={14} strokeWidth={2} />}
-            onClick={() => navigate(paths.contracts)}
+            onClick={() => navigate(contractPath(contract.id))}
           >
             Przejdź do umowy
           </Button>
@@ -108,6 +108,10 @@ export function OfferDetailsPage() {
               onCreated={(created) => {
                 setContractDialogOpen(false);
                 showToast(`Umowa ${created.contractNumber} została utworzona.`);
+                // Kolejny etap procesu - od razu szczegóły nowej umowy (wymagają `CONTRACT_READ`).
+                if (canReadContracts) {
+                  navigate(contractPath(created.id));
+                }
               }}
               onConflict={() => {
                 void offerQuery.refetch();

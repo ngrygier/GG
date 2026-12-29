@@ -1,0 +1,18 @@
+@use '@/styles/abstracts' as *;
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: $space-3;
+  margin: $space-4 0 $space-2;
+}
+
+.sort {
+  flex: 1 1 0;
+
+  @include respond-from(md) {
+    flex: 0 0 auto;
+  }
+}

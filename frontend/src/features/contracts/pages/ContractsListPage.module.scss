@@ -1,0 +1,27 @@
+@use '@/styles/abstracts' as *;
+
+.title {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+}
+
+// Tabela zajmuje wolną wysokość karty, dzięki czemu paginacja pod nią jest zawsze przy dolnej krawędzi.
+.table-area {
+  flex: 1 0 auto;
+  min-width: 0;
+
+  // Desktop: `container-type: size` sprawia, że liczba wierszy nie wpływa na wysokość karty - wynika ona tylko
+  // z wysokości okna. Nagłówek i 10 wierszy (strona listy) dzielą się dostępnym miejscem po równo: od 2rem
+  // (niskie okno) do standardowej wysokości. Gdy nawet 2rem się nie mieści, przewija się sama tabela.
+  @include respond-from(lg) {
+    --data-table-slot: calc((100cqh - 2px) / 11);
+    --data-table-header-height: clamp(2rem, var(--data-table-slot), 3.05rem);
+    --data-table-row-height: clamp(2rem, var(--data-table-slot), 3.35rem);
+    --data-table-cell-padding-y: 0.25rem;
+    --data-table-max-height: 100cqh;
+
+    flex: 1 1 0;
+    min-height: 12rem;
+    container-type: size;
+  }
+}
