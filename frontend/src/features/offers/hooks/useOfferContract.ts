@@ -11,11 +11,17 @@ export function useOfferContract(offerId: number, enabled: boolean) {
   });
 }
 
+/** Prefiks cache modułu Umowy - nowa umowa ma się pojawić na liście umów bez czekania na `staleTime`. */
+const CONTRACTS_QUERY_PREFIX = ['contracts'] as const;
+
 /** "Utwórz umowę" z zaakceptowanej oferty; nowa umowa od razu trafia do cache powiązania. */
 export function useCreateContractFromOffer(offerId: number) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (contractNumber: string) => createContractFromOffer(offerId, { contractNumber }),
-    onSuccess: (contract) => queryClient.setQueryData(offerKeys.contract(offerId), contract),
+    onSuccess: (contract) => {
+      queryClient.setQueryData(offerKeys.contract(offerId), contract);
+      void queryClient.invalidateQueries({ queryKey: CONTRACTS_QUERY_PREFIX });
+    },
   });
 }

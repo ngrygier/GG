@@ -10,6 +10,9 @@ import { ClientCreatePage } from '@/features/clients/pages/ClientCreatePage';
 import { ClientEditPage } from '@/features/clients/pages/ClientEditPage';
 import { ClientProfilePage } from '@/features/clients/pages/ClientProfilePage';
 import { ClientsListPage } from '@/features/clients/pages/ClientsListPage';
+import { ContractDetailsPage } from '@/features/contracts/pages/ContractDetailsPage';
+import { ContractEditPage } from '@/features/contracts/pages/ContractEditPage';
+import { ContractsListPage } from '@/features/contracts/pages/ContractsListPage';
 import { DesignerCreatePage } from '@/features/designers/pages/DesignerCreatePage';
 import { DesignerEditPage } from '@/features/designers/pages/DesignerEditPage';
 import { DesignerProfilePage } from '@/features/designers/pages/DesignerProfilePage';
@@ -142,6 +145,27 @@ export const router = createBrowserRouter([
             element: (
               <RequirePermission permission={Permissions.OFFER_UPDATE}>
                 <OfferEditPage />
+              </RequirePermission>
+            ),
+          },
+        ],
+      },
+      {
+        // Umowy powstają wyłącznie z zaakceptowanych ofert (szczegóły oferty) - moduł nie ma strony tworzenia.
+        path: paths.contracts,
+        element: (
+          <RequirePermission permission={Permissions.CONTRACT_READ}>
+            <Outlet />
+          </RequirePermission>
+        ),
+        children: [
+          { index: true, element: <ContractsListPage /> },
+          { path: paths.contractDetails, element: <ContractDetailsPage /> },
+          {
+            path: paths.contractEdit,
+            element: (
+              <RequirePermission permission={Permissions.CONTRACT_UPDATE}>
+                <ContractEditPage />
               </RequirePermission>
             ),
           },

@@ -1,0 +1,83 @@
+@use '@/styles/abstracts' as *;
+
+// Ścieżka procesu Oferta -> Umowa -> Projekt w szczegółach umowy.
+
+.workflow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: $space-2;
+  padding: 0;
+  list-style: none;
+
+  @include respond-from(md) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: $space-3;
+  }
+}
+
+.step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  padding: $space-3 $space-4;
+  border: 1px solid var(--color-border);
+  border-radius: $radius-md;
+  background-color: var(--color-surface);
+}
+
+.marker {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: $radius-full;
+  background-color: var(--color-surface-muted);
+  color: var(--color-text-muted);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.label {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+}
+
+.caption {
+  overflow-wrap: anywhere;
+  font-size: $font-size-xs;
+  color: var(--color-text-muted);
+}
+
+.done .marker {
+  background-color: var(--color-success);
+  color: #ffffff;
+}
+
+.current {
+  border-color: var(--color-accent);
+
+  .marker {
+    background-color: var(--color-accent);
+    color: var(--color-accent-text);
+  }
+}
+
+.waiting .label,
+.unavailable .label {
+  color: var(--color-text-muted);
+}
+
+.unavailable {
+  border-style: dashed;
+}
+
+.sr-only {
+  @include visually-hidden;
+}
