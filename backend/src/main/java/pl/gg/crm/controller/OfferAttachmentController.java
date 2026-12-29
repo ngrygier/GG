@@ -42,14 +42,7 @@ public class OfferAttachmentController {
     @GetMapping("/{attachmentId}")
     @PreAuthorize("hasAuthority('OFFER_READ')")
     public ResponseEntity<byte[]> downloadAttachment(@PathVariable Integer offerId, @PathVariable Integer attachmentId) {
-        OfferAttachmentFileDTO file = offerAttachmentService.getFile(offerId, attachmentId);
-        ContentDisposition disposition = ContentDisposition.attachment()
-                .filename(file.fileName(), StandardCharsets.UTF_8)
-                .build();
-        return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(file.contentType()))
-                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
-                .body(file.content());
+        return toResponse(offerAttachmentService.getFile(offerId, attachmentId));
     }
 
     /** Jeden plik w polu {@code file} ({@code multipart/form-data}). */
@@ -68,5 +61,15 @@ public class OfferAttachmentController {
     public ResponseEntity<Void> deleteAttachment(@PathVariable Integer offerId, @PathVariable Integer attachmentId) {
         offerAttachmentService.deleteAttachment(offerId, attachmentId);
         return ResponseEntity.noContent().build();
+    }
+
+    static ResponseEntity<byte[]> toResponse(OfferAttachmentFileDTO file) {
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename(file.fileName(), StandardCharsets.UTF_8)
+                .build();
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(file.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .body(file.content());
     }
 }

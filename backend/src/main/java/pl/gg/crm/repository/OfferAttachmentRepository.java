@@ -28,4 +28,19 @@ public interface OfferAttachmentRepository extends JpaRepository<OfferAttachment
     @Modifying
     @Query("DELETE FROM OfferAttachment a WHERE a.id = :id AND a.offer.id = :offerId")
     int deleteByIdAndOfferId(@Param("id") Integer id, @Param("offerId") Integer offerId);
+
+    @Query("""
+            SELECT new pl.gg.crm.dto.offer.OfferAttachmentResponseDTO(
+                a.id, a.fileName, a.contentType, a.fileSize, a.createdAt)
+            FROM OfferAttachment a
+            WHERE a.contract.id = :contractId
+            ORDER BY a.id
+            """)
+    List<OfferAttachmentResponseDTO> findInfoByContractId(@Param("contractId") Integer contractId);
+
+    Optional<OfferAttachment> findByIdAndContract_Id(Integer id, Integer contractId);
+
+    @Modifying
+    @Query("DELETE FROM OfferAttachment a WHERE a.id = :id AND a.contract.id = :contractId")
+    int deleteByIdAndContractId(@Param("id") Integer id, @Param("contractId") Integer contractId);
 }

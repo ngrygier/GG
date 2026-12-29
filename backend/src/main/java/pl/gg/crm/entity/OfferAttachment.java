@@ -11,7 +11,7 @@ import org.hibernate.annotations.OnDeleteAction;
 
 import java.time.Instant;
 
-/** Załącznik do oferty (PDF albo zdjęcie) razem z treścią pliku. */
+/** Załącznik do oferty albo umowy (PDF albo zdjęcie) razem z treścią pliku. */
 @Getter
 @Setter
 @Entity
@@ -23,11 +23,16 @@ public class OfferAttachment {
     @Column(name = "attachment_id", nullable = false)
     private Integer id;
 
-    @NotNull
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    /** Ustawiona jest oferta albo umowa, nigdy obie (CHECK w bazie). */
+    @ManyToOne(fetch = FetchType.LAZY)
     @OnDelete(action = OnDeleteAction.CASCADE)
-    @JoinColumn(name = "offer_id", nullable = false)
+    @JoinColumn(name = "offer_id")
     private Offer offer;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    @JoinColumn(name = "contract_id")
+    private Contract contract;
 
     @Size(max = 255)
     @NotNull
