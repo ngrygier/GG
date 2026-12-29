@@ -21,7 +21,10 @@ import pl.gg.crm.dto.contract.ContractFromOfferRequestDTO;
 import pl.gg.crm.dto.contract.ContractRequestDTO;
 import pl.gg.crm.dto.contract.ContractResponseDTO;
 import pl.gg.crm.dto.contract.ContractStatusRequestDTO;
+import pl.gg.crm.dto.project.ProjectCreateRequestDTO;
+import pl.gg.crm.dto.project.ProjectResponseDTO;
 import pl.gg.crm.service.ContractService;
+import pl.gg.crm.service.ProjectService;
 
 import java.net.URI;
 
@@ -31,6 +34,7 @@ import java.net.URI;
 public class ContractController {
 
     private final ContractService contractService;
+    private final ProjectService projectService;
 
     @GetMapping
     @PreAuthorize("hasAuthority('CONTRACT_READ')")
@@ -63,6 +67,21 @@ public class ContractController {
             @Valid @RequestBody ContractFromOfferRequestDTO request
     ) {
         return created(contractService.createContractFromOffer(offerId, request));
+    }
+
+    /** Projekt z podpisanej umowy (WF12). Jedyny sposób utworzenia projektu. */
+    @PostMapping("/{id}/project")
+    @PreAuthorize("hasAuthority('PROJECT_CREATE')")
+    public ResponseEntity<ProjectResponseDTO> createProject(
+            @PathVariable Integer id,
+            @Valid @RequestBody ProjectCreateRequestDTO request
+    ) {
+        ProjectResponseDTO created = projectService.createFromContract(id, request);
+        URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/api/projects/{id}")
+                .buildAndExpand(created.id())
+                .toUri();
+        return ResponseEntity.created(location).body(created);
     }
 
     @PutMapping("/{id}")

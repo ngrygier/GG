@@ -100,10 +100,11 @@ class ContractServiceTest {
         when(projectRepository.findById(8)).thenReturn(Optional.of(project(8, 5)));
         when(contractRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        ContractResponseDTO result = contractService.createContract(request(" UM/2 ", 8, null, ContractStatus.DRAFT));
+        ContractResponseDTO result = contractService.createContract(
+                request(" UM/2 ", 8, LocalDate.of(2026, 12, 1), ContractStatus.SIGNED));
 
-        assertThat(result).isEqualTo(new ContractResponseDTO(null, 5, null, 8, "UM/2", null,
-                new BigDecimal("2000.00"), ContractStatus.DRAFT));
+        assertThat(result).isEqualTo(new ContractResponseDTO(null, 5, null, 8, "UM/2", LocalDate.of(2026, 12, 1),
+                new BigDecimal("2000.00"), ContractStatus.SIGNED));
     }
 
     @Test
@@ -113,7 +114,7 @@ class ContractServiceTest {
         offer.setId(3);
         contract.setOffer(offer);
         contract.setProject(project(8, 5));
-        when(contractRepository.findById(1)).thenReturn(Optional.of(contract));
+        when(contractRepository.findByIdForUpdate(1)).thenReturn(Optional.of(contract));
         when(clientRepository.findById(5)).thenReturn(Optional.of(client(5)));
         when(projectRepository.findById(8)).thenReturn(Optional.of(project(8, 5)));
         when(contractRepository.save(contract)).thenReturn(contract);
@@ -153,8 +154,44 @@ class ContractServiceTest {
 
         assertThatThrownBy(() -> contractService.createContract(request("UM/2", 8, null, ContractStatus.DRAFT)))
                 .isInstanceOf(InvalidRequestException.class);
-        assertThatThrownBy(() -> contractService.createContract(request("UM/2", 9, null, ContractStatus.DRAFT)))
-                .isInstanceOf(BusinessRuleViolationException.class);
+        assertThatThrownBy(() -> contractService.createContract(
+                request("UM/2", 9, LocalDate.of(2026, 12, 1), ContractStatus.SIGNED)))
+                .isInstanceOf(BusinessRuleViolationException.class).hasMessage("Project already has a contract");
+        verify(contractRepository, never()).save(any());
+    }
+
+    @Test
+    void rejectsLinkingProjectToUnsignedContract() {
+        when(clientRepository.findById(5)).thenReturn(Optional.of(client(5)));
+        when(projectRepository.findById(8)).thenReturn(Optional.of(project(8, 5)));
+
+        assertThatThrownBy(() -> contractService.createContract(request("UM/2", 8, null, ContractStatus.SENT)))
+                .isInstanceOf(BusinessRuleViolationException.class)
+                .hasMessage("Project can be linked only to a signed contract");
+        verify(contractRepository, never()).save(any());
+    }
+
+    @Test
+    void contractWithProjectKeepsProjectAndStaysSigned() {
+        LocalDate signedDate = LocalDate.of(2026, 12, 1);
+        Contract contract = draft();
+        contract.setProject(project(8, 5));
+        contract.setStatus(ContractStatus.SIGNED);
+        contract.setSignedDate(signedDate);
+        when(contractRepository.findByIdForUpdate(1)).thenReturn(Optional.of(contract));
+        when(clientRepository.findById(5)).thenReturn(Optional.of(client(5)));
+        when(projectRepository.findById(8)).thenReturn(Optional.of(project(8, 5)));
+
+        for (Integer otherProject : new Integer[]{null, 9}) {
+            assertThatThrownBy(() -> contractService.updateContract(1,
+                    request("UM/1", otherProject, signedDate, ContractStatus.SIGNED)))
+                    .isInstanceOf(BusinessRuleViolationException.class)
+                    .hasMessage("Project of a contract cannot be changed");
+        }
+        assertThatThrownBy(() -> contractService.updateContract(1, request("UM/1", 8, null, ContractStatus.SENT)))
+                .hasMessage("Contract with a project must stay signed");
+        assertThatThrownBy(() -> changeStatus(ContractStatus.SENT, null))
+                .hasMessage("Contract with a project must stay signed");
         verify(contractRepository, never()).save(any());
     }
 
@@ -175,7 +212,7 @@ class ContractServiceTest {
         Contract contract = draft();
         contract.setClient(client(6));
         contract.setOffer(new Offer());
-        when(contractRepository.findById(1)).thenReturn(Optional.of(contract));
+        when(contractRepository.findByIdForUpdate(1)).thenReturn(Optional.of(contract));
 
         assertThatThrownBy(() -> contractService.updateContract(1, request("UM/1", null, null, ContractStatus.DRAFT)))
                 .isInstanceOf(InvalidRequestException.class);
@@ -225,7 +262,7 @@ class ContractServiceTest {
     @Test
     void signsContractKeepsDateAndClearsItWhenReverted() {
         Contract contract = draft();
-        when(contractRepository.findById(1)).thenReturn(Optional.of(contract));
+        when(contractRepository.findByIdForUpdate(1)).thenReturn(Optional.of(contract));
         when(contractRepository.save(contract)).thenReturn(contract);
         LocalDate signedDate = LocalDate.of(2026, 12, 1);
 
@@ -243,7 +280,7 @@ class ContractServiceTest {
     @Test
     void deletesOnlyUnsignedContract() {
         Contract contract = draft();
-        when(contractRepository.findById(1)).thenReturn(Optional.of(contract));
+        when(contractRepository.findByIdForUpdate(1)).thenReturn(Optional.of(contract));
 
         contract.setStatus(ContractStatus.SIGNED);
         assertThatThrownBy(() -> contractService.deleteContract(1)).isInstanceOf(BusinessRuleViolationException.class);

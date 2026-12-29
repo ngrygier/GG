@@ -12,16 +12,21 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import pl.gg.crm.common.pagination.PageResponse;
+import pl.gg.crm.dto.project.ProjectCreateRequestDTO;
 import pl.gg.crm.dto.project.ProjectResponseDTO;
 import pl.gg.crm.dto.project.ProjectStatusRequestDTO;
 import pl.gg.crm.dto.project.ProjectUpdateRequestDTO;
 import pl.gg.crm.entity.Client;
+import pl.gg.crm.entity.Contract;
+import pl.gg.crm.entity.Offer;
 import pl.gg.crm.entity.Project;
+import pl.gg.crm.enums.ContractStatus;
 import pl.gg.crm.enums.ProjectStatus;
 import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.repository.ClientRepository;
+import pl.gg.crm.repository.ContractRepository;
 import pl.gg.crm.repository.ProjectRepository;
 
 import java.time.LocalDate;
@@ -46,13 +51,17 @@ class ProjectServiceTest {
     private ClientRepository clientRepository;
 
     @Mock
+    private ContractRepository contractRepository;
+
+    @Mock
     private ClientActivityService clientActivityService;
 
     private ProjectService projectService;
 
     @BeforeEach
     void setUp() {
-        projectService = new ProjectService(projectRepository, clientRepository, clientActivityService);
+        projectService = new ProjectService(projectRepository, clientRepository, contractRepository,
+                clientActivityService);
     }
 
     // ---------- List ----------
@@ -128,6 +137,61 @@ class ProjectServiceTest {
                 .hasMessage("Project with id 99 not found");
     }
 
+    // ---------- Create ----------
+
+    @Test
+    void createsPendingProjectWithClientAndOfferFromSignedContract() {
+        Contract contract = contract(ContractStatus.SIGNED);
+        when(contractRepository.findByIdForUpdate(1)).thenReturn(Optional.of(contract));
+        when(projectRepository.save(any())).thenAnswer(invocation -> {
+            Project saved = invocation.getArgument(0);
+            saved.setId(8);
+            return saved;
+        });
+
+        ProjectResponseDTO result = projectService.createFromContract(1,
+                createRequest(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 2, 1)));
+
+        assertThat(result).isEqualTo(new ProjectResponseDTO(8, 5, 3, "Blat kuchenny", null, ProjectStatus.PENDING,
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 2, 1), "Polna", "1", "4", "00-001", "Warszawa"));
+        assertThat(contract.getProject().getId()).isEqualTo(8);
+        InOrder order = inOrder(clientActivityService, projectRepository);
+        order.verify(clientActivityService).lockClients(5);
+        order.verify(projectRepository).save(any());
+        order.verify(clientActivityService).projectAssigned(5);
+    }
+
+    @Test
+    void rejectsCreatingProjectWithoutSignedContract() {
+        when(contractRepository.findByIdForUpdate(1)).thenReturn(Optional.of(contract(ContractStatus.DRAFT)));
+        when(contractRepository.findByIdForUpdate(2)).thenReturn(Optional.of(contract(ContractStatus.SENT)));
+        when(contractRepository.findByIdForUpdate(99)).thenReturn(Optional.empty());
+
+        for (Integer unsigned : List.of(1, 2)) {
+            assertThatThrownBy(() -> projectService.createFromContract(unsigned, createRequest(null, null)))
+                    .isInstanceOf(BusinessRuleViolationException.class)
+                    .hasMessage("Project can be created only from a signed contract");
+        }
+        assertThatThrownBy(() -> projectService.createFromContract(99, createRequest(null, null)))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verifyNoInteractions(projectRepository, clientActivityService);
+    }
+
+    @Test
+    void rejectsSecondProjectAndEndDateBeforeStartDate() {
+        Contract contract = contract(ContractStatus.SIGNED);
+        when(contractRepository.findByIdForUpdate(1)).thenReturn(Optional.of(contract));
+
+        assertThatThrownBy(() -> projectService.createFromContract(1,
+                createRequest(LocalDate.of(2026, 2, 1), LocalDate.of(2026, 1, 1))))
+                .isInstanceOf(InvalidRequestException.class);
+        contract.setProject(project(3));
+        assertThatThrownBy(() -> projectService.createFromContract(1, createRequest(null, null)))
+                .isInstanceOf(BusinessRuleViolationException.class)
+                .hasMessage("Contract already has a project");
+        verifyNoInteractions(projectRepository, clientActivityService);
+    }
+
     // ---------- Update ----------
 
     @Test
@@ -179,6 +243,18 @@ class ProjectServiceTest {
         assertThatThrownBy(() -> projectService.updateProject(3, updateRequest(8, null, null)))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessage("Client with id 8 not found");
+    }
+
+    @Test
+    void rejectsMovingProjectWithContractToAnotherClient() {
+        when(projectRepository.findById(3)).thenReturn(Optional.of(project(3)));
+        when(clientRepository.findById(8)).thenReturn(Optional.of(client(8)));
+        when(contractRepository.existsByProject_Id(3)).thenReturn(true);
+
+        assertThatThrownBy(() -> projectService.updateProject(3, updateRequest(8, null, null)))
+                .isInstanceOf(BusinessRuleViolationException.class)
+                .hasMessage("Client of a project with a contract cannot be changed");
+        verifyNoInteractions(clientActivityService);
     }
 
     @Test
@@ -266,6 +342,22 @@ class ProjectServiceTest {
     }
 
     // ---------- Helpers ----------
+
+    private static ProjectCreateRequestDTO createRequest(LocalDate start, LocalDate end) {
+        return new ProjectCreateRequestDTO("  Blat kuchenny ", " ", start, end, "Polna", "1", "4", "00-001",
+                " Warszawa ");
+    }
+
+    private static Contract contract(ContractStatus status) {
+        Offer offer = new Offer();
+        offer.setId(3);
+        Contract contract = new Contract();
+        contract.setId(1);
+        contract.setClient(client(5));
+        contract.setOffer(offer);
+        contract.setStatus(status);
+        return contract;
+    }
 
     private static ProjectUpdateRequestDTO updateRequest(Integer clientId, LocalDate start, LocalDate end) {
         return new ProjectUpdateRequestDTO(clientId, "  Blat kuchenny ", "opis", ProjectStatus.IN_PRODUCTION,

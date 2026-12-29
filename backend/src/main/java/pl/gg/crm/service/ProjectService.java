@@ -7,16 +7,20 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.gg.crm.common.pagination.PageResponse;
+import pl.gg.crm.dto.project.ProjectCreateRequestDTO;
 import pl.gg.crm.dto.project.ProjectResponseDTO;
 import pl.gg.crm.dto.project.ProjectStatusRequestDTO;
 import pl.gg.crm.dto.project.ProjectUpdateRequestDTO;
 import pl.gg.crm.entity.Client;
+import pl.gg.crm.entity.Contract;
 import pl.gg.crm.entity.Project;
+import pl.gg.crm.enums.ContractStatus;
 import pl.gg.crm.enums.ProjectStatus;
 import pl.gg.crm.exception.BusinessRuleViolationException;
 import pl.gg.crm.exception.InvalidRequestException;
 import pl.gg.crm.exception.ResourceNotFoundException;
 import pl.gg.crm.repository.ClientRepository;
+import pl.gg.crm.repository.ContractRepository;
 import pl.gg.crm.repository.ProjectRepository;
 import pl.gg.crm.repository.specification.ProjectSpecifications;
 
@@ -27,8 +31,8 @@ import java.util.Set;
 
 /**
  * Project module (SWS WF10, WF13, WF15, WF16, WF17, WF18).
- * TODO: create (needs a project_id sequence), delete (WF14), employee assignments (WF19).
- * Create and delete must keep the client's activity date up to date - see {@link ClientActivityService}.
+ * TODO: delete (WF14), employee assignments (WF19).
+ * Delete must keep the client's activity date up to date - see {@link ClientActivityService}.
  */
 @Service
 @Transactional
@@ -40,6 +44,7 @@ public class ProjectService {
 
     private final ProjectRepository projectRepository;
     private final ClientRepository clientRepository;
+    private final ContractRepository contractRepository;
     private final ClientActivityService clientActivityService;
 
     /** Lista z opcjonalnymi filtrami łączonymi AND (WF15); puste parametry są pomijane. */
@@ -83,6 +88,32 @@ public class ProjectService {
         return toDTO(findProjectOrThrow(id));
     }
 
+    /** Projekt powstaje tylko z podpisanej umowy (WF12), najwyżej jeden z każdej. Klient i oferta pochodzą z umowy. */
+    public ProjectResponseDTO createFromContract(Integer contractId, ProjectCreateRequestDTO dto) {
+        Contract contract = contractRepository.findByIdForUpdate(contractId)
+                .orElseThrow(() -> new ResourceNotFoundException("Contract", contractId));
+        if (contract.getStatus() != ContractStatus.SIGNED) {
+            throw new BusinessRuleViolationException("Project can be created only from a signed contract");
+        }
+        if (contract.getProject() != null) {
+            throw new BusinessRuleViolationException("Contract already has a project");
+        }
+        ensureValidDates(dto.startDate(), dto.endDate());
+        Integer clientId = contract.getClient().getId();
+        clientActivityService.lockClients(clientId);
+
+        Project project = new Project();
+        project.setClient(contract.getClient());
+        project.setOffer(contract.getOffer());
+        project.setStatus(ProjectStatus.PENDING);
+        applyDetails(project, dto.projectName(), dto.description(), dto.startDate(), dto.endDate(),
+                dto.installationStreet(), dto.installationBuildingNumber(), dto.installationApartmentNumber(),
+                dto.installationPostalCode(), dto.installationCity());
+        contract.setProject(projectRepository.save(project));
+        clientActivityService.projectAssigned(clientId);
+        return toDTO(project);
+    }
+
     public ProjectResponseDTO updateProject(Integer id, ProjectUpdateRequestDTO dto) {
         Project project = findProjectOrThrow(id);
         ensureValidDates(dto.startDate(), dto.endDate());
@@ -95,22 +126,19 @@ public class ProjectService {
         if (clientChanged && !Boolean.TRUE.equals(client.getIsActive())) {
             throw new BusinessRuleViolationException("Client is set as inactive");
         }
+        if (clientChanged && contractRepository.existsByProject_Id(id)) {
+            throw new BusinessRuleViolationException("Client of a project with a contract cannot be changed");
+        }
         if (clientChanged) {
             // lock before the project changes - see ClientActivityService
             clientActivityService.lockClients(previousClientId, client.getId());
         }
 
         project.setClient(client);
-        project.setProjectName(dto.projectName().trim());
-        project.setDescription(trimToNull(dto.description()));
         project.setStatus(dto.status());
-        project.setStartDate(dto.startDate());
-        project.setEndDate(dto.endDate());
-        project.setInstallationStreet(dto.installationStreet().trim());
-        project.setInstallationBuildingNumber(dto.installationBuildingNumber().trim());
-        project.setInstallationApartmentNumber(trimToNull(dto.installationApartmentNumber()));
-        project.setInstallationPostalCode(dto.installationPostalCode().trim());
-        project.setInstallationCity(dto.installationCity().trim());
+        applyDetails(project, dto.projectName(), dto.description(), dto.startDate(), dto.endDate(),
+                dto.installationStreet(), dto.installationBuildingNumber(), dto.installationApartmentNumber(),
+                dto.installationPostalCode(), dto.installationCity());
 
         if (clientChanged) {
             clientActivityService.projectMoved(previousClientId, client.getId());
@@ -128,6 +156,21 @@ public class ProjectService {
         }
 
         return toDTO(project);
+    }
+
+    /** Wspólne dla tworzenia i edycji; adres i nazwa bez zbędnych spacji, puste pola opcjonalne jako null. */
+    private static void applyDetails(Project project, String name, String description,
+                                     LocalDate startDate, LocalDate endDate, String street, String buildingNumber,
+                                     String apartmentNumber, String postalCode, String city) {
+        project.setProjectName(name.trim());
+        project.setDescription(trimToNull(description));
+        project.setStartDate(startDate);
+        project.setEndDate(endDate);
+        project.setInstallationStreet(street.trim());
+        project.setInstallationBuildingNumber(buildingNumber.trim());
+        project.setInstallationApartmentNumber(trimToNull(apartmentNumber));
+        project.setInstallationPostalCode(postalCode.trim());
+        project.setInstallationCity(city.trim());
     }
 
     private Project findProjectOrThrow(Integer id) {

@@ -15,6 +15,8 @@ import java.time.LocalDate;
 @Table(name = "projects")
 public class Project {
     @Id
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "projects_id_gen")
+    @SequenceGenerator(name = "projects_id_gen", sequenceName = "projects_project_id_seq", allocationSize = 1)
     @Column(name = "project_id", nullable = false)
     private Integer id;
 

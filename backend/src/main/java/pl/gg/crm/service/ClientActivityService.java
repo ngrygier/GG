@@ -29,8 +29,7 @@ import java.util.stream.Stream;
  * serializuje równoległe przeniesienia projektów, więc sprawdzenie "czy klient ma jeszcze projekty" widzi
  * zatwierdzone zmiany innych transakcji (np. A traci projekt, a równolegle dostaje inny - data zostaje).
  *
- * <p>TODO: tworzenie projektu ma wywołać {@link #lockClients} i {@link #projectAssigned}, usuwanie -
- * {@link #lockClients} i {@link #projectUnassigned} (po usunięciu projektu).
+ * <p>TODO: usuwanie projektu ma wywołać {@link #lockClients} i {@link #projectUnassigned} (po usunięciu projektu).
  */
 @Service
 @RequiredArgsConstructor
