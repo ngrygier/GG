@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { SelectField, TextField, type SelectOption } from '@/components/ui/FormField';
-import { FILTER_LIMITS, validatePanelFilters, type PanelFilters } from '../clientFilters';
+import { FILTER_LIMITS, type PanelFilters } from '../clientFilters';
 import type { ClientType } from '../types';
 import styles from './ClientFiltersPanel.module.scss';
 
@@ -25,7 +25,7 @@ interface ClientFiltersPanelProps {
 
 /**
  * Panel filtrów - wyłącznie parametry obsługiwane przez `GET /api/clients`:
- * `type`, `active`, `city`, `street`, `createdFrom`, `createdTo`.
+ * `type`, `active`, `city`, `street`.
  * Imię, nazwisko, firmę, e-mail i telefon obejmuje wyszukiwarka (`q`).
  */
 export function ClientFiltersPanel({ value, onApply, onClear }: ClientFiltersPanelProps) {
@@ -34,17 +34,13 @@ export function ClientFiltersPanel({ value, onApply, onClear }: ClientFiltersPan
     // Nieznany typ z adresu URL nie ma swojej opcji - panel pokazuje wtedy "Wszyscy" i tak samo go zapisuje.
     type: TYPE_OPTIONS.some((option) => option.value === value.type) ? value.type : undefined,
   }));
-  const errors = validatePanelFilters(draft);
-  const hasErrors = Object.keys(errors).length > 0;
 
   const update = <K extends keyof PanelFilters>(key: K, fieldValue: PanelFilters[K]) =>
     setDraft((current) => ({ ...current, [key]: fieldValue }));
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!hasErrors) {
-      onApply(draft);
-    }
+    onApply(draft);
   };
 
   const statusValue = draft.active === undefined ? '' : String(draft.active);
@@ -82,29 +78,11 @@ export function ClientFiltersPanel({ value, onApply, onClear }: ClientFiltersPan
         onChange={(event) => update('street', event.target.value)}
       />
 
-      <div className={styles.dates}>
-        <TextField
-          label="Klient od"
-          type="date"
-          value={draft.createdFrom ?? ''}
-          onChange={(event) => update('createdFrom', event.target.value || undefined)}
-        />
-        <TextField
-          label="Klient do"
-          type="date"
-          value={draft.createdTo ?? ''}
-          error={errors.createdTo}
-          onChange={(event) => update('createdTo', event.target.value || undefined)}
-        />
-      </div>
-
       <div className={styles.actions}>
         <Button variant="ghost" onClick={onClear}>
           Wyczyść
         </Button>
-        <Button type="submit" disabled={hasErrors}>
-          Zastosuj
-        </Button>
+        <Button type="submit">Zastosuj</Button>
       </div>
     </form>
   );

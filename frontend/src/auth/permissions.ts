@@ -30,15 +30,17 @@ export const Permissions = {
   ANNOUNCEMENT_UPDATE: 'ANNOUNCEMENT_UPDATE',
   ANNOUNCEMENT_DELETE: 'ANNOUNCEMENT_DELETE',
 
-  PROJECT_READ: 'PROJECT_READ',
-  PROJECT_CREATE: 'PROJECT_CREATE',
-  PROJECT_UPDATE: 'PROJECT_UPDATE',
-
   OFFER_READ: 'OFFER_READ',
   OFFER_CREATE: 'OFFER_CREATE',
   OFFER_UPDATE: 'OFFER_UPDATE',
 
+  PROJECT_READ: 'PROJECT_READ',
+  PROJECT_CREATE: 'PROJECT_CREATE',
+  PROJECT_UPDATE: 'PROJECT_UPDATE',
+
   CONTRACT_READ: 'CONTRACT_READ',
+  /** Także "Utwórz umowę" z zaakceptowanej oferty (`POST /api/contracts/from-offer/{offerId}`). */
+  CONTRACT_CREATE: 'CONTRACT_CREATE',
 } as const;
 
 export type PermissionName = (typeof Permissions)[keyof typeof Permissions];
@@ -55,6 +57,17 @@ export function requiresPasswordChange(claims: AccessTokenClaims): boolean {
 
 export function hasPermission(session: AuthSession | null, permission: PermissionName): boolean {
   return session?.claims.permissions.includes(permission) ?? false;
+}
+
+/** Role sprawdzane wprost przez backend (`hasRole`), gdy operacja nie ma osobnego uprawnienia. */
+export const Roles = {
+  OWNER: 'OWNER',
+} as const;
+
+export type RoleName = (typeof Roles)[keyof typeof Roles];
+
+export function hasRole(session: AuthSession | null, role: RoleName): boolean {
+  return session?.claims.roles.includes(role) ?? false;
 }
 
 /** Nazwy ról z `pl.gg.crm.enums.EmployeeRole` -> etykiety w interfejsie. */

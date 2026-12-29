@@ -22,7 +22,7 @@ export interface RequestOptions {
   method?: HttpMethod;
   /** Parametry zapytania. Wartości `null`, `undefined` i puste/białe stringi są pomijane. */
   query?: QueryParams;
-  /** Body serializowane do JSON. */
+  /** Body serializowane do JSON; `FormData` jest wysyłane bez zmian (`multipart/form-data`). */
   body?: unknown;
   signal?: AbortSignal;
   headers?: HeadersInit;
@@ -70,6 +70,10 @@ export function buildUrl(path: string, query?: QueryParams): string {
   return `${API_BASE_URL}${path}${search ? `?${search}` : ''}`;
 }
 
+function isFormData(body: unknown): body is FormData {
+  return typeof FormData !== 'undefined' && body instanceof FormData;
+}
+
 async function readBody(response: Response): Promise<unknown> {
   if (response.status === 204) {
     return undefined;
@@ -82,14 +86,17 @@ async function readBody(response: Response): Promise<unknown> {
   return contentType.includes('json') ? JSON.parse(text) : text;
 }
 
-export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+/** Wspólna część żądań: nagłówki, token, obsługa błędów. Zwraca odpowiedź 2xx. */
+async function send(path: string, options: RequestOptions, accept: string): Promise<Response> {
   const { method = 'GET', query, body, signal, headers } = options;
   const isApiPath = path.startsWith(API_PREFIX);
   const isAuthPath = path.startsWith(AUTH_PREFIX);
 
   const requestHeaders = new Headers(headers);
-  requestHeaders.set('Accept', ACCEPT_HEADER);
-  if (body !== undefined) {
+  requestHeaders.set('Accept', accept);
+  const formData = isFormData(body);
+  // Dla FormData nagłówek Content-Type (z granicą części) ustawia przeglądarka.
+  if (body !== undefined && !formData) {
     requestHeaders.set('Content-Type', 'application/json');
   }
   if (isApiPath) {
@@ -104,7 +111,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     response = await fetch(buildUrl(path, query), {
       method,
       headers: requestHeaders,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : formData ? body : JSON.stringify(body),
       signal,
       credentials: isAuthPath ? 'include' : 'same-origin',
     });
@@ -123,7 +130,18 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     throw new ApiError(problem);
   }
 
+  return response;
+}
+
+export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await send(path, options, ACCEPT_HEADER);
   return (await readBody(response)) as T;
+}
+
+/** Plik z backendu (np. załącznik) jako `Blob` - z tokenem, więc nie wystarczy zwykły link. */
+export async function requestBlob(path: string, options: BodylessOptions = {}): Promise<Blob> {
+  const response = await send(path, { ...options, method: 'GET' }, `*/*, ${ACCEPT_HEADER}`);
+  return response.blob();
 }
 
 type BodylessOptions = Omit<RequestOptions, 'method' | 'body'>;

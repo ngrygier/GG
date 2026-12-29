@@ -20,16 +20,9 @@ export type PanelFilters = Omit<ClientListFilters, 'q' | 'sort'>;
 /** Kolejność backendu, gdy parametr `sort` nie jest wysłany (`ClientService.DEFAULT_SORT`). */
 export const DEFAULT_SORT = 'createdAt,desc';
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
 function readText(params: URLSearchParams, key: string, maxLength: number): string | undefined {
   const value = params.get(key)?.trim();
   return value ? value.slice(0, maxLength) : undefined;
-}
-
-function readDate(params: URLSearchParams, key: string): string | undefined {
-  const value = params.get(key);
-  return value && ISO_DATE.test(value) ? value : undefined;
 }
 
 function readBoolean(params: URLSearchParams, key: string): boolean | undefined {
@@ -50,8 +43,6 @@ export function parseClientFilters(params: URLSearchParams): ClientListFilters {
     active: readBoolean(params, 'active'),
     city: readText(params, 'city', FILTER_LIMITS.city),
     street: readText(params, 'street', FILTER_LIMITS.street),
-    createdFrom: readDate(params, 'createdFrom'),
-    createdTo: readDate(params, 'createdTo'),
     sort: readText(params, 'sort', FILTER_LIMITS.sort),
   };
 }
@@ -89,18 +80,4 @@ export function countPanelFilters(filters: ClientListFilters): number {
 /** Czy lista jest zawężona (wyszukiwarka lub panel). Sortowanie nie zmienia zbioru wyników. */
 export function hasAnyFilter(filters: ClientListFilters): boolean {
   return Boolean(filters.q) || countPanelFilters(filters) > 0;
-}
-
-/**
- * Walidacja panelu przed wysłaniem - te same reguły, które backend egzekwuje odpowiedzią 400
- * (`ClientService.validateCreatedRange`). Zwraca komunikaty dla pól.
- */
-export function validatePanelFilters(
-  filters: PanelFilters,
-): Partial<Record<keyof PanelFilters, string>> {
-  const errors: Partial<Record<keyof PanelFilters, string>> = {};
-  if (filters.createdFrom && filters.createdTo && filters.createdFrom > filters.createdTo) {
-    errors.createdTo = 'Data końcowa nie może być wcześniejsza niż początkowa.';
-  }
-  return errors;
 }

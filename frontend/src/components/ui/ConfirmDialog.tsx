@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { Button } from './Button';
+import { Button, type ButtonVariant } from './Button';
 import styles from './ConfirmDialog.module.scss';
 
 interface ConfirmDialogProps {
@@ -12,6 +12,8 @@ interface ConfirmDialogProps {
   isPending?: boolean;
   /** Ukrywa przycisk potwierdzenia (np. gdy operacji nie da się wykonać) - zostaje tylko zamknięcie. */
   hideConfirm?: boolean;
+  /** Wygląd przycisku potwierdzenia; domyślnie `danger` (operacje nieodwracalne). */
+  confirmVariant?: ButtonVariant;
   onConfirm: () => void;
   onClose: () => void;
 }
@@ -29,6 +31,7 @@ export function ConfirmDialog({
   cancelLabel = 'Anuluj',
   isPending = false,
   hideConfirm = false,
+  confirmVariant = 'danger',
   onConfirm,
   onClose,
 }: ConfirmDialogProps) {
@@ -69,7 +72,7 @@ export function ConfirmDialog({
           {hideConfirm ? 'Zamknij' : cancelLabel}
         </Button>
         {!hideConfirm && (
-          <Button variant="danger" onClick={onConfirm} disabled={isPending}>
+          <Button variant={confirmVariant} onClick={onConfirm} disabled={isPending}>
             {isPending ? pendingLabel : confirmLabel}
           </Button>
         )}

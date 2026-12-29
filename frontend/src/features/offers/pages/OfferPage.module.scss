@@ -1,0 +1,32 @@
+@use '@/styles/abstracts' as *;
+
+// Wspólne style szczegółów oferty i stron formularza.
+
+.card {
+  gap: $space-4;
+}
+
+.title {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-2 $space-3;
+}
+
+.number {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: $font-size-xl;
+  font-weight: $font-weight-bold;
+  line-height: 1.2;
+}
+
+.meta {
+  font-size: $font-size-sm;
+  color: var(--color-text-muted);
+}
